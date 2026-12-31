@@ -1,0 +1,11 @@
+# Every 2 minutes, starting 5 minutes after boot so the app has time to start.
+[Unit]
+Description=Picnic health check every 2 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

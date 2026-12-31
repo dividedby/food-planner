@@ -1,0 +1,61 @@
+# Picnic on the server (ADR 0005). Not for local development: use `pnpm dev`.
+#
+# The host runs a root-owned copy at /etc/picnic/compose.yaml
+# (deploy/install-host.sh), so a merge can't change what the container may mount
+# or run as. A deploy changes only IMAGE_TAG; the rest comes from
+# /etc/picnic/compose.env.
+name: picnic
+
+x-service: &service
+  image: ghcr.io/dividedby/food-planner:${IMAGE_TAG:?IMAGE_TAG must be a commit sha}
+  user: "${PICNIC_UID:?PICNIC_UID is not set}:${PICNIC_GID:?PICNIC_GID is not set}"
+  read_only: true
+  cap_drop: [ALL]
+  pids_limit: 256
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp
+    - /app/.next/cache
+  # The folder, not the database file: SQLite keeps -wal and -shm beside it.
+  volumes:
+    - /var/lib/picnic:/data
+  mem_limit: 384m
+  memswap_limit: 384m
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  app:
+    <<: *service
+    restart: unless-stopped
+    # Loopback only: the tunnel on the host is the way in. The fixed port also
+    # means there is never a second app container (ADR 0004).
+    ports:
+      - "127.0.0.1:8792:3000"
+    environment:
+      DATABASE_PATH: /data/picnic.db
+      ACCESS_TEAM: ${ACCESS_TEAM:?ACCESS_TEAM is not set}
+      ACCESS_AUD: ${ACCESS_AUD:?ACCESS_AUD is not set}
+    cpus: 1.0
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  migrate:
+    <<: *service
+    profiles: [tools]
+    command: ["node", "scripts/migrate.mts"]
+    environment:
+      DATABASE_PATH: /data/picnic.db

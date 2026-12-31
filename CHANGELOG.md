@@ -1,6 +1,6 @@
 # Changelog
 
-Tracked surfaces: the Picnic web app (`app/`, `components/`, `lib/`), its data files (`data/`, `public/`), deploy (`Dockerfile`, `compose.yaml`, `.github/workflows/`), and docs (`CLAUDE.md`, `CONTEXT.md`, `docs/`, root markdown).
+Tracked surfaces: the Picnic web app (`app/`, `components/`, `lib/`), its data files (`data/`, `public/`), deploy (`Dockerfile`, `compose.yaml`, `deploy/`, `.github/workflows/`), and docs (`CLAUDE.md`, `CONTEXT.md`, `docs/`, root markdown).
 
 All notable changes to this project are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/).
 
@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Deploy to the server: a multi-platform image, `compose.yaml`, a workflow that re-runs CI, then snapshots the database, migrates and goes back to the previous image if the health check fails, a health alert and a tunnel service (`deploy/README.md`). CI builds and smoke-tests the image and checks the shell scripts, and Dependabot follows the base image.
+- `/api/health`, which fails on a database that isn't migrated.
+- In production the app checks the Cloudflare Access token on every request and only lets a signed-in person through (`ACCESS_TEAM`, `ACCESS_AUD`). The manifest link sends the sign-in cookie, so installing to the home screen works behind Access.
 - The database: SQLite through Drizzle, with its first migration (`pnpm db:migrate`), for the household, recipes and our changes, the kitchen, nights, the List and Claude spending. No page uses it yet. A past night keeps its own copy of what was eaten, and an import mistake can be corrected in the original, which also renames the nights still to happen. Replacing a night's dinner takes its food off the List, and an allergy is never downgraded to a food to avoid.
 - The rest of the v1 components, all on `/components`: NightCard, DropSlot, Basket, Tub, IceCube, KitchenDoor (swings open, or opens at once with reduced motion), KitchenInside, KitchenShelf, ShelfFood, DinnerPlate, BasketCount, SettingsTile, Podium and GearLink.
 - Holiday farm scenes: FarmHeader shows Easter, July 4, Halloween, Thanksgiving or winter holiday stickers in their weeks.

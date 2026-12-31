@@ -13,11 +13,12 @@ pnpm only, Node 24 or newer.
 - `pnpm format`, `pnpm format:check`
 - `pnpm db:generate`: write a migration after changing `lib/db/schema.ts`
 - `pnpm db:migrate`: apply migrations to `DATABASE_PATH` (default `data/picnic.db`)
+- `shellcheck deploy/*.sh scripts/*.sh`, `shfmt -d -i 2 deploy/*.sh scripts/*.sh`
 
 ## Rules
 
 - pnpm only, never npm or yarn. Next.js + TypeScript, Vitest, SQLite with Drizzle (ADR 0004).
-- Style with CSS Modules, one `components/Name.tsx` and `Name.module.css` pair each, using the color tokens in `app/globals.css`. No Tailwind or UI library. Hex colors stay in `globals.css`, apart from illustration paths and the browser colors in `app/layout.tsx` and `app/manifest.ts`.
+- Style with CSS Modules, one `components/Name.tsx` and `Name.module.css` pair each, using the color tokens in `app/globals.css`. No Tailwind or UI library. Hex colors stay in `globals.css`, apart from illustration paths and the browser colors in `app/layout.tsx` and `app/manifest.webmanifest/route.ts`.
 - Claude reads and drafts. Code matches ingredients, adds up the list, and checks allergies (ADR 0003). Those three are test-first.
 - An ingredient the code doesn't recognize is never treated as safe for an allergy. Flag it "check the label".
 - Every Claude call goes through `lib/claude`, so the monthly cap holds.
@@ -29,10 +30,11 @@ pnpm only, Node 24 or newer.
 - Pages saved with the Delish bookmark or shortcut are read by code, never sent to Claude. Drafting may use their title, category, times and ingredients, never the steps (ADR 0007).
 - Never check out at a store. Stop at the list or cart (ADR 0006).
 - Identity comes from Cloudflare Access; never add passwords (ADR 0005).
+- `proxy.ts` checks the Access token on every request. Never give it a `matcher` or a second open path.
 - Stickers come from `public/stickers/`. New ones follow docs/branding.md and are added only after the owner approves them.
 - Public repo: only the handle dividedby, no real names or emails, no household data. Test fixtures are made-up recipes and pages, never saved copies of real sites.
 - Secrets stay in env files on the server. Never commit, log or paste them; `.env.example` lists names only.
-- Deploys go through CD. Don't call something fixed until it has run for real.
+- Deploys go through CD. Don't call something fixed until it has run for real. The exception is what runs as root on the host: `compose.yaml` and the files in `deploy/` are installed by hand (`deploy/README.md`).
 - Migrations must stay readable by the previous release: add first, remove in a later deploy.
 
 ## Workflow

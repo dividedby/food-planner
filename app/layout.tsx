@@ -41,6 +41,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${grandstander.variable} ${nunitoSans.variable} ${mali.variable}`}
     >
+      <head>
+        {/* use-credentials, or the browser fetches it without the sign-in cookie
+            and Cloudflare Access answers with a redirect. */}
+        <link
+          rel="manifest"
+          href="/manifest.webmanifest"
+          crossOrigin="use-credentials"
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

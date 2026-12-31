@@ -1,0 +1,10 @@
+# One health check (picnic-health). No Requires=docker.service: a stopped docker
+# is an outage it should see. Logs: `journalctl -u picnic-health`.
+[Unit]
+Description=Picnic health check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/picnic-health
+TimeoutStartSec=30s
+Nice=10
