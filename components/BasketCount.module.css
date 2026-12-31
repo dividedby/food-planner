@@ -1,0 +1,11 @@
+.count {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 13px 3px 7px;
+  border-radius: 16px;
+  background: var(--color-pantry-frame);
+  color: var(--color-white);
+  font: 700 17px/1 var(--font-title);
+}

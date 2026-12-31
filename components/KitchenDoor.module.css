@@ -1,0 +1,164 @@
+.door {
+  position: relative;
+  height: 100%;
+  min-height: 96px;
+}
+
+.fridge {
+  --radius: 4px 4px 12px 12px;
+  --paint: var(--color-fridge-door);
+}
+
+.freezer {
+  --radius: 14px 14px 4px 4px;
+  --paint: var(--color-freezer-door);
+}
+
+.pantry {
+  --radius: 14px;
+  --paint: var(--color-pantry-door);
+}
+
+.behind {
+  --inside-radius: var(--radius);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.button {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  container-type: size;
+}
+
+.panel,
+.leftLeaf,
+.rightLeaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--paint);
+  transform-origin: left center;
+  transition: transform 0.42s ease-in;
+}
+
+.panel {
+  right: 0;
+  left: 0;
+  border-radius: var(--radius);
+}
+
+.leftLeaf,
+.rightLeaf {
+  width: 50%;
+  border: 5px solid var(--color-pantry-panel);
+}
+
+.leftLeaf {
+  left: 0;
+  border-radius: 12px 0 0 12px;
+}
+
+.rightLeaf {
+  right: 0;
+  border-radius: 0 12px 12px 0;
+  transform-origin: right center;
+}
+
+.swing .panel,
+.swing .leftLeaf {
+  transform: perspective(700px) rotateY(-96deg);
+}
+
+.swing .rightLeaf {
+  transform: perspective(700px) rotateY(96deg);
+}
+
+.handle {
+  position: absolute;
+  width: 7px;
+  border-radius: 4px;
+  background: var(--color-white);
+}
+
+.fridge .handle {
+  top: 14px;
+  right: 9px;
+  height: min(62px, 100% - 28px);
+}
+
+.freezer .handle {
+  right: 9px;
+  bottom: 12px;
+  height: 36px;
+}
+
+.pantry .handle {
+  top: 45%;
+  height: 34px;
+  background: var(--color-pantry-knob);
+}
+
+.leftLeaf .handle {
+  right: 5px;
+}
+
+.rightLeaf .handle {
+  left: 5px;
+}
+
+.label {
+  display: inline-block;
+  padding: 2px 11px;
+  border-radius: 2px;
+  background: var(--color-white);
+  color: var(--color-tape-ink);
+  font: 600 14px/1.4 var(--font-hand);
+}
+
+.panel .label {
+  position: absolute;
+  top: 12px;
+  left: 10px;
+}
+
+.fridge .panel .label {
+  top: 14px;
+}
+
+.across {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  left: 0;
+  text-align: center;
+}
+
+/* Magnets, on a door with room for them */
+.sunflower,
+.tacos {
+  position: absolute;
+  display: none;
+}
+
+.sunflower {
+  bottom: 34px;
+  left: 14px;
+}
+
+.tacos {
+  bottom: 62px;
+  left: 58px;
+}
+
+@container (min-height: 170px) {
+  .sunflower,
+  .tacos {
+    display: block;
+  }
+}

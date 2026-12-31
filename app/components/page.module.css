@@ -62,3 +62,93 @@
 .navFrame {
   transform: translate(0);
 }
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.kinds > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The wall and floor of the drawn kitchen */
+.kitchen {
+  display: grid;
+  grid-template-columns: 126fr 132fr;
+  grid-template-rows: 98px 1fr;
+  gap: 4px 10px;
+  height: 326px;
+  padding: 12px 10px 18px;
+  border-radius: 16px;
+  background: linear-gradient(
+    to top,
+    var(--color-far-hill) 34px,
+    var(--color-okay) 0
+  );
+}
+
+.freezerSpot {
+  grid-area: 1 / 1;
+  min-height: 0;
+}
+
+.fridgeSpot {
+  grid-area: 2 / 1;
+  min-height: 0;
+}
+
+.pantrySpot {
+  grid-area: 1 / 2 / 3;
+  min-height: 0;
+}
+
+.opened {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 490px;
+}
+
+.openedInside {
+  flex: 1;
+  min-height: 0;
+  margin-block: 5px 0;
+}
+
+.openedButtons {
+  display: flex;
+  gap: 7px;
+}
+
+.close {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--color-button);
+  font: 700 17px/1.2 var(--font-title);
+}
+
+.grow {
+  flex: 1;
+}
+
+.gearSpot {
+  position: relative;
+  height: 44px;
+}

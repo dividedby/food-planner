@@ -1,0 +1,30 @@
+.food {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.day,
+.low {
+  line-height: 1.2;
+}
+
+.day {
+  color: var(--color-inside-quiet-ink);
+  font-weight: 400;
+}
+
+.low {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--color-inside-low);
+  color: var(--color-white);
+}

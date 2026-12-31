@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- The rest of the v1 components, all on `/components`: NightCard, DropSlot, Basket, Tub, IceCube, KitchenDoor (swings open, or opens at once with reduced motion), KitchenInside, KitchenShelf, ShelfFood, DinnerPlate, BasketCount, SettingsTile, Podium and GearLink.
+- Holiday farm scenes: FarmHeader shows Easter, July 4, Halloween, Thanksgiving or winter holiday stickers in their weeks.
+- A Stats page that says what it will show, and installable app support: a web manifest and PNG icons.
 - The Picnic look: the branding colors in light and dark, the three fonts, and the first components (FarmHeader, PicnicBlanket, MealSticker, DayTile, ChoiceTile, TapeLabel, StickyNote, FolderCard, FolderTabs, RuledRow, StateChip, PrimaryButton and BottomNav), each shown in both themes on `/components`. The home page has the FarmHeader and BottomNav.
 - App scaffold: Next.js with TypeScript, showing a blank Picnic page, plus ESLint, Prettier and Vitest.
 - CI (lint, typecheck, test, build, actionlint, gitleaks and the `ci-ok` gate), a format check, and Dependabot for actions and npm.

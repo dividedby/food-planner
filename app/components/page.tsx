@@ -1,19 +1,34 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Basket } from "@/components/Basket";
+import { BasketCount } from "@/components/BasketCount";
 import { BottomNav } from "@/components/BottomNav";
 import { ChoiceTile } from "@/components/ChoiceTile";
 import { DayTile } from "@/components/DayTile";
+import { DinnerPlate } from "@/components/DinnerPlate";
+import { DropSlot } from "@/components/DropSlot";
 import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
 import { FolderTabs } from "@/components/FolderTabs";
+import { GearLink } from "@/components/GearLink";
+import { IceCube } from "@/components/IceCube";
+import { KitchenInside } from "@/components/KitchenInside";
+import { KitchenShelf } from "@/components/KitchenShelf";
 import { MealSticker } from "@/components/MealSticker";
+import { NightCard } from "@/components/NightCard";
 import { PicnicBlanket } from "@/components/PicnicBlanket";
+import { Podium } from "@/components/Podium";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RuledRow } from "@/components/RuledRow";
+import { SettingsTile } from "@/components/SettingsTile";
+import { ShelfFood } from "@/components/ShelfFood";
 import { StateChip } from "@/components/StateChip";
 import { StickyNote } from "@/components/StickyNote";
 import { TapeLabel } from "@/components/TapeLabel";
+import { Tub } from "@/components/Tub";
 import { RATINGS } from "@/lib/rating";
+import { KitchenDemo } from "./KitchenDemo";
+import { Shelves } from "./kitchenSample";
 import styles from "./page.module.css";
 
 export const metadata: Metadata = {
@@ -38,6 +53,46 @@ export default function Components() {
           />
           <FarmHeader scene="hills" title="Our gear" settingsHref="/settings" />
           <FarmHeader scene="hills" settingsHref="/settings" />
+        </div>
+      </Example>
+
+      <Example name="FarmHeader on holidays" id="holidays" flush>
+        <div className={styles.stack} inert>
+          {(
+            [
+              ["easter", "April"],
+              ["fourth-of-july", "July"],
+              ["halloween", "October"],
+              ["thanksgiving", "November"],
+              ["holidays", "December"],
+            ] as const
+          ).map(([holiday, title]) => (
+            <FarmHeader
+              key={holiday}
+              scene="full"
+              title={title}
+              holiday={holiday}
+              settingsHref="/settings"
+            />
+          ))}
+          <FarmHeader
+            scene="hills"
+            title="Kitchen"
+            animal="pig"
+            holiday="halloween"
+            settingsHref="/settings"
+          />
+          <FarmHeader
+            scene="hills"
+            holiday="holidays"
+            settingsHref="/settings"
+          />
+        </div>
+      </Example>
+
+      <Example name="GearLink">
+        <div className={styles.gearSpot}>
+          <GearLink href="/settings" />
         </div>
       </Example>
 
@@ -144,6 +199,7 @@ export default function Components() {
             { label: "Original", href: "#original" },
           ]}
           current="#our-version"
+          label="Recipe versions"
         >
           <h3>Chicken fajitas</h3>
           <small>One pan, 35 min, serves 4</small>
@@ -157,6 +213,7 @@ export default function Components() {
             { label: "Month", href: "#month" },
           ]}
           current="#week"
+          label="Plan views"
         />
       </Example>
 
@@ -186,6 +243,181 @@ export default function Components() {
         </RuledRow>
       </Example>
 
+      <Example name="NightCard">
+        <div className={styles.two}>
+          <NightCard
+            day="Sat"
+            stickerId="one-pan"
+            name="Breakfast for dinner"
+          />
+          <NightCard day="Sun" stickerId="chicken" name="Roast chicken" />
+        </div>
+      </Example>
+
+      <Example name="DropSlot">
+        <div className={styles.two}>
+          <NightCard day="Thu" stickerId="soup" name="Chicken tortilla soup" />
+          <DropSlot day="Friday" />
+        </div>
+      </Example>
+
+      <Example name="Basket">
+        <div className={styles.kinds}>
+          <div>
+            <Basket stickerId="onions" />
+            Pantry, loose
+          </div>
+          <div>
+            <MealSticker id="flour-sack" size={56} />
+            Packaging
+          </div>
+          <div>
+            <Tub stickerId="peppers" />
+            Fridge, loose
+          </div>
+          <div>
+            <IceCube stickerId="chicken" frost={1} />
+            Freezer
+          </div>
+        </div>
+      </Example>
+
+      <Example name="Tub">
+        <div className={styles.row}>
+          <Tub stickerId="peppers" />
+          <Tub stickerId="lettuce" />
+          <Tub stickerId="lemon-lime" />
+        </div>
+      </Example>
+
+      <Example name="IceCube">
+        <div className={styles.kinds}>
+          <div>
+            <IceCube stickerId="bread" frost={0} />
+            No frost
+          </div>
+          <div>
+            <IceCube stickerId="peas" frost={1} />
+            Light
+          </div>
+          <div>
+            <IceCube stickerId="strawberries" frost={2} />
+            Heavy
+          </div>
+        </div>
+      </Example>
+
+      <Example name="KitchenDoor">
+        <KitchenDemo />
+      </Example>
+
+      <Example name="KitchenInside">
+        <KitchenInside place="freezer">
+          <Shelves place="freezer" />
+        </KitchenInside>
+      </Example>
+
+      <Example name="KitchenShelf">
+        <KitchenInside place="pantry">
+          <KitchenShelf>
+            <ShelfFood
+              name="Bananas"
+              day="by Sat"
+              picture={<Basket stickerId="bananas" size={49} />}
+            />
+            <ShelfFood
+              name="Flour"
+              picture={<MealSticker id="flour-sack" size={46} />}
+            />
+            <ShelfFood
+              name="Broth"
+              low
+              picture={<MealSticker id="broth" size={46} />}
+            />
+          </KitchenShelf>
+        </KitchenInside>
+      </Example>
+
+      <Example name="ShelfFood">
+        <KitchenInside place="fridge">
+          <KitchenShelf>
+            <ShelfFood
+              name="Chicken"
+              day="by Wed"
+              picture={<MealSticker id="chicken-tray" size={46} />}
+            />
+            <ShelfFood
+              name="Ham"
+              picture={<MealSticker id="deli-pack" size={46} />}
+            />
+            <ShelfFood
+              name="Cheese"
+              low
+              picture={<MealSticker id="shredded-cheese" size={46} />}
+            />
+            <ShelfFood
+              name="Butter"
+              picture={<MealSticker id="butter-box" size={46} />}
+            />
+          </KitchenShelf>
+        </KitchenInside>
+      </Example>
+
+      <Example name="DinnerPlate">
+        <DinnerPlate
+          stickerId="soup"
+          day="Thursday"
+          name="Tortilla soup"
+          foods={[
+            { stickerId: "broth", name: "Broth", amount: "2 cups" },
+            { stickerId: "avocado", name: "Avocado", amount: "1" },
+            { stickerId: "lemon-lime", name: "Limes", amount: "2" },
+            { stickerId: "corn", name: "Corn", amount: "1 can" },
+          ]}
+          have={["chicken", "onion", "cumin"]}
+        />
+      </Example>
+
+      <Example name="BasketCount">
+        <div className={styles.row}>
+          <BasketCount count={3} />
+          <div className={styles.grow}>
+            <PrimaryButton>Add something</PrimaryButton>
+          </div>
+        </div>
+      </Example>
+
+      <Example name="SettingsTile">
+        <div className={styles.two}>
+          <SettingsTile
+            stickerId="mushrooms"
+            name="Foods to avoid"
+            value="Mushrooms"
+            href="#SettingsTile"
+          />
+          <SettingsTile
+            stickerId="guests-coming"
+            name="Who’s eating"
+            value="2, at 6:30"
+            href="#SettingsTile"
+          />
+        </div>
+      </Example>
+
+      <Example name="Podium" flush>
+        <div inert>
+          <Podium
+            title="Our kitchen"
+            settingsHref="/settings"
+            places={[
+              { stickerId: "tacos", name: "Fajitas", count: 9 },
+              { stickerId: "soup", name: "Soup", count: 7 },
+              { stickerId: "burgers", name: "Burgers", count: 6 },
+            ]}
+          />
+        </div>
+      </Example>
+
       <Example name="PrimaryButton">
         <PrimaryButton>Cooked it</PrimaryButton>
       </Example>
@@ -201,16 +433,18 @@ export default function Components() {
 
 function Example({
   name,
+  id = name,
   flush,
   children,
 }: {
   name: string;
+  id?: string;
   /** Runs to the panel's edges, like page furniture does */
   flush?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className={styles.example} id={name}>
+    <section className={styles.example} id={id}>
       <h2 className={styles.name}>{name}</h2>
       {(["light", "dark"] as const).map((theme) => (
         <div

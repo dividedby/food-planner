@@ -1,0 +1,27 @@
+.night {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 66px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-block);
+  text-align: left;
+}
+
+.day {
+  color: var(--color-quiet-ink);
+  font-size: 13px;
+}
+
+.meal {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.name {
+  font-size: 13px;
+  line-height: 1.15;
+}

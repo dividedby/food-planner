@@ -1,0 +1,9 @@
+.slot {
+  display: grid;
+  place-items: center;
+  min-height: 66px;
+  border: 2.5px dashed var(--color-far-hill);
+  border-radius: 12px;
+  color: var(--color-quiet-ink);
+  font-size: 14px;
+}

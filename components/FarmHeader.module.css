@@ -10,7 +10,6 @@
 
 .scene {
   position: relative;
-  overflow: hidden;
   background: var(--color-sky);
 }
 
@@ -95,31 +94,31 @@
   right: 52px;
 }
 
-.gear {
-  position: absolute;
-  top: 4px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--color-page);
-  color: var(--color-ink);
-}
-
-/* 44px to tap, 36px to look at */
-.gear::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
-}
-
-/* The scene clips anything outside it */
-.gear:focus-visible {
-  outline-offset: -3px;
-}
-
-.low .gear {
+.low > a {
   top: 1px;
+}
+
+/* On the hills, clear of the title, the gear, the animals and the barn */
+.holiday {
+  position: absolute;
+}
+
+.full .holiday {
+  right: 1px;
+  bottom: 3px;
+}
+
+.hills .holiday {
+  right: 8px;
+  bottom: 3px;
+}
+
+/* The one animal steps left to make room */
+.hills.dressed .one {
+  right: 52px;
+}
+
+.low .holiday {
+  right: 60px;
+  bottom: 2px;
 }
