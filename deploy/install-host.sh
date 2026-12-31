@@ -43,6 +43,7 @@ FILES=(
   picnic-deploy.sh
   picnic-apply.sh
   picnic-health.sh
+  picnic-restore.sh
   picnic-health.service
   picnic-health.timer
   cloudflared-picnic.service
@@ -126,6 +127,7 @@ install_file() {
 install_file picnic-deploy.sh "$DEPLOY_DEST" 0755
 install_file picnic-apply.sh "$APPLY_DEST" 0755
 install_file picnic-health.sh "$SBIN_DIR/picnic-health" 0755
+install_file picnic-restore.sh "$SBIN_DIR/picnic-restore" 0755
 install_file compose.yaml "$ETC_DIR/compose.yaml" 0644
 
 if [[ ! -e $ETC_DIR/compose.env ]]; then
@@ -254,7 +256,7 @@ fi
 
 echo
 echo "summary"
-echo "  scripts:       $DEPLOY_DEST, $APPLY_DEST, $SBIN_DIR/picnic-health"
+echo "  scripts:       $DEPLOY_DEST, $APPLY_DEST, $SBIN_DIR/picnic-health, $SBIN_DIR/picnic-restore"
 echo "  compose:       $ETC_DIR/compose.yaml, $ETC_DIR/compose.env"
 echo "  privilege:     $PRIV_DROPIN"
 echo "  authorized:    $AK ($(grep -c . "$AK" || true) key line(s))"

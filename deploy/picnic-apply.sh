@@ -105,6 +105,11 @@ snapshot() {
   fi
   # Called as `snapshot || die`, where errexit is off, so every step reports its own failure.
   as_service mkdir -p -- "$dir" || return 1
+  # Left by a run that was killed. We hold the lock, so none is in use.
+  while IFS= read -r f; do
+    [[ $f =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{40}\.db\.partial$ ]] || continue
+    as_service rm -f -- "$dir/$f" || return 1
+  done < <(as_service ls -1 "$dir")
   # At most one snapshot a second, so no two share a stamp.
   while true; do
     stamp=$(date -u +%Y%m%dT%H%M%SZ) || return 1
@@ -200,6 +205,7 @@ if [[ -d $REPO/deploy ]]; then
   warn_drift "$REPO/deploy/picnic-deploy.sh" "$SBIN_DIR/picnic-deploy"
   warn_drift "$REPO/deploy/picnic-apply.sh" "$SBIN_DIR/picnic-apply"
   warn_drift "$REPO/deploy/picnic-health.sh" "$SBIN_DIR/picnic-health"
+  warn_drift "$REPO/deploy/picnic-restore.sh" "$SBIN_DIR/picnic-restore"
   warn_drift "$REPO/compose.yaml" "$COMPOSE_FILE"
   warn_drift "$REPO/deploy/picnic-health.service" "$UNIT_DIR/picnic-health.service"
   warn_drift "$REPO/deploy/picnic-health.timer" "$UNIT_DIR/picnic-health.timer"

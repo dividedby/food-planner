@@ -339,6 +339,22 @@ describe.skipIf(!haveTools)("picnic-apply", { timeout: 30_000 }, () => {
     ]);
   });
 
+  it("clears partial snapshots a killed run left, and no other file", () => {
+    writeFileSync(join(sb.data, "picnic.db"), "live");
+    mkdirSync(snapshotDir(sb));
+    const stale = `20260101T000000Z-${SHA_A}.db.partial`;
+    const others = ["notes.partial", `${SHA_A}.db.partial`];
+    for (const name of [stale, ...others]) {
+      writeFileSync(join(snapshotDir(sb), name), "half");
+    }
+
+    expect(apply(SHA_B).status).toBe(0);
+
+    const left = readdirSync(snapshotDir(sb));
+    expect(left).not.toContain(stale);
+    expect(left).toEqual(expect.arrayContaining(others));
+  });
+
   it("keeps every older snapshot, and no partial one, when VACUUM fails", () => {
     writeFileSync(join(sb.data, "picnic.db"), "before");
     expect(apply(SHA_B).status).toBe(0);

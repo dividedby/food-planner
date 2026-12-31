@@ -17,7 +17,8 @@ Operator runbook for picnic.dvdby.cc (ADR 0005). `<host>` is the server and `own
 | Deploy state (and the user home) | `/var/lib/picnic-deploy` (root-owned); `current` is the live SHA |
 | Config                           | `/etc/picnic/`: `compose.yaml`, `compose.env`, `authorized_keys` |
 | Reference clone                  | `/srv/food-planner` (never built or run from)                    |
-| Scripts                          | `/usr/local/sbin/picnic-{deploy,apply,health}`                   |
+| Databases a restore replaced     | `/var/lib/picnic/restore-aside-<UTC stamp>/`                     |
+| Scripts                          | `/usr/local/sbin/picnic-{deploy,apply,health,restore}`           |
 | Units                            | `picnic-health.service`, `.timer`, `cloudflared-picnic.service`  |
 | Tunnel token                     | `/etc/cloudflared/picnic.conf` (`TUNNEL_TOKEN=…`, root, 0600)    |
 
@@ -71,57 +72,21 @@ Rolling back swaps the image, not the database. So a migration must work for bot
 
 ## Restoring the database
 
-A snapshot is `pre-deploy/<UTC stamp>-<sha>.db`, taken while deploying `<sha>`. The one from before a release is the **oldest** for its SHA: each retry takes another, of the database as the failed try left it. Only the newest 10 are kept, so copy that one elsewhere before retrying many times.
-
-As root, set `src` to a snapshot or a backup (a single `.db` file) and paste the whole block. It stops at the first error, and leaves the database alone unless `src` passes SQLite's integrity check.
+As root, with a snapshot or a backup (a single `.db` file):
 
 ```sh
-(
-  src='/var/lib/picnic/pre-deploy/STAMP-SHA.db'
-  set -eu
-  db=/var/lib/picnic/picnic.db
-  id=$(date -u +%Y%m%dT%H%M%SZ)-$$
-  new=/var/lib/picnic/restore-$id.db
-  old=/var/lib/picnic/before-restore-$id.db
-  sha=$(cat /var/lib/picnic-deploy/current)
-  compose="docker compose -f /etc/picnic/compose.yaml --env-file /etc/picnic/compose.env"
-  state=untouched
-  finish() {
-    rc=$?
-    rm -f "$new" "$new-wal" "$new-shm"
-    [ "$rc" = 0 ] && return
-    case $state in
-      untouched) echo "Restore failed. The database and the app were not touched." >&2 ;;
-      stopped) echo "Restore failed and the app is stopped. Start it again: IMAGE_TAG=$sha $compose start app" >&2 ;;
-      replaced) echo "The database was replaced but the deploy failed. Run it again: sudo -u picnic /usr/local/sbin/picnic-deploy $sha (the old database is $old)" >&2 ;;
-    esac
-  }
-  trap finish EXIT
-
-  [ -s "$src" ] || { echo "$src is missing or empty" >&2; exit 1; }
-  if [ "$src" -ef "$db" ]; then echo "src is the live database" >&2; exit 1; fi
-  install -o picnic -g picnic -m 600 "$src" "$new"
-  [ "$(runuser -u picnic -- sqlite3 "$new" 'PRAGMA integrity_check')" = ok ] ||
-    { echo "$src fails the integrity check" >&2; exit 1; }
-
-  exec 9>/var/lib/picnic-deploy/apply.lock # no deploy while the database moves
-  flock -w 600 9
-  state=stopped
-  IMAGE_TAG=$sha $compose stop app
-  runuser -u picnic -- sqlite3 "$db" "VACUUM INTO '$old'"
-  runuser -u picnic -- rm -f "$db-wal" "$db-shm"
-  runuser -u picnic -- mv "$new" "$db"
-  state=replaced
-  exec 9>&-
-
-  sudo -u picnic /usr/local/sbin/picnic-deploy "$sha" # migrates and starts
-  echo "Restored. Delete $old once you're happy."
-)
+picnic-restore /var/lib/picnic/pre-deploy/<UTC stamp>-<sha>.db
 ```
 
-If the safety copy (`VACUUM INTO`) fails because the current database is damaged, move `picnic.db`, `picnic.db-wal` and `picnic.db-shm` elsewhere together, then run the block again.
+**Which snapshot:** the name ends in the SHA that was being deployed when it was taken. The one from before a release is the **oldest** for that SHA: each retry takes another, of the database as the failed try left it. Only the newest 10 are kept, so copy that one elsewhere before retrying many times.
 
-Snapshots are for rollbacks, not backups. Backups are defined in a separate private repo: a nightly encrypted job there covers the database (and later the photos) and must use `VACUUM INTO`, never a file copy.
+It checks a copy of the file, stops the app, moves `picnic.db`, `-wal` and `-shm` into `/var/lib/picnic/restore-aside-<UTC stamp>/`, puts the copy in their place and deploys the current release, which migrates and starts it. A damaged database can be replaced this way too. Delete the aside folder once you're happy.
+
+A failure or Ctrl-C before the deploy puts the old database back. A failed deploy leaves the restored one and prints how to retry or go back. Either way, the last lines say where things stand.
+
+Don't merge to `main` during a restore: a deploy that queues behind it can be followed by a redeploy of the older release. If the server lost power mid-restore, don't deploy or start the app until you have moved the files in the newest `restore-aside-*` folder back into `/var/lib/picnic`.
+
+Snapshots are for rollbacks, not backups. Backups are defined in a separate private repo: a nightly encrypted job there must use `VACUUM INTO`, never a file copy.
 
 ## Failure modes
 
