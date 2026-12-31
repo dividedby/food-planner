@@ -8,6 +8,20 @@ const nextConfig: NextConfig = {
   // The optimizer fetches local images itself, without the sign-in token, so
   // proxy.ts would refuse it. Images are served as they are.
   images: { unoptimized: true },
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000; includeSubDomains",
+        },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
+  ],
 };
 
 export default nextConfig;

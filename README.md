@@ -2,7 +2,7 @@
 
 A household dinner planner: keep recipes, track the kitchen, plan easy weekly dinners that use up what's there, and remember what was good.
 
-Status: early build. Tooling, CI, the artwork and the components are in place (all shown at `/components`), and the app can be added to a home screen. The database and its migrations are in place, but no page uses it yet. The image, sign-in check and deploy are ready; the server setup in [deploy/README.md](deploy/README.md) is still to be done. So far the home page is the farm header and bottom nav, and Stats says what it will show. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
+Status: early build. Tooling, CI, the artwork and the components are in place (all shown at `/components`), and the app can be added to a home screen. The database and its migrations are in place, but no page uses it yet. It runs at picnic.dvdby.cc behind a sign-in, and each merge to `main` deploys. So far the home page is the farm header and bottom nav, and Stats says what it will show. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
 
 ## v1
 
