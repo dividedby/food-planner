@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- The database: SQLite through Drizzle, with its first migration (`pnpm db:migrate`), for the household, recipes and our changes, the kitchen, nights, the List and Claude spending. No page uses it yet. A past night keeps its own copy of what was eaten, and an import mistake can be corrected in the original, which also renames the nights still to happen. Replacing a night's dinner takes its food off the List, and an allergy is never downgraded to a food to avoid.
 - The rest of the v1 components, all on `/components`: NightCard, DropSlot, Basket, Tub, IceCube, KitchenDoor (swings open, or opens at once with reduced motion), KitchenInside, KitchenShelf, ShelfFood, DinnerPlate, BasketCount, SettingsTile, Podium and GearLink.
 - Holiday farm scenes: FarmHeader shows Easter, July 4, Halloween, Thanksgiving or winter holiday stickers in their weeks.
 - A Stats page that says what it will show, and installable app support: a web manifest and PNG icons.

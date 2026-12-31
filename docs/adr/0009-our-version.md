@@ -9,7 +9,9 @@ We tweak recipes, and the tweak that worked is easy to forget. Overwriting the r
 
 ## Decision
 
-The original is never overwritten. Each change is stored on its own and marked Keep it or Not again. Changes marked Keep it make up our version, which is what we see next time. The original is one tap away.
+Our changes never overwrite the original. Each one is stored on its own and marked Keep it or Not again. Changes marked Keep it make up our version, which is what we see next time. The original is one tap away.
+
+Amended 2026-12-31: an import mistake is corrected in the original, so it matches the source. Anything we did differently is still a change. Allergy checks run again after a correction too.
 
 ## Consequences
 

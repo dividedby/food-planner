@@ -11,6 +11,8 @@ pnpm only, Node 24 or newer.
 - `pnpm lint`
 - `pnpm typecheck`: `next typegen`, then `tsc --noEmit`
 - `pnpm format`, `pnpm format:check`
+- `pnpm db:generate`: write a migration after changing `lib/db/schema.ts`
+- `pnpm db:migrate`: apply migrations to `DATABASE_PATH` (default `data/picnic.db`)
 
 ## Rules
 
@@ -19,7 +21,7 @@ pnpm only, Node 24 or newer.
 - Claude reads and drafts. Code matches ingredients, adds up the list, and checks allergies (ADR 0003). Those three are test-first.
 - An ingredient the code doesn't recognize is never treated as safe for an allergy. Flag it "check the label".
 - Every Claude call goes through `lib/claude`, so the monthly cap holds.
-- Never overwrite an original recipe; kept changes go to Our version (ADR 0009).
+- Never overwrite an original recipe with our changes; kept changes go to Our version. Only `correctOriginal`, for import mistakes, updates a saved Original (ADR 0009).
 - Only the Freezer has amounts. Fridge and Pantry items are have, low or out (ADR 0002).
 - Nothing in setup is required, and every question after dinner can be skipped. Never block a screen on missing setup.
 - Never put an "Ask first" gear recipe in the week without asking.

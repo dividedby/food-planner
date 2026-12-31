@@ -2,7 +2,7 @@
 
 A household dinner planner: keep recipes, track the kitchen, plan easy weekly dinners that use up what's there, and remember what was good.
 
-Status: early build. Tooling, CI, the artwork and the components are in place (all shown at `/components`), and the app can be added to a home screen. So far the home page is the farm header and bottom nav, and Stats says what it will show. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
+Status: early build. Tooling, CI, the artwork and the components are in place (all shown at `/components`), and the app can be added to a home screen. The database and its migrations are in place, but no page uses it yet. So far the home page is the farm header and bottom nav, and Stats says what it will show. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
 
 ## v1
 
@@ -22,7 +22,7 @@ pnpm install
 pnpm dev
 ```
 
-Then open <http://localhost:3000>. The other commands are in [CLAUDE.md](CLAUDE.md#commands).
+Then open <http://localhost:3000>. No page uses the database yet, so `pnpm db:migrate` isn't needed before `pnpm dev`; once pages do, run it first. The other commands are in [CLAUDE.md](CLAUDE.md#commands).
 
 ## Docs
 

@@ -10,7 +10,8 @@ next-env.d.ts
 *.db
 *.db-*
 *.sqlite
-data/photos/
-data/backups/
+# Local household data. Only files named here are checked in.
+data/*
+!data/recipe-sites.json
 .DS_Store
 AGENTS.md
