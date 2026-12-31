@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- Security headers on every page: HTTPS only, no embedding in other sites, no content-type guessing, and a short referrer.
 - Deploy to the server: a multi-platform image, `compose.yaml`, a workflow that re-runs CI, then snapshots the database, migrates and goes back to the previous image if the health check fails, a health alert, a tunnel service and a `picnic-restore` command that swaps in a snapshot or backup and keeps the old database (`deploy/README.md`). CI builds and smoke-tests the image and checks the shell scripts, and Dependabot follows the base image.
 - `/api/health`, which fails on a database that isn't migrated.
 - In production the app checks the Cloudflare Access token on every request and only lets a signed-in person through (`ACCESS_TEAM`, `ACCESS_AUD`). The manifest link sends the sign-in cookie, so installing to the home screen works behind Access.
