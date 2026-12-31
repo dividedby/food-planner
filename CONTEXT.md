@@ -1,6 +1,6 @@
 # CONTEXT.md (glossary)
 
-Use these terms in code, issues, tests and docs. Component names (FarmHeader, NightCard, Jar…) are in docs/design.md and docs/branding.md.
+Use these terms in code, issues, tests and docs. Component names (FarmHeader, NightCard, DinnerPlate…) are in docs/design.md and docs/branding.md.
 
 ## Household
 
@@ -55,5 +55,8 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 
 - **Buy**: an ingredient a planned recipe needs that is low or out, isn't in the kitchen, or is short in the freezer.
 - **List**: the in-app shopping list: every Buy in the week with its total and the dinners it's for, plus anything added by hand.
-- **Check off**: mark a List line bought. It puts the item in the kitchen, and offers to freeze what the week won't use.
+- **Check off**: mark a food on the List bought, by tapping it or with Add all for a whole dinner. It goes in the basket and the kitchen, and offers to freeze what the week won't use.
+- **Basket**: what's been checked off on this shop. The Basket that holds loose pantry food is a component, not this.
+- **Drop**: take a dinner off its night, and its food off the List. Can be undone.
+- **Passed dinner**: a dinner on the List whose night is over. It shrinks to one line until it's cleared.
 - **Store plug-in**: sends the List to a store. Never checks out.

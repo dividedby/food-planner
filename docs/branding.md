@@ -4,7 +4,7 @@ Visual source of truth: [design reference](https://claude.ai/artifact/7SASJVYMD8
 
 ## Name
 
-Picnic. The repo keeps its working name, `food-planner`, and so do the design reference and sticker page.
+Picnic. The repo keeps its working name, `food-planner`, and so does the sticker page.
 
 ## Idea
 
@@ -16,10 +16,11 @@ A smiling pot on a gingham tablecloth. Source: `public/icon.svg`, a full square,
 
 ## Stickers
 
-The full set, with examples of each in use: [Food Planner stickers](https://claude.ai/artifact/YcJT4eP4CrinMaytUKtsK7). 207 original drawings as SVG symbols, named by id. Step 1 of the [v1 plan](plans/v1.md) copies the icon and these files into the repo:
+246 original drawings as SVG symbols, named by id. The first 207, with examples of each in use, are on the [Food Planner stickers](https://claude.ai/artifact/YcJT4eP4CrinMaytUKtsK7) page; the 39 for packaging are in the design reference. Step 1 of the [v1 plan](plans/v1.md) copies the icon and these files into the repo:
 
 - `public/stickers/ingredients.svg`: meat, vegetables, fruit
 - `public/stickers/pantry.svg`: staples, baking, spices, sauces
+- `public/stickers/packaging.svg`: food in its own packaging, such as sacks, cartons, cans, boxes and tubs
 - `public/stickers/dinners.svg`: dishes, Tex-Mex and barbecue, sweets
 - `public/stickers/kitchen-nights-app.svg`: appliances and cookware, kinds of nights, holidays, allergens, app helpers, farm
 
@@ -27,7 +28,8 @@ How a recipe gets its sticker, in order: the dish, the main ingredient, how it's
 
 Sizes: large (60px and up) on a recipe, medium (about 36px) on calendars and choices, small (about 28px) beside an ingredient or as a badge.
 
-- Every pantry and fridge Jar shows its food
+- Food that normally comes in a container is drawn in it. Loose fruit and vegetables sit in a Basket (pantry) or a Tub (fridge), and frozen food in an IceCube
+- On kitchen shelves, use the packaging sticker when a food has one (`egg-carton`, not `eggs`)
 - Spices share one shaker, and sauces share a few bottles and jars, so new ones only need a color and a label
 - Every recipe has exactly one, and it can be changed any time
 - Colors are the same in light and dark
@@ -35,32 +37,38 @@ Sizes: large (60px and up) on a recipe, medium (about 36px) on calendars and cho
 
 ## Palette
 
-| Token         | Light     | Dark      | Used for                               |
-| ------------- | --------- | --------- | -------------------------------------- |
-| Page          | `#ffffff` | `#1f1a52` | Every page, and the nav                |
-| Block         | `#f4f0ff` | `#2c2568` | Cards, tiles and unselected buttons    |
-| Ink           | `#241c66` | `#f3efff` | Text and titles                        |
-| Quiet ink     | `#5a5590` | `#b9b1ea` | Dates, "Have", small facts             |
-| Sky           | `#bfd3ff` | `#1d2a6e` | FarmHeader background                  |
-| Near hill     | `#5a49c8` | `#382c91` | FarmHeader, podium sides               |
-| Far hill      | `#8f7fe6` | `#4b3db0` | FarmHeader, DropSlot outline           |
-| Deep          | `#33298f` | `#241a69` | Podium winner                          |
-| Sun           | `#ffd04d` | `#fff2c4` | Sun or moon, ring around today         |
-| Loved         | `#b4a3f8` | `#6d5bd6` | DayTile for a loved meal, Jar contents |
-| Good          | `#ddd5fd` | `#41358f` | DayTile for a good meal, back tabs     |
-| Okay          | `#cfe0ff` | `#2b3f8f` | DayTile for an okay meal               |
-| Line          | `#cfc6f5` | `#4a3fa0` | Dotted lines, "Not again" outline      |
-| Button        | `#33298f` | `#cbbcff` | PrimaryButton, selected choice, "Buy"  |
-| Button text   | `#ffffff` | `#241c66` | Text on Button                         |
-| Jar line      | `#5a49c8` | `#b4a3f8` | Jar outline, solid rules               |
-| Gingham       | `#a2bdf0` | `#86a7ea` | PicnicBlanket checks                   |
-| Note          | `#fff3bf` | `#f7e6a1` | StickyNote                             |
-| Tape lavender | `#cbbcf9` | `#cbbcf9` | TapeLabel, plain                       |
-| Tape pink     | `#ffc4d3` | `#ffc4d3` | TapeLabel, dates and "Not again"       |
-| Tape blue     | `#b4cffb` | `#b4cffb` | TapeLabel, "Keep it"                   |
-| Heart         | `#ef6f92` | `#ef6f92` | Loved                                  |
+| Token          | Light     | Dark      | Used for                                  |
+| -------------- | --------- | --------- | ----------------------------------------- |
+| Page           | `#ffffff` | `#1f1a52` | Every page, and the nav                   |
+| Block          | `#f4f0ff` | `#2c2568` | Cards, tiles and unselected buttons       |
+| Ink            | `#241c66` | `#f3efff` | Text and titles                           |
+| Quiet ink      | `#5a5590` | `#b9b1ea` | Dates, "Have", small facts                |
+| Sky            | `#bfd3ff` | `#1d2a6e` | FarmHeader background                     |
+| Near hill      | `#5a49c8` | `#382c91` | FarmHeader, podium sides                  |
+| Far hill       | `#8f7fe6` | `#4b3db0` | FarmHeader, DropSlot outline              |
+| Deep           | `#33298f` | `#241a69` | Podium winner                             |
+| Sun            | `#ffd04d` | `#fff2c4` | Sun or moon, ring around today            |
+| Loved          | `#b4a3f8` | `#6d5bd6` | DayTile for a loved meal                  |
+| Good           | `#ddd5fd` | `#41358f` | DayTile for a good meal, back tabs        |
+| Okay           | `#cfe0ff` | `#2b3f8f` | DayTile for an okay meal                  |
+| Line           | `#cfc6f5` | `#4a3fa0` | Dotted lines, "Not again" outline         |
+| Button         | `#33298f` | `#cbbcff` | PrimaryButton, selected choice, "Buy"     |
+| Button text    | `#ffffff` | `#241c66` | Text on Button                            |
+| Rule           | `#5a49c8` | `#b4a3f8` | Solid rules and checkboxes                |
+| Gingham        | `#a2bdf0` | `#86a7ea` | PicnicBlanket checks                      |
+| Note           | `#fff3bf` | `#f7e6a1` | StickyNote                                |
+| Tape lavender  | `#cbbcf9` | `#cbbcf9` | TapeLabel, plain                          |
+| Tape pink      | `#ffc4d3` | `#ffc4d3` | TapeLabel, dates and "Not again"          |
+| Tape blue      | `#b4cffb` | `#b4cffb` | TapeLabel, "Keep it"                      |
+| Heart          | `#ef6f92` | `#ef6f92` | Loved                                     |
+| Fridge door    | `#8fb9f2` | `#8fb9f2` | Closed door and shelves; frame `#5b8ce0`  |
+| Fridge inside  | `#e6f0ff` | `#cfdffb` | Behind the food                           |
+| Freezer door   | `#8fd0ea` | `#8fd0ea` | Closed door and shelves; frame `#4fb3dc`  |
+| Freezer inside | `#d3ecf8` | `#bfdff0` | Behind the food                           |
+| Pantry door    | `#d79a5b` | `#d79a5b` | Closed doors; frame and shelves `#96562f` |
+| Pantry inside  | `#f8cd8c` | `#eec283` | Behind the food                           |
 
-Text on tape and notes is always `#2b2a63`.
+Text on tape and notes is always `#2b2a63`. Text inside the fridge, freezer and pantry is always `#241c66`, since they stay bright in dark mode.
 
 ## Type
 
@@ -80,7 +88,7 @@ Plain, short and a little cheerful.
 ## Do
 
 - Put one FarmHeader and PicnicBlanket at the top of each page, and one PrimaryButton on it
-- Pair every rating color with a heart, cross or word, and every jar with its word
+- Pair every rating color with a heart, cross or word, and mark low food with the word "Low"
 - Keep stickers next to the thing they stand for
 
 ## Don't
