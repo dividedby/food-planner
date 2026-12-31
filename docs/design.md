@@ -50,7 +50,7 @@ Where it's from (website link, book, person or another site) with details such a
 
 ### Kitchen
 
-A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first. Tapping a door swings it open to KitchenShelves; Close goes back. With reduced motion on, it opens without the swing. PrimaryButton: "Snap a photo or tell Claude", or "Add food" and "Freeze something" behind a door.
+A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first. Tapping a door swings it open to KitchenShelves; Close goes back. With reduced motion on, it opens without the swing. PrimaryButton: "Snap a photo or tell Claude" on the closed kitchen, "Add food" in the Fridge and Pantry, and "Freeze something" in the Freezer.
 
 What holds a food says where it is, here and anywhere places are mixed:
 
@@ -59,7 +59,7 @@ What holds a food says where it is, here and anywhere places are mixed:
 - **Tub:** loose fruit and vegetables in the fridge
 - **IceCube:** everything in the freezer
 
-Under each food is its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Tapping a food changes its level or use-by day, or offers "Freeze some".
+In the Fridge and Pantry, each food has its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Tapping a food changes its level or use-by day, or offers "Freeze some". In the Freezer, it changes the amount or the day it was frozen.
 
 The Freezer is oldest first: Use these first (a month or more), A few weeks (two weeks or more), Just frozen. Each IceCube shows its amount and the day it was frozen, with light frost after two weeks and heavy frost after a month.
 
@@ -88,11 +88,11 @@ A DinnerPlate for each dinner that needs something, all open, with the next dinn
 
 ### First-time setup
 
-One page with every step on it, done in any order: who's eating and dinner time, allergies and foods to avoid, kitchen gear, recipe sites, pantry and fridge, first recipes, and what we like. Nothing is required, and all of it can be changed later in Settings. PrimaryButton: "Start planning".
+One page with every step on it, done in any order: who's eating (household and servings) and dinner time, allergies and foods to avoid, kitchen gear, recipe sites, pantry and fridge, first recipes, and what we like. Nothing is required, and all of it can be changed later in Settings. PrimaryButton: "Start planning".
 
 ### Settings
 
-Opened from the small gear at the top right of every page. A SettingsTile for each thing in setup, plus what counts as easy, this month's Claude spending, backup and the Delish bookmark. Each tile shows what it's set to. An "allergies aren't set" reminder stays on top until it's answered.
+Opened from the small gear at the top right of every page. A SettingsTile for each thing in setup, plus what counts as easy, this month's Claude spending, backup and the Delish bookmark. Each tile shows what it's set to. An "allergies not set" reminder stays on top until it's answered.
 
 ## Stickers in the app
 
