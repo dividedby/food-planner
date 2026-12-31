@@ -1,0 +1,21 @@
+.gear {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  /* The PicnicBlanket must not take any of its tap area */
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+/* 44px to tap, 36px to look at */
+.gear::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}

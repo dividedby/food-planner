@@ -1,6 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
+import type { Holiday } from "@/lib/holidays";
 import type { StickerId } from "@/lib/stickers";
+import { GearLink } from "./GearLink";
 import { MealSticker } from "./MealSticker";
 import { PicnicBlanket } from "./PicnicBlanket";
 import styles from "./FarmHeader.module.css";
@@ -12,22 +13,27 @@ const ANIMALS = {
   fish: "fish",
 } as const satisfies Record<string, StickerId>;
 
+const HOLIDAY_SIZES = { full: 40, hills: 34, low: 30 };
+
 export function FarmHeader({
   title,
   scene,
   animal,
   settingsHref,
+  holiday,
 }: {
   title?: string;
   scene: "full" | "hills";
   animal?: keyof typeof ANIMALS;
   settingsHref?: string;
+  holiday?: Holiday;
 }) {
   const low = scene === "hills" && !title;
+  const variant = low ? "low" : scene;
   return (
     <header className={styles.header}>
       <div
-        className={`${styles.scene} ${low ? styles.low : styles[scene]} ${settingsHref ? styles.withGear : ""}`}
+        className={`${styles.scene} ${styles[variant]} ${settingsHref ? styles.withGear : ""} ${holiday ? styles.dressed : ""}`}
       >
         {scene === "full" ? <FullScene /> : <Hills />}
         {title && <h1 className={styles.title}>{title}</h1>}
@@ -51,27 +57,12 @@ export function FarmHeader({
             </span>
           )
         )}
-        {settingsHref && (
-          <Link
-            href={settingsHref}
-            className={styles.gear}
-            aria-label="Settings"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="3.5" />
-              <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2" />
-            </svg>
-          </Link>
+        {holiday && (
+          <span className={styles.holiday}>
+            <MealSticker id={holiday} size={HOLIDAY_SIZES[variant]} />
+          </span>
         )}
+        {settingsHref && <GearLink href={settingsHref} />}
       </div>
       <PicnicBlanket />
     </header>

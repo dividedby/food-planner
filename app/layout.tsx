@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   title: "Picnic",
   description:
     "A household dinner planner: recipes, the kitchen and the week's dinners.",
-  icons: { icon: "/icon.svg" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

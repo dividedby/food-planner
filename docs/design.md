@@ -106,7 +106,7 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 - **Recipes:** filter by cookware, meatless, freezer or pinned (v1.1)
 - **Stats, reminders and backup:** helpers such as the trophy, bell and light bulb
 - **Missing stickers:** Claude notices when nothing fits well and the closest one is used meanwhile. In v1.2, Claude drafts a new drawing from the branding rules and it's only added once we approve it
-- **FarmHeader:** dresses up for holidays with the holiday stickers
+- **FarmHeader:** dresses up for holidays with the holiday stickers: for the 7 days up to and including Easter, July 4, Halloween and Thanksgiving (US, the fourth Thursday of November), and from December 11 to 31 for the winter holidays
 
 ## Rules
 

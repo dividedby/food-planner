@@ -1,0 +1,18 @@
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: var(--color-block);
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+}
+
+.value {
+  color: var(--color-quiet-ink);
+  line-height: 1.2;
+}

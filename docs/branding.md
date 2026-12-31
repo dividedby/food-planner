@@ -12,7 +12,7 @@ A farm on top, a gingham picnic blanket below it, then clean pages with cut-pape
 
 ## Logo and icon
 
-A smiling pot on a gingham tablecloth. Source: `public/icon.svg`, a full square, since iOS rounds the corners itself. The wordmark is "Picnic" in Grandstander 800 beside the icon.
+A smiling pot on a gingham tablecloth. Source: `public/icon.svg`, a full square, since iOS rounds the corners itself. The PNG app icons in `public/` (192, 512, 512 maskable and 180 for iOS) are drawn from it by `scripts/make-icons.sh`; run it again after changing the icon. The wordmark is "Picnic" in Grandstander 800 beside the icon.
 
 ## Stickers
 
@@ -68,7 +68,7 @@ Sizes: large (60px and up) on a recipe, medium (about 36px) on calendars and cho
 | Pantry door    | `#d79a5b` | `#d79a5b` | Closed doors; frame and shelves `#96562f` |
 | Pantry inside  | `#f8cd8c` | `#eec283` | Behind the food                           |
 
-Text on tape and notes is always `#2b2a63`. Text inside the fridge, freezer and pantry is always `#241c66`, since they stay bright in dark mode.
+Text on tape and notes is always `#2b2a63`. Text inside the fridge, freezer and pantry is always `#241c66`, since they stay bright in dark mode. Use-by and frozen days there are a shade lighter, `#3f3a78`.
 
 ## Type
 

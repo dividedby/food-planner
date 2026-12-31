@@ -1,0 +1,68 @@
+.case {
+  display: flex;
+  height: 100%;
+}
+
+.fridge {
+  --frame: var(--color-fridge-frame);
+  --inside: var(--color-fridge-inside);
+  --plank: var(--color-fridge-door);
+  --plank-edge: var(--color-white);
+}
+
+.freezer {
+  --frame: var(--color-freezer-frame);
+  --inside: var(--color-freezer-inside);
+  --plank: var(--color-freezer-door);
+  --plank-edge: var(--color-white);
+}
+
+.pantry {
+  --frame: var(--color-pantry-frame);
+  --inside: var(--color-pantry-inside);
+  --plank: var(--color-pantry-frame);
+  --plank-edge: var(--color-pantry-panel);
+}
+
+.inside {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 5px solid var(--frame);
+  border-radius: var(--inside-radius, 14px);
+  background: var(--inside);
+}
+
+.open .inside {
+  border-width: 6px;
+  border-radius: 8px;
+}
+
+/* The inside color shows through, not the light theme's page color */
+.inside > .content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: transparent;
+  color: var(--color-inside-ink);
+}
+
+.leftLeaf,
+.rightLeaf {
+  flex: none;
+  width: 15px;
+  margin-block: -5px;
+  background: var(--frame);
+  opacity: 0.75;
+}
+
+.leftLeaf {
+  clip-path: polygon(0 0, 100% 3%, 100% 97%, 0 100%);
+}
+
+.rightLeaf {
+  clip-path: polygon(0 3%, 100% 0, 100% 100%, 0 97%);
+}

@@ -38,6 +38,13 @@
   --color-inside-ink: #241c66;
   --color-tape-stripe: #ffffff;
 
+  /* Kitchen details that keep their color in both themes */
+  --color-inside-quiet-ink: #3f3a78;
+  --color-inside-low: #33298f;
+  --color-pantry-panel: #b9763d;
+  --color-pantry-knob: #ffd04d;
+  --color-white: #ffffff;
+
   /* The rest of the PicnicBlanket: where two stripes cross, none, and the scallops */
   --color-gingham-cross: light-dark(#759de9, #6a94e7);
   --color-gingham-ground: light-dark(#ffffff, #c9d4f7);

@@ -1,0 +1,12 @@
+.tub {
+  display: block;
+  flex: none;
+}
+
+.body {
+  fill: var(--color-page);
+}
+
+.water {
+  fill: var(--color-okay);
+}
