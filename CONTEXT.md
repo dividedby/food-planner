@@ -6,13 +6,14 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 
 - **Household**: the one shared group with one kitchen, one plan and one set of ratings.
 - **Allergy**: a food that must never be drafted. A hard block: drafts can't include it, and adding a recipe with it by hand shows a warning.
-- **Food to avoid**: a food left out of drafts that can still be planned by hand. Avoid "dislike".
+- **Food to avoid**: a food left out of drafts that can still be planned by hand. A food that's an Allergy stays one. Avoid "dislike".
 - **Gear**: an appliance or pan, marked A lot, Sometimes, Ask first or Don't have.
 
 ## Recipes
 
 - **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version.
-- **Original**: the recipe as it was imported. Never overwritten.
+- **Original**: the recipe as its source has it. Only a Correction changes it.
+- **Correction**: a fix to an import mistake, made in the Original. It isn't a Change.
 - **Change**: something we did differently, marked Keep it or Not again.
 - **Our version**: the original plus the changes marked Keep it. It's what we see next time.
 - **Source**: where a recipe is from: a website link, book, person or other site.

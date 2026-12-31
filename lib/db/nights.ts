@@ -1,0 +1,231 @@
+import { eq, inArray } from "drizzle-orm";
+import { applyChanges } from "../recipes/our-version";
+import { STICKERS, type StickerId } from "../stickers";
+import type { Db } from "./client";
+import { getChanges, getOurVersion, requireRecipe } from "./recipes";
+import { listLines, nights } from "./schema";
+
+type Night = typeof nights.$inferSelect;
+type Plan =
+  { kind: "dinner"; recipeId: number } | { kind: "leftovers" | "eating-out" };
+
+export function getNight(db: Db, date: string) {
+  return db.select().from(nights).where(eq(nights.date, date)).get();
+}
+
+// Callers are in a transaction, so a refusal also removes a row added here.
+function ensureNight(db: Db, date: string): Night {
+  db.insert(nights).values({ date }).onConflictDoNothing().run();
+  return getNight(db, date)!;
+}
+
+function update(db: Db, date: string, values: Partial<Night>) {
+  db.update(nights).set(values).where(eq(nights.date, date)).run();
+}
+
+function refuseRecorded(night: Night) {
+  if (night.actualKind) throw new Error(`${night.date} is already recorded`);
+}
+
+// For anything that would replace or move a night's plan.
+function refuseFixed(night: Night) {
+  if (night.locked) throw new Error(`${night.date} is locked`);
+  refuseRecorded(night);
+}
+
+// A night's plan as another night takes it on, under the recipe's title now.
+function planOf(db: Db, night: Night) {
+  const { plannedKind, plannedRecipeId } = night;
+  let plannedTitle: string | null = null;
+  if (plannedKind === "dinner") {
+    if (plannedRecipeId === null) {
+      throw new Error(`The recipe planned for ${night.date} was deleted`);
+    }
+    plannedTitle = getOurVersion(db, plannedRecipeId).title;
+  }
+  return { plannedKind, plannedRecipeId, plannedTitle, listCleared: false };
+}
+
+const NO_PLAN = {
+  plannedKind: null,
+  plannedRecipeId: null,
+  plannedTitle: null,
+  listCleared: false,
+};
+
+function lineIds(db: Db, date: string) {
+  return db
+    .select({ id: listLines.id })
+    .from(listLines)
+    .where(eq(listLines.nightDate, date))
+    .all()
+    .map((line) => line.id);
+}
+
+function deleteLines(db: Db, date: string) {
+  db.delete(listLines).where(eq(listLines.nightDate, date)).run();
+}
+
+function moveLines(db: Db, ids: number[], date: string | null) {
+  db.update(listLines)
+    .set({ nightDate: date })
+    .where(inArray(listLines.id, ids))
+    .run();
+}
+
+/**
+ * A dinner replaced by a different plan takes its List lines with it: that food
+ * is already in the kitchen.
+ */
+export function planNight(db: Db, date: string, plan: Plan) {
+  db.transaction((tx) => {
+    const night = ensureNight(tx, date);
+    refuseFixed(night);
+    const sameDinner =
+      plan.kind === "dinner" && plan.recipeId === night.plannedRecipeId;
+    if (night.plannedKind === "dinner" && !sameDinner) deleteLines(tx, date);
+
+    update(tx, date, {
+      plannedKind: plan.kind,
+      plannedRecipeId: plan.kind === "dinner" ? plan.recipeId : null,
+      plannedTitle:
+        plan.kind === "dinner" ? getOurVersion(tx, plan.recipeId).title : null,
+      // The same dinner again stays cleared.
+      ...(!sameDinner && { listCleared: false }),
+    });
+  });
+}
+
+export function setLocked(db: Db, date: string, locked: boolean) {
+  db.transaction((tx) => {
+    ensureNight(tx, date);
+    update(tx, date, { locked });
+  });
+}
+
+export function setBadge(db: Db, date: string, badge: string | null) {
+  if (badge !== null && !Object.hasOwn(STICKERS, badge)) {
+    throw new Error(`No sticker ${badge}`);
+  }
+  db.transaction((tx) => {
+    ensureNight(tx, date);
+    update(tx, date, { badge: badge as StickerId | null });
+  });
+}
+
+/** Exchanges two nights' dinners and their List lines. Also how one moves. */
+export function swapNights(db: Db, first: string, second: string) {
+  if (first === second) return;
+  db.transaction((tx) => {
+    const a = ensureNight(tx, first);
+    const b = ensureNight(tx, second);
+    refuseFixed(a);
+    refuseFixed(b);
+    update(tx, first, planOf(tx, b));
+    update(tx, second, planOf(tx, a));
+
+    // Set the first night's lines aside, so both can't hold one food at once.
+    const fromFirst = lineIds(tx, first);
+    moveLines(tx, fromFirst, null);
+    moveLines(tx, lineIds(tx, second), first);
+    moveLines(tx, fromFirst, second);
+  });
+}
+
+/** Takes a dinner off its night, and its food off the List. */
+export function dropDinner(db: Db, date: string) {
+  db.transaction((tx) => {
+    refuseFixed(ensureNight(tx, date));
+    update(tx, date, NO_PLAN);
+    deleteLines(tx, date);
+  });
+}
+
+/** "Cooked it": keeps this night's own copy of the meal. The plan stays. */
+export function cookedIt(db: Db, date: string, recipeId: number) {
+  db.transaction((tx) => {
+    const night = ensureNight(tx, date);
+    refuseRecorded(night);
+    const recipe = requireRecipe(tx, recipeId);
+    const eaten = applyChanges(
+      { title: recipe.title, body: recipe.original },
+      getChanges(tx, recipeId).filter(
+        (change) => change.verdict === "keep" || change.nightDate === date,
+      ),
+    );
+    const asPlanned =
+      night.plannedKind === null || night.plannedRecipeId === recipeId;
+    update(tx, date, {
+      actualKind: asPlanned ? "made-it" : "something-else",
+      actualRecipeId: recipeId,
+      actualTitle: eaten.title,
+      actualSticker: recipe.sticker,
+      actualMeal: eaten.body,
+    });
+  });
+}
+
+/** What happened on a night when it wasn't one of our recipes. */
+export function recordActual(
+  db: Db,
+  date: string,
+  actual: {
+    kind: "something-else" | "ate-out" | "leftovers";
+    title?: string;
+  },
+) {
+  db.transaction((tx) => {
+    refuseRecorded(ensureNight(tx, date));
+    update(tx, date, {
+      actualKind: actual.kind,
+      actualTitle: actual.title ?? null,
+    });
+  });
+}
+
+function requireDisplaced(db: Db, date: string) {
+  const night = getNight(db, date);
+  if (
+    night?.plannedKind !== "dinner" ||
+    !night.actualKind ||
+    night.actualKind === "made-it" ||
+    night.displaced
+  ) {
+    throw new Error(`${date} has no displaced dinner`);
+  }
+  return night;
+}
+
+/** Plans a displaced dinner on an open night. `from` keeps what was planned. */
+export function moveDisplaced(db: Db, from: string, to: string) {
+  db.transaction((tx) => {
+    const source = requireDisplaced(tx, from);
+    const target = ensureNight(tx, to);
+    refuseFixed(target);
+    if (target.plannedKind) throw new Error(`${to} isn't open`);
+    update(tx, to, planOf(tx, source));
+    moveLines(tx, lineIds(tx, from), to);
+    update(tx, from, { displaced: "moved" });
+  });
+}
+
+export function dropDisplaced(db: Db, date: string) {
+  db.transaction((tx) => {
+    requireDisplaced(tx, date);
+    update(tx, date, { displaced: "dropped" });
+    deleteLines(tx, date);
+  });
+}
+
+/** Rate a meal. Every answer can be skipped. */
+export function rateNight(
+  db: Db,
+  date: string,
+  answers: Partial<Pick<Night, "rating" | "ease" | "tookMinutes" | "notes">>,
+) {
+  if (!getNight(db, date)?.actualKind) {
+    throw new Error(`Nothing is recorded for ${date}`);
+  }
+  if (Object.values(answers).every((value) => value === undefined)) return;
+  update(db, date, answers);
+}

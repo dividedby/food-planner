@@ -42,7 +42,7 @@ One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts)
 
 ### Recipe
 
-A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version; the original is never overwritten.
+A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has "Fix a mistake", for where the import doesn't match the source.
 
 ### New recipe
 
@@ -81,6 +81,7 @@ A DinnerPlate for each dinner that needs something, all open, with the next dinn
 
 - Tapping a food checks it off: it goes in the basket and into the kitchen, with a skippable offer to freeze the extra ("Tuesday needs 2. Freeze 4?"). **Add all** does that for the whole dinner
 - **Drop** takes the dinner off the List and off its night, with an Undo
+- Planning something else on a night, or deleting its recipe, also takes that night's food off the List. It's already in the kitchen
 - A food that two dinners need is on both plates, each with its own amount. Its details show the total ("Limes: 4, for fajitas and soup"). Amounts that don't add up are listed side by side ("1 can + 2 cups")
 - Once a dinner's night has passed, its plate becomes one line at the top of the List, naming anything not bought, with Clear
 - Things added by hand go on their own plate, Extras
@@ -111,7 +112,7 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 ## Rules
 
 - **Easy (default):** 2-4 servings, 45 minutes or less of hands-on time, about 10 ingredients not counting staples, one or two pans. Can be loosened for any night. Total time doesn't count, so a slow roast can be easy. If a recipe doesn't give hands-on time, Claude estimates it at import. Pages saved with the Delish bookmark or shortcut, and any import while Claude is paused, use the site's prep time instead. Either can be corrected
-- **Allergies and foods to avoid:** one household list. An allergy blocks a recipe from every draft and warns if it's added by hand. A food to avoid is only left out of drafts. Ingredients the code doesn't recognize say "check the label"; when the household has allergies, those recipes stay out of the draft and are offered beside it
+- **Allergies and foods to avoid:** one household list. An allergy blocks a recipe from every draft and warns if it's added by hand. A food to avoid is only left out of drafts. A food is on the list once: adding it as an allergy upgrades a food to avoid, and adding it to avoid never downgrades an allergy. Ingredients the code doesn't recognize say "check the label"; when the household has allergies, those recipes stay out of the draft and are offered beside it
 - **Harder than it looked:** compares the recipe's stated time with our real times, plus the "Harder" answers
 - **Loved, but it's been a while:** Loved it, and not made recently. How long counts as a while is a setting
 - **Kitchen gear:** "A lot" is favored, "Sometimes" shows up less, "Ask first" is never put in the week without asking, and "Don't have" only appears if there's another way to cook it
