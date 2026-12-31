@@ -1,6 +1,6 @@
 # Picnic: design
 
-Visual source of truth: [design reference](https://claude.ai/artifact/7SASJVYMD8t3jxK9tj6TBA). Component names below match it, though it still shows the working name, Food Planner. Terms are in [CONTEXT.md](../CONTEXT.md) and decisions in [adr/](adr/). Where this file and the reference differ on behavior, this file wins.
+Visual source of truth: [design reference](https://claude.ai/artifact/7SASJVYMD8t3jxK9tj6TBA). Component names below match it. Terms are in [CONTEXT.md](../CONTEXT.md) and decisions in [adr/](adr/). Where this file and the reference differ on behavior, this file wins.
 
 ## Goals
 
@@ -20,7 +20,7 @@ Visual source of truth: [design reference](https://claude.ai/artifact/7SASJVYMD8
 
 ## Screens and flows
 
-Every page has a FarmHeader and PicnicBlanket on top and BottomNav below: Plan, Recipes, Kitchen, List, Stats.
+Every page has a FarmHeader and PicnicBlanket on top, with the settings gear at the top right, and BottomNav below: Plan, Recipes, Kitchen, List, Stats. First-time setup has neither the gear nor BottomNav.
 
 ### Month (Plan)
 
@@ -34,7 +34,7 @@ A NightCard for each night, Monday to Sunday, plus a StickyNote for thaw notes. 
 
 "How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers. Made it is the same action as "Cooked it" on a recipe: it opens Rate a meal and suggests what's now low or out. If we cooked something other than the plan, the displaced dinner is offered the next open night, or dropped.
 
-Month and Week are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. Plan opens on Week. The Month grid starts on Monday too; the reference shows Sunday.
+Month and Week are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. Plan opens on Week. The Month grid starts on Monday too.
 
 ### Rate a meal
 
@@ -50,7 +50,18 @@ Where it's from (website link, book, person or another site) with details such a
 
 ### Kitchen
 
-A FolderCard with tabs for Use soon, Fridge, Pantry and Freezer (the reference doesn't show Freezer). Each item is a Jar with the food's sticker on it, and its word or use-by day. The fill shows the level. A Freezer Jar shows its amount and the day it was frozen instead. Any Jar has "Freeze some". PrimaryButton: "Snap a photo or tell Claude".
+A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first. Tapping a door swings it open to KitchenShelves; Close goes back. With reduced motion on, it opens without the swing. PrimaryButton: "Snap a photo or tell Claude" on the closed kitchen, "Add food" in the Fridge and Pantry, and "Freeze something" in the Freezer.
+
+What holds a food says where it is, here and anywhere places are mixed:
+
+- **Packaging:** food that normally comes in a container (a sack of flour, a carton of eggs, a bottle of oil, a can) is drawn in its own packaging, in the fridge or pantry
+- **Basket:** loose fruit and vegetables in the pantry
+- **Tub:** loose fruit and vegetables in the fridge
+- **IceCube:** everything in the freezer
+
+In the Fridge and Pantry, each food has its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Tapping a food changes its level or use-by day, or offers "Freeze some". In the Freezer, it changes the amount or the day it was frozen.
+
+The Freezer is oldest first: Use these first (a month or more), A few weeks (two weeks or more), Just frozen. Each IceCube shows its amount and the day it was frozen, with light frost after two weeks and heavy frost after a month.
 
 ### Kitchen gear
 
@@ -60,16 +71,28 @@ In setup and settings. Each appliance or pan is A lot, Sometimes, Ask first or D
 
 Until v1.1, the Stats tab says what it will show once there's some history. A Podium of what we make most, meals we loved but haven't had in a while, recipes that were harder than they looked, and what the app has learned.
 
-### Not mocked yet
+### Recipes
 
-These four get mocked in the design reference and reviewed once before they're built.
+Search on top, then recipes sorted by what's in the kitchen: We have everything, Just need a thing or two (with what to buy), and Loved, but it's been a while (v1.1). Search also filters by category, source and rating. PrimaryButton: "Add a recipe".
 
-- **Recipes:** browse and filter by category, source and rating
-- **List:** what the week needs that isn't in the kitchen, with the total and the dinners it's for ("Limes: 4, for fajitas and soup"). Amounts that don't add up are listed side by side ("1 can + 2 cups"). Checking an item off adds it to the kitchen, with a skippable offer to freeze the extra ("Tuesday needs 2. Freeze 4?")
-- **Setup:** household and servings, allergies and foods to avoid, preferences, kitchen gear, recipe sites, pantry and fridge, add recipes. Nothing is required, and all of it can be changed later in Settings. An "allergies not set" reminder stays until it's answered
-- **Settings:** everything from setup, plus dinner time, this month's Claude spending, backup and the Delish bookmark
+### List
 
-These reuse FolderCard, RuledRow, ChoiceTile and MealSticker.
+A DinnerPlate for each dinner that needs something, all open, with the next dinner first. Each one shows only what to buy, with a line for what we already have.
+
+- Tapping a food checks it off: it goes in the basket and into the kitchen, with a skippable offer to freeze the extra ("Tuesday needs 2. Freeze 4?"). **Add all** does that for the whole dinner
+- **Drop** takes the dinner off the List and off its night, with an Undo
+- A food that two dinners need is on both plates, each with its own amount. Its details show the total ("Limes: 4, for fajitas and soup"). Amounts that don't add up are listed side by side ("1 can + 2 cups")
+- Once a dinner's night has passed, its plate becomes one line at the top of the List, naming anything not bought, with Clear
+- Things added by hand go on their own plate, Extras
+- BasketCount sits beside the PrimaryButton, "Add something"
+
+### First-time setup
+
+One page with every step on it, done in any order: who's eating (household and servings) and dinner time, allergies and foods to avoid, kitchen gear, recipe sites, pantry and fridge, first recipes, and what we like. Nothing is required, and all of it can be changed later in Settings. PrimaryButton: "Start planning".
+
+### Settings
+
+Opened from the small gear at the top right of every page. A SettingsTile for each thing in setup, plus what counts as easy, this month's Claude spending, backup and the Delish bookmark. Each tile shows what it's set to. An "allergies not set" reminder stays on top until it's answered.
 
 ## Stickers in the app
 
@@ -78,7 +101,7 @@ These reuse FolderCard, RuledRow, ChoiceTile and MealSticker.
 - **Month and Week:** one per dinner, plus badges for kinds of nights
 - **After dinner:** what happened, first time, not again
 - **New recipe:** where it's from, and picking its sticker
-- **Recipe and List:** small ones beside ingredients. The List is grouped the way the store is
+- **Recipe and List:** small ones beside ingredients, and one for each food on a DinnerPlate
 - **Setup:** one tap for each of the nine major US allergens
 - **Recipes:** filter by cookware, meatless, freezer or pinned (v1.1)
 - **Stats, reminders and backup:** helpers such as the trophy, bell and light bulb
