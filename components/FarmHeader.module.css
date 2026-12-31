@@ -1,0 +1,125 @@
+/* A strip of sky above the title, tall enough to cover the notch */
+.header {
+  --strip: max(10px, env(safe-area-inset-top));
+  padding-top: var(--strip);
+  background: linear-gradient(
+    var(--color-sky) calc(var(--strip) + 1px),
+    transparent 0
+  );
+}
+
+.scene {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-sky);
+}
+
+.full {
+  height: 126px;
+}
+
+.hills {
+  height: 80px;
+}
+
+.low {
+  height: 42px;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stars {
+  fill: var(--color-star);
+}
+
+.clouds {
+  fill: var(--color-cloud);
+}
+
+.sun {
+  fill: var(--color-sun);
+}
+
+.moonShadow {
+  fill: var(--color-moon-shadow);
+}
+
+.farHill {
+  fill: var(--color-far-hill);
+}
+
+.nearHill {
+  fill: var(--color-near-hill);
+}
+
+.title {
+  position: absolute;
+  top: 6px;
+  left: 18px;
+}
+
+.full .title {
+  top: 4px;
+}
+
+.animal {
+  position: absolute;
+}
+
+.cow {
+  bottom: 6px;
+  left: 20px;
+}
+
+.pig {
+  bottom: 3px;
+  left: 93px;
+}
+
+.hen {
+  bottom: 10px;
+  left: 159px;
+}
+
+.one {
+  right: 14px;
+  bottom: 4px;
+}
+
+.withGear .one {
+  right: 52px;
+}
+
+.gear {
+  position: absolute;
+  top: 4px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+/* 44px to tap, 36px to look at */
+.gear::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+/* The scene clips anything outside it */
+.gear:focus-visible {
+  outline-offset: -3px;
+}
+
+.low .gear {
+  top: 1px;
+}

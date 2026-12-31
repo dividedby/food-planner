@@ -1,0 +1,24 @@
+.chip {
+  flex: none;
+  font-size: 13px;
+}
+
+.buy,
+.low {
+  padding: 1px 9px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.buy {
+  background: var(--color-button);
+  color: var(--color-button-text);
+}
+
+.low {
+  box-shadow: inset 0 0 0 1.5px var(--color-button);
+}
+
+.have {
+  color: var(--color-quiet-ink);
+}

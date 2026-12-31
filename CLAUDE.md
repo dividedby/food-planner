@@ -15,6 +15,7 @@ pnpm only, Node 24 or newer.
 ## Rules
 
 - pnpm only, never npm or yarn. Next.js + TypeScript, Vitest, SQLite with Drizzle (ADR 0004).
+- Style with CSS Modules, one `components/Name.tsx` and `Name.module.css` pair each, using the color tokens in `app/globals.css`. No Tailwind or UI library. Hex colors stay in `globals.css`, apart from illustration paths and the browser `themeColor`.
 - Claude reads and drafts. Code matches ingredients, adds up the list, and checks allergies (ADR 0003). Those three are test-first.
 - An ingredient the code doesn't recognize is never treated as safe for an allergy. Flag it "check the label".
 - Every Claude call goes through `lib/claude`, so the monthly cap holds.

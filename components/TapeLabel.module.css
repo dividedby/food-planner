@@ -1,0 +1,44 @@
+.tape {
+  display: inline-block;
+  padding: 2px 12px;
+  background: repeating-linear-gradient(
+    115deg,
+    var(--tone) 0 7px,
+    color-mix(in srgb, var(--tone) 70%, var(--color-tape-stripe)) 7px 14px
+  );
+  color: var(--color-tape-ink);
+  font: 600 13px/1.4 var(--font-hand);
+  /* Torn ends */
+  clip-path: polygon(
+    0 0,
+    3px 12%,
+    0 25%,
+    3px 37%,
+    0 50%,
+    3px 62%,
+    0 75%,
+    3px 87%,
+    0 100%,
+    100% 100%,
+    calc(100% - 3px) 87%,
+    100% 75%,
+    calc(100% - 3px) 62%,
+    100% 50%,
+    calc(100% - 3px) 37%,
+    100% 25%,
+    calc(100% - 3px) 12%,
+    100% 0
+  );
+}
+
+.lavender {
+  --tone: var(--color-tape-lavender);
+}
+
+.pink {
+  --tone: var(--color-tape-pink);
+}
+
+.blue {
+  --tone: var(--color-tape-blue);
+}

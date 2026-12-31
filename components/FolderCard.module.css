@@ -1,0 +1,11 @@
+/* The card itself is the line the tabs stand on */
+.folder > nav {
+  border-bottom: 0;
+}
+
+.card {
+  margin-top: -1px;
+  padding: 10px 12px;
+  border-radius: 4px 14px 14px;
+  background: var(--color-block);
+}
