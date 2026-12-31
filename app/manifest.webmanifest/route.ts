@@ -1,7 +1,11 @@
+// The web app manifest. A route handler, not Next's `app/manifest.ts`, because
+// that writes its own link tag, which can't send cookies (see app/layout.tsx).
 import type { MetadataRoute } from "next";
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
+export const dynamic = "force-static";
+
+export function GET() {
+  const manifest: MetadataRoute.Manifest = {
     name: "Picnic",
     short_name: "Picnic",
     description:
@@ -22,4 +26,7 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
   };
+  return Response.json(manifest, {
+    headers: { "Content-Type": "application/manifest+json" },
+  });
 }

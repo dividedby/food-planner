@@ -1,0 +1,40 @@
+# Picnic's own Cloudflare Tunnel connector. The token file holds TUNNEL_TOKEN=...
+# (root, 0600); systemd reads it before dropping to a throwaway user. Installed
+# by install-host.sh, which leaves it off: enable it once the file is there.
+[Unit]
+Description=Cloudflare Tunnel for Picnic
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/cloudflared/picnic.conf
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/cloudflared/picnic.conf
+ExecStart=cloudflared --no-autoupdate tunnel run
+Restart=on-failure
+RestartSec=5s
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

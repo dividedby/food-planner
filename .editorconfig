@@ -1,0 +1,4 @@
+# shfmt reads this: 2-space shell.
+[*.sh]
+indent_style = space
+indent_size = 2

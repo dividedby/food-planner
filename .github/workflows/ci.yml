@@ -55,6 +55,38 @@ jobs:
       - run: pnpm test --maxWorkers=100%
       - run: pnpm build
 
+  shell:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck deploy/*.sh scripts/*.sh
+      - name: shfmt
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt --entrypoint sh
+          mvdan/shfmt:v3.15.0-alpine@sha256:101447230da2975c23fb57e8d047836af6e05b6cb31bd4adf0112aa0a617ea6f
+          -c 'shfmt -d -i 2 deploy/*.sh scripts/*.sh'
+
+  # The image on each platform it ships for, on a native runner. Nothing is
+  # pushed; deploy.yml does that.
+  image:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: docker build --build-arg "REVISION=$GITHUB_SHA" --tag picnic:ci .
+      - name: Smoke test
+        run: deploy/image-smoke.sh picnic:ci "$GITHUB_SHA"
+
   actionlint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -100,7 +132,7 @@ jobs:
   # runs; fails only when a needed job failed or was cancelled (skipped passes).
   ci-ok:
     if: always()
-    needs: [changes, verify, actionlint, gitleaks]
+    needs: [changes, verify, shell, image, actionlint, gitleaks]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

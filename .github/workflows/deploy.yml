@@ -1,0 +1,191 @@
+name: deploy
+
+# Deploys main to the server (ADR 0005, deploy/README.md).
+#   verify: the CI checks again, since a merge can change what main contains.
+#   image-build: each platform on a native runner, smoke-tested, then pushed by
+#     digest, untagged.
+#   image: tags <sha> only after both passed. No `latest`.
+#   deploy: one SSH connection with a key the server restricts to one forced
+#     command (deploy/picnic-deploy.sh). It sends only the SHA.
+#
+# The `production` environment (main only) holds VPS_HOST, VPS_USER, VPS_SSH_KEY
+# and VPS_SSH_KNOWN_HOSTS.
+
+on:
+  push:
+    branches: [main]
+    # Changes that can't alter the running app.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".claude/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/format.yml"
+      - ".github/dependabot.yml"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "vitest.config.mts"
+      - "eslint.config.mjs"
+      - ".editorconfig"
+      - ".prettierrc.json"
+      - ".prettierignore"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/dividedby/food-planner
+
+jobs:
+  # A dispatch from another branch would send a SHA the server refuses, so every
+  # job is limited to main.
+  verify:
+    if: github.repository == 'dividedby/food-planner' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  image-build:
+    needs: verify
+    if: github.repository == 'dividedby/food-planner' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    # One output per arch: a matrix job's outputs are the union of what its legs set.
+    outputs:
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
+    env:
+      PLATFORM: linux/${{ matrix.arch }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # A container builder can push by digest; the default docker driver can't.
+      - name: Set up the builder
+        run: docker buildx create --name picnic --driver docker-container --use
+
+      - name: Build
+        run: >-
+          docker buildx build --platform "$PLATFORM" --provenance=false --build-arg "REVISION=$GITHUB_SHA"
+          --tag "$IMAGE:$GITHUB_SHA" --load .
+
+      - name: Smoke test
+        run: deploy/image-smoke.sh "$IMAGE:$GITHUB_SHA" "$GITHUB_SHA"
+
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # Same inputs as Build, so every step is a cache hit and the pushed image is
+      # the one just smoke-tested.
+      - name: Push by digest
+        id: push
+        run: |
+          docker buildx build --platform "$PLATFORM" --provenance=false --build-arg "REVISION=$GITHUB_SHA" \
+            --metadata-file "$RUNNER_TEMP/metadata.json" \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" .
+          digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/metadata.json")
+          [[ $digest == sha256:* ]] || { echo "::error::no digest for $PLATFORM"; exit 1; }
+          echo "$ARCH=$digest" >>"$GITHUB_OUTPUT"
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  image:
+    needs: image-build
+    if: github.repository == 'dividedby/food-planner' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Log in to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Tag the multi-arch image
+        env:
+          AMD64: ${{ needs.image-build.outputs.amd64 }}
+          ARM64: ${{ needs.image-build.outputs.arm64 }}
+        run: |
+          [[ $AMD64 == sha256:* && $ARM64 == sha256:* ]] || { echo "::error::missing a platform digest"; exit 1; }
+          docker buildx imagetools create --tag "$IMAGE:$GITHUB_SHA" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+
+      - name: Check both platforms
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
+          platforms=$(docker buildx imagetools inspect --raw "$IMAGE:$GITHUB_SHA" |
+            jq -r '.manifests[].platform | "\(.os)/\(.architecture)"' | sort | paste -sd, -)
+          [[ $platforms == linux/amd64,linux/arm64 ]] || { echo "::error::platforms are $platforms"; exit 1; }
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io
+
+  deploy:
+    needs: image
+    if: github.repository == 'dividedby/food-planner' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {}
+    environment: production
+    steps:
+      - name: Check the secrets are set
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_SSH_KNOWN_HOSTS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::secret $name is not set"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o ConnectTimeout=20 \
+            "$VPS_USER@$VPS_HOST" "$GITHUB_SHA"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/id_deploy
