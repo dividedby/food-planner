@@ -8,8 +8,8 @@
 #   1. refuse, touching nothing, if the file or the host isn't ready;
 #   2. copy the file into the data folder and check the copy;
 #   3. take apply.lock, stop the app and confirm it stopped;
-#   4. move picnic.db, -wal and -shm together into restore-aside-<stamp>/, then
-#      rename the copy into place;
+#   4. move picnic.db, -wal, -shm and -journal together into
+#      restore-aside-<stamp>/, then rename the copy into place;
 #   5. deploy the current release again, which migrates, starts and checks it.
 #
 # A failure, or INT, TERM or HUP, before step 5 puts everything back as it was. In
@@ -27,6 +27,9 @@ DOCKER=${DOCKER:-docker}
 # Prefix that runs a command as the service user. Empty string: run as the caller.
 RUN_AS=${RUN_AS-runuser -u picnic --}
 RESTORE_UID=${RESTORE_UID:-$EUID}
+# The database and the files SQLite keeps beside it. picnic.db stays first: the
+# commands for going back rely on it.
+FILES=(picnic.db picnic.db-wal picnic.db-shm picnic.db-journal)
 # picnic-deploy would take this over its argument.
 unset SSH_ORIGINAL_COMMAND
 
@@ -85,9 +88,11 @@ report_deploy_failure() {
   say_app_state
   say "To retry:"
   say "  ${hint}$DEPLOY $sha"
+  [[ " $had " == *" picnic.db "* ]] || return 0
+  # Safe to paste again: only an old file still aside is moved back, and nothing is overwritten.
   say "To go back to the old database:"
   say "  $(compose_hint) stop app &&"
-  say "    ${hint}sh -c 'cd $DATA_DIR && mkdir restore-undone-$stamp && for f in picnic.db picnic.db-wal picnic.db-shm; do [ ! -e \$f ] || mv \$f restore-undone-$stamp/ || exit 1; done && mv ${aside##*/}/* .' &&"
+  say "    ${hint}sh -c 'cd $DATA_DIR && u=\$(mktemp -d restore-undone-XXXXXX) && if [ -e $aside/picnic.db ]; then for f in ${FILES[*]}; do [ ! -e \$f ] || mv \$f \$u/ || exit 1; done; fi && for f in ${FILES[*]}; do [ -e $aside/\$f ] || continue; [ ! -e \$f ] || mv \$f \$u/ || exit 1; mv $aside/\$f \$f || exit 1; done' &&"
   say "    ${hint}$DEPLOY $sha"
 }
 
@@ -96,10 +101,11 @@ report_deploy_failure() {
 put_back() {
   local f ok=1 hint
   if ((recorded)); then
-    for f in picnic.db picnic.db-wal picnic.db-shm; do
+    for f in "${FILES[@]}"; do
       if [[ -e $aside/$f ]]; then
-        # The old file is aside, so anything in its place is ours.
-        { as_service rm -f -- "$DATA_DIR/$f" && as_service mv -- "$aside/$f" "$DATA_DIR/$f"; } || ok=0
+        # The old file is aside, so anything in its place is ours, and mv replaces it. An rm here could
+        # hit an old file that had already moved back.
+        as_service mv -f -- "$aside/$f" "$DATA_DIR/$f" || ok=0
         [[ ! -e $aside/$f ]] || ok=0
       elif [[ " $had " != *" $f "* && -e $DATA_DIR/$f ]]; then
         as_service rm -f -- "$DATA_DIR/$f" || ok=0
@@ -109,20 +115,20 @@ put_back() {
       [[ -e $DATA_DIR/$f ]] || ok=0
     done
   fi
-  [[ -z $tmp ]] || as_service rm -f -- "$tmp" "$tmp-wal" "$tmp-shm"
+  [[ -z $tmp ]] || as_service rm -f -- "$tmp" "$tmp-wal" "$tmp-shm" "$tmp-journal"
 
   if ((! ok)); then
     hint=$(as_hint)
     say "RESTORE FAILED, and the old database could not be put back."
     say "Do NOT start the app or deploy until you have finished by hand."
-    for f in picnic.db picnic.db-wal picnic.db-shm; do
+    for f in "${FILES[@]}"; do
       [[ ! -e $DATA_DIR/$f ]] || say "found: $DATA_DIR/$f"
       [[ ! -e $aside/$f ]] || say "found: $aside/$f (old, belongs in $DATA_DIR)"
     done
-    say "Finish by hand:"
-    for f in picnic.db picnic.db-wal picnic.db-shm; do
+    say "Finish by hand (safe to paste again):"
+    for f in "${FILES[@]}"; do
       [[ ! -e $aside/$f ]] ||
-        say "  ${hint}rm -f $DATA_DIR/$f && ${hint}mv $aside/$f $DATA_DIR/$f &&"
+        say "  { [ ! -e $aside/$f ] || ${hint}mv -f $aside/$f $DATA_DIR/$f; } &&"
     done
     say "  $(compose_hint) start app"
     return
@@ -171,8 +177,10 @@ trap '' PIPE
 src=$(readlink -f -- "$1")
 db=$DATA_DIR/picnic.db
 [[ ! $src -ef $db ]] || die "$1 is the live database"
-# A database with a -wal beside it is not one file: copying it alone loses rows.
-[[ ! -s $src-wal ]] || die "$src has a -wal file beside it; make a single file with VACUUM INTO first"
+# A database with a -wal or -journal beside it is not one file: copied alone it is missing or half-written rows.
+for suffix in -wal -journal; do
+  [[ ! -s $src$suffix ]] || die "$src has a $suffix file beside it; make a single file with VACUUM INTO first"
+done
 [[ -d $DATA_DIR ]] || die "no data folder at $DATA_DIR"
 [[ -r $ENV_FILE && -r $COMPOSE_FILE ]] || die "cannot read $ENV_FILE and $COMPOSE_FILE"
 [[ -x $DEPLOY ]] || die "$DEPLOY is not installed"
@@ -191,9 +199,11 @@ check_host() {
 }
 check_host
 
-# 2. A copy to work from: read as root (a backup may be root-only), written by the service user.
+# 2. A copy to work from. The service user reads the source, never root: the data folder is that user's, and a
+# link planted there must not make root hand it a protected file. So the fix below names no resolved path.
 tmp=$DATA_DIR/restore-new-$stamp-$$.db
-(umask 077 && as_service tee -- "$tmp" <"$src" >/dev/null) || die "cannot copy $src into $DATA_DIR"
+as_service install -m 600 -- "$src" "$tmp" ||
+  die "picnic cannot copy $1. If only root can read it, and it sits where only root can write (such as /root), run: $(as_hint)tee $DATA_DIR/incoming.db >/dev/null </root/BACKUP.db, then restore $DATA_DIR/incoming.db"
 check=$(as_service sqlite3 "$tmp" 'PRAGMA integrity_check') || check=""
 [[ $check == ok ]] || die "$src failed the integrity check"
 tables=$(as_service sqlite3 "$tmp" "SELECT count(*) FROM sqlite_master WHERE type = 'table'") || tables=0
@@ -214,7 +224,7 @@ app_up || up=$?
 ((up == 1)) || die "the app did not stop"
 
 # 4. The swap. The app is stopped, so the list of files is final.
-for f in picnic.db picnic.db-wal picnic.db-shm; do
+for f in "${FILES[@]}"; do
   if [[ -e $DATA_DIR/$f ]]; then had+=" $f"; fi
 done
 recorded=1

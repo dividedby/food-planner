@@ -80,7 +80,16 @@ picnic-restore /var/lib/picnic/pre-deploy/<UTC stamp>-<sha>.db
 
 **Which snapshot:** the name ends in the SHA that was being deployed when it was taken. The one from before a release is the **oldest** for that SHA: each retry takes another, of the database as the failed try left it. Only the newest 10 are kept, so copy that one elsewhere before retrying many times.
 
-It checks a copy of the file, stops the app, moves `picnic.db`, `-wal` and `-shm` into `/var/lib/picnic/restore-aside-<UTC stamp>/`, puts the copy in their place and deploys the current release, which migrates and starts it. A damaged database can be replaced this way too. Delete the aside folder once you're happy.
+The `picnic` user reads the file, not root. For a backup only root can read, feed it in like this, from a folder only root can write to (such as `/root`):
+
+```sh
+runuser -u picnic -- tee /var/lib/picnic/incoming.db >/dev/null </root/BACKUP.db
+picnic-restore /var/lib/picnic/incoming.db
+```
+
+Don't `install` or `cp` it into `/var/lib/picnic` as root: the app can write there, and a link planted at the destination would steer root's write elsewhere. Delete `incoming.db` afterwards.
+
+It checks a copy of the file, stops the app, moves `picnic.db`, `-wal`, `-shm` and `-journal` into `/var/lib/picnic/restore-aside-<UTC stamp>/`, puts the copy in their place and deploys the current release, which migrates and starts it. A damaged database can be replaced this way too. Delete the aside folder once you're happy.
 
 A failure or Ctrl-C before the deploy puts the old database back. A failed deploy leaves the restored one and prints how to retry or go back. Either way, the last lines say where things stand.
 

@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -30,7 +31,12 @@ const SCRIPT = fileURLToPath(
   new URL("../../deploy/picnic-restore.sh", import.meta.url),
 );
 const SHA = "a".repeat(40);
-const FILES = ["picnic.db", "picnic.db-wal", "picnic.db-shm"];
+const FILES = [
+  "picnic.db",
+  "picnic.db-wal",
+  "picnic.db-shm",
+  "picnic.db-journal",
+];
 const OLD_ROWS = ["live", "only-in-wal"];
 
 // wrap <step> <command...>: at-<step> in the stub folder says what goes wrong.
@@ -73,6 +79,7 @@ function stubs(): Record<string, string> {
     wrap: WRAP,
     runuser: `#!/usr/bin/env bash
 echo "runuser $*" >>"$STUB_DIR/calls.log"
+export PICNIC_STUB_USER=1
 shift 3
 exec "$@"
 `,
@@ -93,8 +100,17 @@ echo "redeploy $*" >>"$STUB_DIR/calls.log"
 flock -n "$STATE_DIR/apply.lock" true && : >"$STUB_DIR/lock-was-free"
 exec wrap deploy cp "$STUB_DIR/release" "$STUB_DIR/running"
 `,
-    tee: `#!/usr/bin/env bash
-exec wrap copy ${real("tee")} "$@"
+    // Tests don't run as root, so the stub stands in for the permission check:
+    // a file listed in "protected" can't be opened by the service user.
+    install: `#!/usr/bin/env bash
+source=\${@: -2:1}
+echo "install as \${PICNIC_STUB_USER:+picnic} $source" >>"$STUB_DIR/calls.log"
+if [[ -n $PICNIC_STUB_USER && -e $STUB_DIR/protected &&
+  $(readlink -f -- "$source") == "$(cat "$STUB_DIR/protected")" ]]; then
+  echo "install: cannot open '$source': Permission denied" >&2
+  exit 1
+fi
+exec wrap copy ${real("install")} "$@"
 `,
     sqlite3: `#!/usr/bin/env bash
 [[ $2 == *integrity_check* ]] && exec wrap check ${real("sqlite3")} "$@"
@@ -111,7 +127,8 @@ exec ${real("mkdir")} "$@"
     mv: `#!/usr/bin/env bash
 from=\${@: -2:1} to=\${!#}
 [[ $to == */restore-aside-*/* ]] && exec wrap "aside-\${to##*/}" ${real("mv")} "$@"
-[[ $from == */restore-aside-*/* ]] && exec wrap putback ${real("mv")} "$@"
+[[ $from == */restore-aside-*/* ]] && exec wrap putback wrap "putback-\${from##*/}" ${real("mv")} "$@"
+[[ $to == restore-undone-*/* ]] && exec wrap "undo-\${from##*/}" ${real("mv")} "$@"
 [[ $from == */restore-new-* ]] && exec wrap swap ${real("mv")} "$@"
 exec ${real("mv")} "$@"
 `,
@@ -156,10 +173,11 @@ function makeLiveDb(dir: string, scratch: string) {
   db.exec("CREATE TABLE t (v TEXT); INSERT INTO t VALUES ('live')");
   db.pragma("wal_checkpoint(TRUNCATE)");
   db.exec("INSERT INTO t VALUES ('only-in-wal')");
-  for (const name of FILES) {
+  for (const name of ["picnic.db", "picnic.db-wal", "picnic.db-shm"]) {
     copyFileSync(path + name.slice("picnic.db".length), join(dir, name));
   }
   db.close();
+  writeFileSync(join(dir, "picnic.db-journal"), "an old journal");
 }
 
 /** Reads a database and its -wal from a copy, so reading changes nothing. */
@@ -263,8 +281,22 @@ const oneAside = () => {
   return join(sb.data, folders[0]);
 };
 
+/** What the app would do once started: commit a row to the live database. */
+function write(value: string) {
+  const live = new Database(db());
+  live.prepare("INSERT INTO t VALUES (?)").run(value);
+  live.close();
+}
+
+const undoneRows = () =>
+  listing()
+    .filter((name) => name.startsWith("restore-undone-"))
+    .map((name) => join(sb.data, name, "picnic.db"))
+    .filter((path) => existsSync(path))
+    .map(rows);
+
 /** The indented commands printed under `heading`, run as the operator would. */
-function follow(output: string, heading: string) {
+function follow(output: string, heading: string, works = true) {
   const lines = output.split("\n");
   const start = lines.findIndex((line) => line.startsWith(heading));
   expect(start).toBeGreaterThanOrEqual(0);
@@ -277,7 +309,8 @@ function follow(output: string, heading: string) {
     encoding: "utf8",
     env: sb.env,
   });
-  expect(result.status, result.stderr).toBe(0);
+  expect(commands.join("\n")).not.toMatch(/\brm\b/);
+  expect(result.status === 0, result.stderr).toBe(works);
 }
 
 describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
@@ -300,10 +333,10 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
     expect(bytes(aside)).toEqual(before);
     expect(rows(join(aside, "picnic.db"))).toEqual(OLD_ROWS);
     expect(listing()).toEqual(["picnic.db", asideFolders()[0]]);
+    expect(calls()).toContain(`install as picnic ${realpathSync(sb.source)}`);
     expect(output).toContain(aside);
     expect(running()).toBe(SHA);
     expect(calls()).toContain(`runuser -u picnic -- ${sb.env.DEPLOY} ${SHA}`);
-    expect(calls()).toContain("runuser -u picnic -- tee");
     expect(existsSync(join(sb.stub, "lock-was-free"))).toBe(true);
   });
 
@@ -338,6 +371,11 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
       "a file with a -wal beside it",
       "-wal file beside it",
       () => writeFileSync(`${sb.source}-wal`, "rows"),
+    ],
+    [
+      "a file with a -journal beside it",
+      "-journal file beside it",
+      () => writeFileSync(`${sb.source}-journal`, "rows"),
     ],
     [
       "a host with nothing deployed",
@@ -407,6 +445,7 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
     "aside-picnic.db",
     "aside-picnic.db-wal",
     "aside-picnic.db-shm",
+    "aside-picnic.db-journal",
     "swap",
   ];
   const MODES = ["fail", "signal-before", "signal-after", "signal-survived"];
@@ -490,11 +529,35 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
     },
   );
 
-  it("says where the files are, and how to finish, when putting back fails", async () => {
+  it("never copies a file the service user can't read, reached through a link", async () => {
+    const secret = join(sb.root, "protected.db");
+    makeDb(secret, ["secret"]);
+    writeFileSync(join(sb.stub, "protected"), realpathSync(secret));
+    mkdirSync(join(sb.data, "pre-deploy"));
+    const link = join(sb.data, "pre-deploy", "planted.db");
+    symlinkSync(secret, link);
     const before = bytes(sb.data);
-    goWrong("swap", "fail");
-    goWrong("putback", "always-fail");
 
+    const { status, output } = await restore([link]);
+
+    expect(status).not.toBe(0);
+    expect(calls()).toContain(`install as picnic ${realpathSync(secret)}`);
+    expect(listing()).toEqual(
+      ["picnic.db", ...FILES.slice(1), "pre-deploy"].sort(),
+    );
+    expect(bytes(sb.data)).toEqual(before);
+    expect(calls()).not.toContain("docker");
+    // The fix writes as the service user, and doesn't name what the link hides.
+    const fix = output.split("\n").find((line) => line.includes("tee "));
+    expect(fix).toContain(
+      `runuser -u picnic -- tee ${sb.data}/incoming.db >/dev/null </root/BACKUP.db`,
+    );
+    expect(fix).not.toContain("protected.db");
+  });
+
+  async function putBackFails(swap: string) {
+    goWrong("swap", swap);
+    goWrong("putback", "always-fail");
     const { status, output } = await restore();
 
     expect(status).not.toBe(0);
@@ -504,12 +567,40 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
     }
     expect(running()).toBeNull();
     expect(calls()).not.toContain("start app");
-
     rmSync(join(sb.stub, "at-putback"));
-    follow(output, "Finish by hand");
-    expect(bytes(sb.data)).toEqual(before);
-    expect(running()).toBe(SHA);
-  });
+    return output;
+  }
+
+  // With "signal-after" the swap happened, so the copy is where the old file goes.
+  it.each([
+    ["fail", null],
+    ["signal-after", null],
+    ["signal-after", "picnic.db"],
+    ["signal-after", "picnic.db-wal"],
+    ["signal-after", "picnic.db-journal"],
+  ])(
+    "the finish-by-hand commands can be pasted again (swap %s, then stopping at %s)",
+    async (swap, stopsAt) => {
+      const before = bytes(sb.data);
+      const output = await putBackFails(swap);
+      if (stopsAt) {
+        goWrong(`putback-${stopsAt}`, "fail");
+        follow(output, "Finish by hand", false);
+        expect(running()).toBeNull();
+      }
+
+      follow(output, "Finish by hand");
+      expect(bytes(sb.data)).toEqual(before);
+      expect(rows(db())).toEqual(OLD_ROWS);
+      expect(running()).toBe(SHA);
+
+      rmSync(join(sb.data, "picnic.db-journal"));
+      write("since");
+      follow(output, "Finish by hand");
+      expect(rows(db())).toEqual([...OLD_ROWS, "since"]);
+      expect(running()).toBe(SHA);
+    },
+  );
 
   it("says the app is stopped, and how to start it, when it won't start", async () => {
     const before = bytes(sb.data);
@@ -522,11 +613,13 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
     expect(bytes(sb.data)).toEqual(before);
     expect(running()).toBeNull();
     follow(output, "The app is STOPPED");
+    follow(output, "The app is STOPPED");
     expect(running()).toBe(SHA);
+    expect(bytes(sb.data)).toEqual(before);
   });
 
   it.each(MODES)(
-    "keeps the restored database when the deploy meets %s, with both ways out",
+    "keeps the restored database when the deploy meets %s, and can retry",
     async (mode) => {
       const before = bytes(sb.data);
       rmSync(join(sb.stub, "running"));
@@ -542,13 +635,47 @@ describe.skipIf(!haveTools)("picnic-restore", { timeout: 30_000 }, () => {
       expect(rows(db())).toEqual(["snapshot"]);
       expect(bytes(oneAside())).toEqual(before);
 
+      // A retry that fails, one that works, and one more.
+      goWrong("deploy", "fail");
+      follow(output, "To retry", false);
       follow(output, "To retry");
       expect(running()).toBe(SHA);
-      expect(rows(db())).toEqual(["snapshot"]);
+      write("since");
+      follow(output, "To retry");
+      expect(rows(db())).toEqual(["snapshot", "since"]);
+      expect(bytes(oneAside())).toEqual(before);
+    },
+  );
+
+  it.each([
+    null,
+    "undo-picnic.db",
+    "putback-picnic.db",
+    "putback-picnic.db-wal",
+    "putback-picnic.db-journal",
+    "deploy",
+  ])(
+    "the go-back commands can be pasted again, stopping first at %s",
+    async (stopsAt) => {
+      const before = bytes(sb.data);
+      goWrong("deploy", "fail");
+      const { output } = await restore();
+      if (stopsAt) {
+        goWrong(stopsAt, "fail");
+        follow(output, "To go back", false);
+      }
 
       follow(output, "To go back");
       expect(bytes(sb.data)).toEqual(before);
       expect(rows(db())).toEqual(OLD_ROWS);
+      expect(undoneRows()).toEqual([["snapshot"]]);
+      expect(running()).toBe(SHA);
+
+      rmSync(join(sb.data, "picnic.db-journal"));
+      write("since");
+      follow(output, "To go back");
+      expect(rows(db())).toEqual([...OLD_ROWS, "since"]);
+      expect(undoneRows()).toEqual([["snapshot"]]);
       expect(running()).toBe(SHA);
     },
   );
