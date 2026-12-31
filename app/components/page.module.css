@@ -1,0 +1,64 @@
+.title {
+  padding: 16px 14px 0;
+}
+
+.example {
+  margin-top: 24px;
+}
+
+.name {
+  padding: 0 14px 8px;
+}
+
+.panel {
+  padding: 14px;
+}
+
+.flush {
+  padding-bottom: 12px;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.row + .row {
+  margin-top: 10px;
+}
+
+.four {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.captioned {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin-top: 10px;
+}
+
+.tilted {
+  transform: rotate(-1deg);
+}
+
+/* A transform keeps the fixed BottomNav inside this box */
+.navFrame {
+  transform: translate(0);
+}

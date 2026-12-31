@@ -1,0 +1,26 @@
+.blanket {
+  position: relative;
+  height: 20px;
+  margin: -1px 0 7px;
+  background: conic-gradient(
+      var(--color-gingham) 25%,
+      var(--color-gingham-ground) 0 50%,
+      var(--color-gingham) 0 75%,
+      var(--color-gingham-cross) 0
+    )
+    0 0 / 20px 20px;
+}
+
+/* Scalloped edge */
+.blanket::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 7px;
+  background: radial-gradient(
+      circle at 7px 0,
+      var(--color-gingham-edge) 6.5px,
+      transparent 7px
+    )
+    0 0 / 14px 7px repeat-x;
+}

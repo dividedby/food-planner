@@ -1,0 +1,126 @@
+/* Colors from docs/branding.md. Declared on [data-theme] too, so a subtree can force a theme. */
+:root,
+[data-theme] {
+  --color-page: light-dark(#ffffff, #1f1a52);
+  --color-block: light-dark(#f4f0ff, #2c2568);
+  --color-ink: light-dark(#241c66, #f3efff);
+  --color-quiet-ink: light-dark(#5a5590, #b9b1ea);
+  --color-sky: light-dark(#bfd3ff, #1d2a6e);
+  --color-near-hill: light-dark(#5a49c8, #382c91);
+  --color-far-hill: light-dark(#8f7fe6, #4b3db0);
+  --color-deep: light-dark(#33298f, #241a69);
+  --color-sun: light-dark(#ffd04d, #fff2c4);
+  --color-loved: light-dark(#b4a3f8, #6d5bd6);
+  --color-good: light-dark(#ddd5fd, #41358f);
+  --color-okay: light-dark(#cfe0ff, #2b3f8f);
+  --color-line: light-dark(#cfc6f5, #4a3fa0);
+  --color-button: light-dark(#33298f, #cbbcff);
+  --color-button-text: light-dark(#ffffff, #241c66);
+  --color-rule: light-dark(#5a49c8, #b4a3f8);
+  --color-gingham: light-dark(#a2bdf0, #86a7ea);
+  --color-note: light-dark(#fff3bf, #f7e6a1);
+  --color-tape-lavender: #cbbcf9;
+  --color-tape-pink: #ffc4d3;
+  --color-tape-blue: #b4cffb;
+  --color-heart: #ef6f92;
+  --color-fridge-door: #8fb9f2;
+  --color-fridge-frame: #5b8ce0;
+  --color-fridge-inside: light-dark(#e6f0ff, #cfdffb);
+  --color-freezer-door: #8fd0ea;
+  --color-freezer-frame: #4fb3dc;
+  --color-freezer-inside: light-dark(#d3ecf8, #bfdff0);
+  --color-pantry-door: #d79a5b;
+  --color-pantry-frame: #96562f;
+  --color-pantry-inside: light-dark(#f8cd8c, #eec283);
+
+  /* Text on tape and notes, and inside the fridge, freezer and pantry */
+  --color-tape-ink: #2b2a63;
+  --color-inside-ink: #241c66;
+  --color-tape-stripe: #ffffff;
+
+  /* The rest of the PicnicBlanket: where two stripes cross, none, and the scallops */
+  --color-gingham-cross: light-dark(#759de9, #6a94e7);
+  --color-gingham-ground: light-dark(#ffffff, #c9d4f7);
+  --color-gingham-edge: #7fa3ea;
+
+  /* FarmHeader sky: clouds by day, stars and a crescent moon by night */
+  --color-cloud: light-dark(#ffffff, transparent);
+  --color-star: light-dark(transparent, #ffffff);
+  --color-moon-shadow: light-dark(transparent, #1d2a6e);
+}
+
+:root {
+  color-scheme: light dark;
+  --font-title: var(--font-grandstander), cursive;
+  --font-body: var(--font-nunito-sans), sans-serif;
+  --font-hand: var(--font-mali), cursive;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-theme] {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font: 400 15px/1.35 var(--font-body);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font: 800 33px/1 var(--font-title);
+}
+
+h2,
+h3 {
+  font: 700 17px/1.15 var(--font-title);
+}
+
+small {
+  color: var(--color-quiet-ink);
+  font-size: 13px;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-rule);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,54 @@
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-block);
+}
+
+.loved {
+  background: var(--color-loved);
+}
+
+.good {
+  background: var(--color-good);
+}
+
+.okay {
+  background: var(--color-okay);
+}
+
+.not-again {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+}
+
+.today {
+  box-shadow: inset 0 0 0 3px var(--color-sun);
+}
+
+.day {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 11px;
+  line-height: 1.1;
+}
+
+.badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+}
+
+.mark {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 13px;
+  height: 13px;
+}

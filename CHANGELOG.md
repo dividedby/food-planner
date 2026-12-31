@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- The Picnic look: the branding colors in light and dark, the three fonts, and the first components (FarmHeader, PicnicBlanket, MealSticker, DayTile, ChoiceTile, TapeLabel, StickyNote, FolderCard, FolderTabs, RuledRow, StateChip, PrimaryButton and BottomNav), each shown in both themes on `/components`. The home page has the FarmHeader and BottomNav.
 - App scaffold: Next.js with TypeScript, showing a blank Picnic page, plus ESLint, Prettier and Vitest.
 - CI (lint, typecheck, test, build, actionlint, gitleaks and the `ci-ok` gate), a format check, and Dependabot for actions and npm.
 - The five sticker files and the app icon in `public/`.

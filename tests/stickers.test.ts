@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { STICKERS } from "@/lib/stickers";
 
 const publicDir = new URL("../public/", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, publicDir), "utf8");
@@ -30,6 +31,17 @@ describe("sticker artwork", () => {
 
     expect(ids).not.toHaveLength(0);
     expect(repeated).toEqual([]);
+  });
+
+  it("is listed in lib/stickers, id for id and file for file", () => {
+    const drawn = stickerFiles.flatMap((file) =>
+      Array.from(
+        read(file).matchAll(/<symbol\b[^>]*?\sid="([^"]+)"/g),
+        (match) => [match[1], file.slice("stickers/".length, -".svg".length)],
+      ),
+    );
+
+    expect(STICKERS).toEqual(Object.fromEntries(drawn));
   });
 
   it.each(stickerFiles)("gives every symbol in %s a viewBox", (file) => {
