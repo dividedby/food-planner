@@ -87,7 +87,7 @@ describe("household", () => {
     expect(getFoodsToAvoid(db())).toEqual([]);
   });
 
-  it.each(["", " \t "])("refuses a blank food %j", (food) => {
+  it.each(["", " \t ", " \u200b "])("refuses a blank food %j", (food) => {
     expect(() => addFoodRule(db(), "allergy", food, NOW)).toThrow("blank");
     expect(getAllergies(db())).toBeNull();
   });
