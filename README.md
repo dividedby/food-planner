@@ -2,7 +2,7 @@
 
 A household dinner planner: keep recipes, track the kitchen, plan easy weekly dinners that use up what's there, and remember what was good.
 
-Status: planning. There is no app code yet. [docs/plans/v1.md](docs/plans/v1.md) is the proposed v1 plan.
+Status: early build. Tooling, CI and the artwork are in place, and the app is a blank Picnic page. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
 
 ## v1
 
@@ -12,6 +12,17 @@ Status: planning. There is no app code yet. [docs/plans/v1.md](docs/plans/v1.md)
 - **After dinner:** one shared rating, what changed, and how long it really took
 - **List:** what the week needs, with totals and the dinners they're for
 - **Setup:** allergies, foods to avoid, kitchen gear and more. All of it can be skipped
+
+## Develop
+
+Needs Node 24 or newer and pnpm.
+
+```sh
+pnpm install
+pnpm dev
+```
+
+Then open <http://localhost:3000>. The other commands are in [CLAUDE.md](CLAUDE.md#commands).
 
 ## Docs
 

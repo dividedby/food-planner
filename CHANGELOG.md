@@ -8,5 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
-- Repo docs: CLAUDE.md, CONTEXT.md, ADRs 0001-0009, the design and branding docs, and a proposed v1 plan.
+- App scaffold: Next.js with TypeScript, showing a blank Picnic page, plus ESLint, Prettier and Vitest.
+- CI (lint, typecheck, test, build, actionlint, gitleaks and the `ci-ok` gate), a format check, and Dependabot for actions and npm.
+- The five sticker files and the app icon in `public/`.
+- Repo docs: CLAUDE.md, CONTEXT.md, ADRs 0001-0009, the design and branding docs, and the v1 plan.
 - Design for the remaining v1 screens: Recipes, List, First-time setup, Settings, and a Kitchen with doors that open. Food shows in its own packaging, a basket, a tub or an ice cube.

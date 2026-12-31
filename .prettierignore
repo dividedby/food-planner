@@ -1,0 +1,17 @@
+# build output and dependencies
+node_modules
+.next
+out
+build
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# lockfile, local data, agent worktrees
+pnpm-lock.yaml
+data
+.claude/worktrees
+
+# artwork, copied byte for byte
+public/stickers
+public/icon.svg

@@ -4,11 +4,13 @@ Picnic (repo `food-planner`): a household web app at picnic.dvdby.cc that stores
 
 ## Commands
 
-There is no app code yet. Step 1 of docs/plans/v1.md adds these; update this section in the same PR.
+pnpm only, Node 24 or newer.
 
-- `pnpm dev`, `pnpm build`
-- `pnpm test`: Vitest, at most 2 workers locally. Run single files and let CI run the whole suite
-- `pnpm lint`, `pnpm typecheck`, `pnpm format:check`
+- `pnpm dev`, `pnpm build`, `pnpm start`
+- `pnpm test`: Vitest, at most 2 workers locally. Run single files (`pnpm test tests/stickers.test.ts`) and let CI run the whole suite
+- `pnpm lint`
+- `pnpm typecheck`: `next typegen`, then `tsc --noEmit`
+- `pnpm format`, `pnpm format:check`
 
 ## Rules
 

@@ -16,7 +16,7 @@ A smiling pot on a gingham tablecloth. Source: `public/icon.svg`, a full square,
 
 ## Stickers
 
-246 original drawings as SVG symbols, named by id. The first 207, with examples of each in use, are on the [Food Planner stickers](https://claude.ai/artifact/YcJT4eP4CrinMaytUKtsK7) page; the 39 for packaging are in the design reference. Step 1 of the [v1 plan](plans/v1.md) copies the icon and these files into the repo:
+246 original drawings as SVG symbols, named by id. The first 207, with examples of each in use, are on the [Food Planner stickers](https://claude.ai/artifact/YcJT4eP4CrinMaytUKtsK7) page; the 39 for packaging are in the design reference. The repo holds the icon and these sticker files:
 
 - `public/stickers/ingredients.svg`: meat, vegetables, fruit
 - `public/stickers/pantry.svg`: staples, baking, spices, sauces
