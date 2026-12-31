@@ -36,7 +36,10 @@ const STUBS: Record<string, string> = {
 echo "docker IMAGE_TAG=$IMAGE_TAG $*" >>"$STUB_DIR/calls.log"
 case "$*" in
 *" pull app"*) [[ -e $STUB_DIR/fail-pull ]] && exit 1 ;;
-*" run --rm -T migrate"*) [[ -e $STUB_DIR/fail-migrate ]] && exit 1 ;;
+*" run --rm -T migrate"*)
+  [[ -e $STUB_DIR/fail-migrate ]] && exit 1
+  if [[ -f $DATA_DIR/picnic.db ]]; then echo " migrated" >>"$DATA_DIR/picnic.db"; fi
+  ;;
 *" up -d app"*) printf '%s' "$IMAGE_TAG" >"$STUB_DIR/running" ;;
 *" stop app"*) rm -f "$STUB_DIR/running" ;;
 "image ls"*) cat "$STUB_DIR/images" 2>/dev/null ;;
@@ -64,8 +67,24 @@ exec "$@"
 `,
   sqlite3: String.raw`#!/usr/bin/env bash
 echo "sqlite3 $*" >>"$STUB_DIR/calls.log"
-[[ -e $STUB_DIR/fail-sqlite ]] && exit 1
-: >"$(printf '%s' "$2" | sed "s/.*INTO '\\(.*\\)'.*/\\1/")"
+target=$(printf '%s' "$2" | sed "s/.*INTO '\\(.*\\)'.*/\\1/")
+if [[ -e $STUB_DIR/fail-sqlite ]]; then
+  printf 'half a database' >"$target"
+  exit 1
+fi
+# Like VACUUM INTO, which refuses a target that has something in it.
+[[ -s $target ]] && exit 1
+cp "$1" "$target"
+`,
+  // Gives the snapshot stamps listed in the stub folder, one per call.
+  date: String.raw`#!/usr/bin/env bash
+if [[ $* == "-u +%Y%m%dT%H%M%SZ" && -s $STUB_DIR/stamps ]]; then
+  head -n1 "$STUB_DIR/stamps"
+  sed 1d "$STUB_DIR/stamps" >"$STUB_DIR/stamps.rest"
+  mv "$STUB_DIR/stamps.rest" "$STUB_DIR/stamps"
+else
+  exec /bin/date "$@"
+fi
 `,
   systemctl: String.raw`#!/usr/bin/env bash
 echo "systemctl $*" >>"$STUB_DIR/calls.log"
@@ -141,6 +160,14 @@ const calls = (sb: Sandbox) => read(join(sb.stub, "calls.log")) ?? "";
 const current = (sb: Sandbox) =>
   read(join(sb.state, "current"))?.trim() ?? null;
 const running = (sb: Sandbox) => read(join(sb.stub, "running"));
+
+const SNAPSHOT = /^\d{8}T\d{6}Z-[0-9a-f]{40}\.db$/;
+const snapshotDir = (sb: Sandbox) => join(sb.data, "pre-deploy");
+/** Everything in the snapshot folder, by name, with its content. */
+const snapshots = (sb: Sandbox): [string, string][] =>
+  readdirSync(snapshotDir(sb))
+    .sort()
+    .map((name) => [name, readFileSync(join(snapshotDir(sb), name), "utf8")]);
 
 /** A release already live: recorded as current and answering health. */
 function deployedAlready(sb: Sandbox, sha: string) {
@@ -254,7 +281,10 @@ describe.skipIf(!haveTools)("picnic-apply", { timeout: 30_000 }, () => {
     expect(output).toContain(`done: running ${SHA_B}`);
     expect(current(sb)).toBe(SHA_B);
     expect(running(sb)).toBe(SHA_B);
-    expect(existsSync(join(sb.data, "pre-deploy", `${SHA_B}.db`))).toBe(true);
+    expect(snapshots(sb)).toEqual([
+      [expect.stringMatching(SNAPSHOT), expect.any(String)],
+    ]);
+    expect(snapshots(sb)[0][0]).toContain(SHA_B);
     const log = calls(sb);
     expect(log).toContain("runuser -u picnic -- sqlite3");
     expect(log.indexOf("VACUUM INTO")).toBeLessThan(
@@ -275,23 +305,80 @@ describe.skipIf(!haveTools)("picnic-apply", { timeout: 30_000 }, () => {
     expect(current(sb)).toBe(SHA_B);
   });
 
-  it("keeps the newest three snapshots", () => {
-    writeFileSync(join(sb.data, "picnic.db"), "");
-    const dir = join(sb.data, "pre-deploy");
-    mkdirSync(dir);
-    const old = ["1", "2", "3", "4"].map((c) => `${c.repeat(40)}.db`);
-    old.forEach((name, i) => {
-      writeFileSync(join(dir, name), "");
-      const when = new Date(Date.UTC(2026, 0, 1 + i));
-      utimesSync(join(dir, name), when, when);
-    });
+  it("keeps the copy from before a release when the release is retried", () => {
+    deployedAlready(sb, SHA_A);
+    writeFileSync(join(sb.data, "picnic.db"), "before");
+    writeFileSync(join(sb.stub, "unhealthy"), SHA_B);
+    expect(apply(SHA_B).output).toContain("rolled back, healthy");
+    const [first] = snapshots(sb);
 
-    const { status } = apply(SHA_B);
+    expect(apply(SHA_B).status).toBe(1);
 
-    expect(status).toBe(0);
-    expect(readdirSync(dir).sort()).toEqual(
-      [old[3], old[2], `${SHA_B}.db`].sort(),
+    expect(first[1]).toBe("before");
+    expect(snapshots(sb)).toEqual([
+      first,
+      [expect.stringMatching(SNAPSHOT), "before migrated\n"],
+    ]);
+  });
+
+  it("never gives two snapshots in the same second the same stamp", () => {
+    writeFileSync(join(sb.data, "picnic.db"), "live");
+    mkdirSync(snapshotDir(sb));
+    const taken = `20261231T221500Z-${SHA_B}.db`;
+    writeFileSync(join(snapshotDir(sb), taken), "older");
+    writeFileSync(
+      join(sb.stub, "stamps"),
+      "20261231T221500Z\n20261231T221501Z\n",
     );
+
+    expect(apply(SHA_B).status).toBe(0);
+
+    expect(snapshots(sb)).toEqual([
+      [taken, "older"],
+      [`20261231T221501Z-${SHA_B}.db`, "live"],
+    ]);
+  });
+
+  it("keeps every older snapshot, and no partial one, when VACUUM fails", () => {
+    writeFileSync(join(sb.data, "picnic.db"), "before");
+    expect(apply(SHA_B).status).toBe(0);
+    const before = snapshots(sb);
+    writeFileSync(join(sb.stub, "fail-sqlite"), "");
+
+    const { status, output } = apply(SHA_B);
+
+    expect(status).toBe(1);
+    expect(output).toContain("snapshot failed");
+    expect(snapshots(sb)).toEqual(before);
+  });
+
+  it("keeps the newest ten snapshots by name, and leaves other files alone", () => {
+    writeFileSync(join(sb.data, "picnic.db"), "live");
+    mkdirSync(snapshotDir(sb));
+    const old = Array.from(
+      { length: 12 },
+      (_, i) => `202601${String(i + 1).padStart(2, "0")}T000000Z-${SHA_A}.db`,
+    );
+    // Modification times run the other way from the names.
+    old.forEach((name, i) => {
+      writeFileSync(join(snapshotDir(sb), name), "");
+      const when = new Date(Date.UTC(2026, 0, 20 - i));
+      utimesSync(join(snapshotDir(sb), name), when, when);
+    });
+    const others = [
+      "notes.txt",
+      "kept-by-hand.db",
+      `${SHA_A}.db`,
+      `20250101T000000Z-${SHA_A}.db.bak`,
+    ];
+    for (const name of others) writeFileSync(join(snapshotDir(sb), name), "");
+
+    expect(apply(SHA_B).status).toBe(0);
+
+    const left = readdirSync(snapshotDir(sb));
+    const added = left.filter((n) => ![...old, ...others].includes(n));
+    expect(added).toEqual([expect.stringMatching(SNAPSHOT)]);
+    expect(left.sort()).toEqual([...old.slice(3), ...others, ...added].sort());
   });
 
   it("warns when an installed file lags the clone, and skips sources reached through a symlink", () => {

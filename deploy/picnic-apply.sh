@@ -6,8 +6,8 @@
 #
 #   0. refuse while ACCESS_TEAM or ACCESS_AUD is empty; nothing changes;
 #   1. pull the image; a failure changes nothing;
-#   2. VACUUM INTO a snapshot as the service user (newest 3 kept); a failure
-#      changes nothing;
+#   2. VACUUM INTO a new snapshot as the service user (newest 10 kept, none
+#      overwritten); a failure changes nothing;
 #   3. migrate; a failure leaves the old app running;
 #   4. start the app and wait for /api/health to report <sha>;
 #   5. unhealthy: start the previous release again and exit 1;
@@ -95,23 +95,39 @@ healthy() {
 }
 
 # A consistent copy of the live database, taken as the service user so the files stay owned by it.
+# Named <UTC stamp>-<sha>.db, so name order is age order, and a retry of a release, whose database may
+# already be migrated, never replaces the copy from before it.
 snapshot() {
-  local db=$DATA_DIR/picnic.db dir=$DATA_DIR/pre-deploy f n=0
+  local db=$DATA_DIR/picnic.db dir=$DATA_DIR/pre-deploy stamp names name f n=0
   if [[ ! -f $db ]]; then
     log "no database yet: no snapshot"
     return 0
   fi
   # Called as `snapshot || die`, where errexit is off, so every step reports its own failure.
   as_service mkdir -p -- "$dir" || return 1
-  as_service rm -f -- "$dir/$sha.db" || return 1
-  as_service sqlite3 "$db" "VACUUM INTO '$dir/$sha.db'" || return 1
-  log "snapshot: $dir/$sha.db"
+  # At most one snapshot a second, so no two share a stamp.
+  while true; do
+    stamp=$(date -u +%Y%m%dT%H%M%SZ) || return 1
+    names=$(as_service ls -1 "$dir") || return 1
+    [[ $'\n'$names == *$'\n'"$stamp-"* ]] || break
+    sleep 1
+  done
+  name=$stamp-$sha.db
+  # Written under another name, so a failed VACUUM leaves nothing that looks like a snapshot.
+  if ! as_service sqlite3 "$db" "VACUUM INTO '$dir/$name.partial'"; then
+    as_service rm -f -- "$dir/$name.partial"
+    return 1
+  fi
+  # ln, unlike mv, never replaces an existing file.
+  as_service ln -- "$dir/$name.partial" "$dir/$name" || return 1
+  as_service rm -f -- "$dir/$name.partial" || return 1
+  log "snapshot: $dir/$name"
   while IFS= read -r f; do
-    [[ $f =~ ^[0-9a-f]{40}\.db$ ]] || continue
-    if ((++n > 3)); then
+    [[ $f =~ ^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{40}\.db$ ]] || continue
+    if ((++n > 10)); then
       as_service rm -f -- "$dir/$f" || return 1
     fi
-  done < <(as_service ls -1t "$dir")
+  done < <(as_service ls -1 "$dir" | LC_ALL=C sort -r)
 }
 
 start() {
