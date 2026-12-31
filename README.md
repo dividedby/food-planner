@@ -1,0 +1,27 @@
+# Picnic
+
+A household dinner planner: keep recipes, track the kitchen, plan easy weekly dinners that use up what's there, and remember what was good.
+
+Status: planning. There is no app code yet. [docs/plans/v1.md](docs/plans/v1.md) is the proposed v1 plan.
+
+## v1
+
+- **Recipes:** import from a website, photo, PDF, typing or chat. Changes worth keeping become "our version"; the original stays
+- **Kitchen:** fridge and pantry as have, low or out, with use-by days, plus a freezer with amounts
+- **Plan:** a week drafted by Claude on request, a month calendar, and moving dinners around
+- **After dinner:** one shared rating, what changed, and how long it really took
+- **List:** what the week needs, with totals and the dinners they're for
+- **Setup:** allergies, foods to avoid, kitchen gear and more. All of it can be skipped
+
+## Docs
+
+- [CONTEXT.md](CONTEXT.md): glossary
+- [docs/design.md](docs/design.md): goals, screens, rules, architecture
+- [docs/branding.md](docs/branding.md): name, icon, stickers, palette, type, voice
+- [docs/adr/](docs/adr/): decisions
+- [docs/plans/v1.md](docs/plans/v1.md): v1 plan, step by step
+- [Design reference](https://claude.ai/artifact/7SASJVYMD8t3jxK9tj6TBA): the visual source of truth (private link)
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,59 @@
+# CONTEXT.md (glossary)
+
+Use these terms in code, issues, tests and docs. Component names (FarmHeader, NightCard, Jar…) are in docs/design.md and docs/branding.md.
+
+## Household
+
+- **Household**: the one shared group with one kitchen, one plan and one set of ratings.
+- **Allergy**: a food that must never be drafted. A hard block: drafts can't include it, and adding a recipe with it by hand shows a warning.
+- **Food to avoid**: a food left out of drafts that can still be planned by hand. Avoid "dislike".
+- **Gear**: an appliance or pan, marked A lot, Sometimes, Ask first or Don't have.
+
+## Recipes
+
+- **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version.
+- **Original**: the recipe as it was imported. Never overwritten.
+- **Change**: something we did differently, marked Keep it or Not again.
+- **Our version**: the original plus the changes marked Keep it. It's what we see next time.
+- **Source**: where a recipe is from: a website link, book, person or other site.
+- **Trusted site**: a recipe site searched first.
+- **Linked recipe**: title, link, category and a quick ingredient list only; the full recipe stays on its site.
+- **Category**: how it's cooked, such as one pan, one pot or slow cooker.
+- **Hands-on time**: the minutes someone is actually working. Avoid "active time" and "prep time".
+- **Total time**: start to finish, including waiting.
+- **Easy**: 2-4 servings, 45 minutes or less of hands-on time, about 10 ingredients not counting staples, one or two pans. Total time doesn't count.
+- **Took us**: the real total time a meal took.
+- **Another way**: cooking a recipe with different gear than it calls for.
+- **Sticker**: the drawing that stands for a recipe or a food.
+- **Missing sticker**: a food or dish with no good match, using the closest one for now.
+
+## Kitchen
+
+- **Kitchen**: everything we have, in the Fridge, Pantry or Freezer.
+- **Item**: one food in one of those three places. The same food can be in two of them.
+- **Level**: have, low or out, for Fridge and Pantry items. Never an amount.
+- **Frozen amount**: how much of a Freezer item there is, such as "4 thighs", with the day it was frozen. The only amount the kitchen tracks.
+- **Use-by**: the day a perishable item should be used. A guess from typical shelf life until someone changes it. Freezer items don't have one.
+- **Staple**: a basic that doesn't count toward a recipe's ingredient total.
+
+## Plan
+
+- **Week**: seven nights, Monday to Sunday.
+- **Night**: one evening, with what was planned and what really happened. It's planned as a dinner, leftovers or eating out, or left open.
+- **Draft**: the week Claude proposes when asked. Nothing is planned until it's accepted.
+- **Swap**: exchange the dinners of two nights, or replace one night's dinner.
+- **Lock**: keep a night as it is. A locked night can't be redrafted or swapped until it's unlocked.
+- **Cooked it**: marks tonight's dinner done, suggests new levels to confirm and opens Rate a meal. "Made it" is the same action, worded as an answer to "How did tonight go?".
+- **Displaced dinner**: a planned dinner we didn't make because we made something else. We're offered the next open night for it, or to drop it.
+- **Rating**: one shared score per meal: Not again, Okay, Good or Loved it.
+- **Start by**: when to begin a long recipe, counted back from the household's dinner time.
+- **Thaw note**: a sticky note on the Week page the day before a night that uses the freezer.
+- **Busy night** (v1.1): a night that only gets quick or slow cooker meals.
+- **Pinned** (v1.1): a favorite that comes back on a schedule.
+
+## Shopping
+
+- **Buy**: an ingredient a planned recipe needs that is low or out, isn't in the kitchen, or is short in the freezer.
+- **List**: the in-app shopping list: every Buy in the week with its total and the dinners it's for, plus anything added by hand.
+- **Check off**: mark a List line bought. It puts the item in the kitchen, and offers to freeze what the week won't use.
+- **Store plug-in**: sends the List to a store. Never checks out.

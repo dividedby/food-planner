@@ -1,0 +1,37 @@
+# CLAUDE.md
+
+Picnic (repo `food-planner`): a household web app at picnic.dvdby.cc that stores recipes, tracks the kitchen, plans easy weekly dinners that use up what we have, and remembers what we ate and liked. Read CONTEXT.md and docs/adr/ before changing behavior; they beat memory. Screens and components follow the [design reference](https://claude.ai/artifact/7SASJVYMD8t3jxK9tj6TBA), the visual source of truth; docs/design.md and docs/branding.md are its written form.
+
+## Commands
+
+There is no app code yet. Step 1 of docs/plans/v1.md adds these; update this section in the same PR.
+
+- `pnpm dev`, `pnpm build`
+- `pnpm test`: Vitest, at most 2 workers locally. Run single files and let CI run the whole suite
+- `pnpm lint`, `pnpm typecheck`, `pnpm format:check`
+
+## Rules
+
+- pnpm only, never npm or yarn. Next.js + TypeScript, Vitest, SQLite with Drizzle (ADR 0004).
+- Claude reads and drafts. Code matches ingredients, adds up the list, and checks allergies (ADR 0003). Those three are test-first.
+- An ingredient the code doesn't recognize is never treated as safe for an allergy. Flag it "check the label".
+- Every Claude call goes through `lib/claude`, so the monthly cap holds.
+- Never overwrite an original recipe; kept changes go to Our version (ADR 0009).
+- Only the Freezer has amounts. Fridge and Pantry items are have, low or out (ADR 0002).
+- Nothing in setup is required, and every question after dinner can be skipped. Never block a screen on missing setup.
+- Never put an "Ask first" gear recipe in the week without asking.
+- If a site blocks us, fall back to a link, photo, PDF or pasted text. Don't work around the block.
+- Pages saved with the Delish bookmark or shortcut are read by code, never sent to Claude. Drafting may use their title, category, times and ingredients, never the steps (ADR 0007).
+- Never check out at a store. Stop at the list or cart (ADR 0006).
+- Identity comes from Cloudflare Access; never add passwords (ADR 0005).
+- Stickers come from `public/stickers/`. New ones follow docs/branding.md and are added only after the owner approves them.
+- Public repo: only the handle dividedby, no real names or emails, no household data. Test fixtures are made-up recipes and pages, never saved copies of real sites.
+- Secrets stay in env files on the server. Never commit, log or paste them; `.env.example` lists names only.
+- Deploys go through CD. Don't call something fixed until it has run for real.
+- Migrations must stay readable by the previous release: add first, remove in a later deploy.
+
+## Workflow
+
+- Trunk-based: `feature/*` → PR → `main` (prod). No staging environment, so no staging branch.
+- Merge commits only. CHANGELOG.md `## [Unreleased]` is updated in the same PR as the change.
+- Issues follow docs/agents/issue-tracker.md and docs/agents/triage-labels.md; loose ideas go to the Idea Inbox issue (docs/agents/idea-inbox.md).
