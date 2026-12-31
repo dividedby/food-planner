@@ -138,6 +138,25 @@ export function correctOriginal(
   });
 }
 
+// Folding skips an edit that names a missing line. For a night's own meal that
+// would lose what we changed, so it's refused.
+function requireLine(
+  meal: RecipeBody,
+  edit: ChangeEdit | undefined,
+  date: string,
+) {
+  if (!edit) return;
+  const [lines, id] =
+    "line" in edit
+      ? [meal.ingredients, edit.line]
+      : "step" in edit
+        ? [meal.steps, edit.step]
+        : [];
+  if (lines && !lines.some((line) => line.id === id)) {
+    throw new Error(`Line ${id} isn't in the meal on ${date}`);
+  }
+}
+
 export function addChange(
   db: Db,
   change: {
@@ -169,6 +188,7 @@ export function addChange(
         .where(eq(nights.date, nightDate))
         .get()!;
       if (night.actualRecipeId === recipeId && night.actualMeal) {
+        requireLine(night.actualMeal, change.edit, nightDate);
         const eaten = applyChanges(
           { title: night.actualTitle!, body: night.actualMeal },
           [added],
@@ -189,7 +209,7 @@ export function setVerdict(db: Db, changeId: number, verdict: Verdict) {
 
 /**
  * Deletes a recipe. Planned nights from `today` on that haven't happened are
- * left open, and their List lines go. Past nights keep their copy, and the
+ * left open and unlocked, and their List lines go. Past nights keep their copy, and the
  * changes noted on them.
  */
 export function deleteRecipe(db: Db, recipeId: number, today: string) {
@@ -212,6 +232,7 @@ export function deleteRecipe(db: Db, recipeId: number, today: string) {
         plannedKind: null,
         plannedRecipeId: null,
         plannedTitle: null,
+        locked: false,
         listCleared: false,
       })
       .where(opened)

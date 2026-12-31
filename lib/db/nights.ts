@@ -33,8 +33,16 @@ function refuseFixed(night: Night) {
   refuseRecorded(night);
 }
 
-function planOf(night: Night) {
-  const { plannedKind, plannedRecipeId, plannedTitle } = night;
+// A night's plan as another night takes it on, under the recipe's title now.
+function planOf(db: Db, night: Night) {
+  const { plannedKind, plannedRecipeId } = night;
+  let plannedTitle: string | null = null;
+  if (plannedKind === "dinner") {
+    if (plannedRecipeId === null) {
+      throw new Error(`The recipe planned for ${night.date} was deleted`);
+    }
+    plannedTitle = getOurVersion(db, plannedRecipeId).title;
+  }
   return { plannedKind, plannedRecipeId, plannedTitle, listCleared: false };
 }
 
@@ -107,13 +115,14 @@ export function setBadge(db: Db, date: string, badge: string | null) {
 
 /** Exchanges two nights' dinners and their List lines. Also how one moves. */
 export function swapNights(db: Db, first: string, second: string) {
+  if (first === second) return;
   db.transaction((tx) => {
     const a = ensureNight(tx, first);
     const b = ensureNight(tx, second);
     refuseFixed(a);
     refuseFixed(b);
-    update(tx, first, planOf(b));
-    update(tx, second, planOf(a));
+    update(tx, first, planOf(tx, b));
+    update(tx, second, planOf(tx, a));
 
     // Set the first night's lines aside, so both can't hold one food at once.
     const fromFirst = lineIds(tx, first);
@@ -194,7 +203,7 @@ export function moveDisplaced(db: Db, from: string, to: string) {
     const target = ensureNight(tx, to);
     refuseFixed(target);
     if (target.plannedKind) throw new Error(`${to} isn't open`);
-    update(tx, to, planOf(source));
+    update(tx, to, planOf(tx, source));
     moveLines(tx, lineIds(tx, from), to);
     update(tx, from, { displaced: "moved" });
   });

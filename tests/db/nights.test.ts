@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkOff, getLines } from "@/lib/db/list";
+import { checkOff, clearDinner, getLines } from "@/lib/db/list";
 import {
   cookedIt,
   dropDinner,
@@ -13,11 +13,13 @@ import {
   setLocked,
   swapNights,
 } from "@/lib/db/nights";
+import { addChange, correctOriginal, deleteRecipe } from "@/lib/db/recipes";
 import { NOW, saveToast, TODAY, testDb } from "./helpers";
 
 const db = testDb();
 const NEXT = "2027-01-01";
 const LATER = "2027-01-02";
+const PAST = "2026-12-01";
 
 const planToast = (date: string) =>
   planNight(db(), date, { kind: "dinner", recipeId: saveToast(db()) });
@@ -165,5 +167,101 @@ describe("nights", () => {
       tookMinutes: 25,
       notes: null,
     });
+  });
+
+  it.each([
+    [
+      "moving a displaced dinner",
+      TODAY,
+      () => recordActual(db(), TODAY, { kind: "ate-out" }),
+      () => moveDisplaced(db(), TODAY, NEXT),
+      () => dropDisplaced(db(), TODAY),
+      { plannedTitle: "Moon Toast", displaced: "dropped" },
+    ],
+    [
+      "swapping from a past night",
+      PAST,
+      () => {},
+      () => swapNights(db(), PAST, NEXT),
+      () => dropDinner(db(), PAST),
+      { plannedKind: null },
+    ],
+    [
+      "swapping onto a past night",
+      PAST,
+      () => {},
+      () => swapNights(db(), NEXT, PAST),
+      () => dropDinner(db(), PAST),
+      { plannedKind: null },
+    ],
+  ])(
+    "won't plan a deleted recipe by %s, but can drop it",
+    (_, date, record, plan, drop, dropped) => {
+      const recipeId = saveToast(db());
+      planNight(db(), date, { kind: "dinner", recipeId });
+      record();
+      deleteRecipe(db(), recipeId, TODAY);
+      const before = getNight(db(), date);
+
+      expect(plan).toThrow("was deleted");
+      expect(getNight(db(), date)).toEqual(before);
+      expect(getNight(db(), NEXT)).toBeUndefined();
+
+      drop();
+      expect(getNight(db(), date)).toMatchObject(dropped);
+    },
+  );
+
+  it.each([
+    [
+      "a correction",
+      "Sun Toast",
+      (id: number) =>
+        correctOriginal(db(), id, {
+          title: "Sun Toast",
+          original: { ingredients: [], steps: [] },
+        }),
+    ],
+    [
+      "a kept title change",
+      "Our Toast",
+      (id: number) =>
+        addChange(
+          db(),
+          {
+            recipeId: id,
+            edit: { op: "set", field: "title", value: "Our Toast" },
+            verdict: "keep",
+          },
+          NOW,
+        ),
+    ],
+  ])(
+    "moves a displaced dinner under its title after %s",
+    (_, title, rename) => {
+      const recipeId = saveToast(db());
+      planNight(db(), TODAY, { kind: "dinner", recipeId });
+      recordActual(db(), TODAY, { kind: "ate-out" });
+      rename(recipeId);
+
+      moveDisplaced(db(), TODAY, NEXT);
+
+      expect(getNight(db(), NEXT)!.plannedTitle).toBe(title);
+      expect(getNight(db(), TODAY)!.plannedTitle).toBe("Moon Toast");
+    },
+  );
+
+  it("changes nothing when a night is swapped with itself", () => {
+    planToast(TODAY);
+    buy(TODAY, "bread");
+    clearDinner(db(), TODAY);
+    const before = getNight(db(), TODAY);
+
+    swapNights(db(), TODAY, TODAY);
+    swapNights(db(), NEXT, NEXT);
+
+    expect(getNight(db(), TODAY)).toEqual(before);
+    expect(getLines(db())).toEqual([]);
+    expect(getNight(db(), NEXT)).toBeUndefined();
   });
 });

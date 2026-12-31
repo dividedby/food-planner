@@ -78,6 +78,20 @@ describe("household", () => {
     },
   );
 
+  it("treats both ways of writing an accented letter as one food", () => {
+    addFoodRule(db(), "avoid", "jalape\u00f1o", NOW);
+
+    addFoodRule(db(), "allergy", "Jalapen\u0303o", NOW);
+
+    expect(getAllergies(db())).toEqual(["jalape\u00f1o"]);
+    expect(getFoodsToAvoid(db())).toEqual([]);
+  });
+
+  it.each(["", " \t "])("refuses a blank food %j", (food) => {
+    expect(() => addFoodRule(db(), "allergy", food, NOW)).toThrow("blank");
+    expect(getAllergies(db())).toBeNull();
+  });
+
   it("keeps the latest answer for each piece of gear", () => {
     setGear(db(), "wok", "ask-first");
     setGear(db(), "wok", "a-lot");

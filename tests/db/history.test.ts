@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { cookedIt, getNight, planNight } from "@/lib/db/nights";
+import {
+  cookedIt,
+  getNight,
+  planNight,
+  setBadge,
+  setLocked,
+} from "@/lib/db/nights";
 import {
   addChange,
   correctOriginal,
   deleteRecipe,
   getRecipe,
 } from "@/lib/db/recipes";
-import { changes } from "@/lib/db/schema";
+import { changes, type ChangeEdit } from "@/lib/db/schema";
 import { NOW, saveToast, TODAY, testDb } from "./helpers";
 
 const db = testDb();
@@ -82,6 +88,42 @@ describe("history", () => {
       "jam",
       "honey",
     ]);
+  });
+
+  it.each<ChangeEdit>([
+    { op: "replace-ingredient", line: "i9", text: "jam" },
+    { op: "remove-ingredient", line: "i9" },
+    { op: "replace-step", step: "s9", text: "Toast it twice." },
+    { op: "remove-step", step: "s9" },
+  ])("refuses a $op that misses the night's meal", (edit) => {
+    const { id, eaten } = cookPastNight();
+    const add = (change: ChangeEdit) =>
+      addChange(db(), { recipeId: id, nightDate: PAST, edit: change }, NOW);
+
+    expect(() => add(edit)).toThrow("isn't in the meal");
+    expect(db().select().from(changes).all()).toEqual([]);
+    expect(getNight(db(), PAST)).toEqual(eaten);
+
+    add({ op: "remove-ingredient", line: "i1" });
+    expect(getNight(db(), PAST)!.actualMeal!.ingredients).toHaveLength(1);
+  });
+
+  it("unlocks the nights that deleting a recipe opens", () => {
+    const id = saveToast(db());
+    for (const date of [PAST, TODAY]) {
+      planNight(db(), date, { kind: "dinner", recipeId: id });
+      setLocked(db(), date, true);
+    }
+    setBadge(db(), TODAY, "birthday");
+
+    deleteRecipe(db(), id, TODAY);
+
+    expect(getNight(db(), PAST)!.locked).toBe(true);
+    expect(getNight(db(), TODAY)).toMatchObject({
+      locked: false,
+      badge: "birthday",
+    });
+    planNight(db(), TODAY, { kind: "leftovers" });
   });
 
   it("deleting a recipe opens only the nights still to come", () => {

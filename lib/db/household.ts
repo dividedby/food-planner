@@ -60,8 +60,10 @@ export function addFoodRule(
   food: string,
   now: Date,
 ) {
-  // One spelling per food, so capitals or spaces can't make a second rule.
-  const name = food.trim().replace(/\s+/g, " ").toLowerCase();
+  // One spelling per food, so capitals, spaces or the way an accent is encoded
+  // can't make a second rule.
+  const name = food.trim().replace(/\s+/g, " ").toLowerCase().normalize("NFC");
+  if (!name) throw new Error("A food can't be blank");
   db.transaction((tx) => {
     const existing = tx
       .select()
