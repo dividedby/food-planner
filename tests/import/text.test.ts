@@ -6,16 +6,19 @@ describe("plain", () => {
     ["Fish &amp; chips", "Fish & chips"],
     ["half &amp;amp; half", "half & half"],
     ["<b>2</b> cups  <a href='#'>moon\nflour</a>", "2 cups moon flour"],
-    ["&lt;p&gt;Stir.&lt;/p&gt;", "Stir."],
+    ["&amp;frac12; cup", "½ cup"],
+    ["1 cup &lt;almond&gt; milk", "1 cup <almond> milk"],
+    ["1 cup <almond> milk", "1 cup <almond> milk"],
+    ["&lt;b&gt;Stir&lt;/b&gt;", "<b>Stir</b>"],
+    ["milk, <2% fat", "milk, <2% fat"],
+    ["a <!-- <b>hidden</b> --> b", "a b"],
+    ['<a\nhref="x">Stir</a>.', "Stir."],
+    ["<span>1</span><span>cup</span> <span>M</span>ilk", "1 cup Milk"],
     ["1&nbsp;cup\u00a0milk", "1 cup milk"],
     ["bake to &lt; 5 cm <!-- note -->", "bake to < 5 cm"],
     ["so\u202eup\u0007 \u200bpot", "soup pot"],
   ])("reads %j as %j", (from, to) => {
-    expect(plain(from, 200)).toBe(to);
-  });
-
-  it("cuts without leaving half a character", () => {
-    expect(plain("ab🥕", 3)).toBe("ab");
+    expect(plain(from)).toBe(to);
   });
 });
 
@@ -26,6 +29,7 @@ describe("unnumbered", () => {
     ["Step 2: Stir.", "Stir."],
     ["1.5 cups go in.", "1.5 cups go in."],
     ["2 eggs go in.", "2 eggs go in."],
+    ["350. Bake.", "350. Bake."],
   ])("reads %j as %j", (from, to) => {
     expect(unnumbered(from)).toBe(to);
   });

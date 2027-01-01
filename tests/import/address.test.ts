@@ -82,15 +82,21 @@ describe("IMPORT_BLOCKED_ADDRESSES", () => {
     expect(reason("https://1.1.1.1/")).toBe("not-allowed");
   });
 
-  it.each(["soup", "1.1.1.1/", "1.1.1.1/33", "1.1.1.1/a", "1.1.1.1/8/8"])(
-    "refuses everything when it holds %s",
-    (entry) => {
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      vi.stubEnv("IMPORT_BLOCKED_ADDRESSES", entry);
+  it.each([
+    "soup",
+    "1.1.1.1/",
+    "1.1.1.1/33",
+    "1.1.1.1/a",
+    "1.1.1.1/8/8",
+    "1.1.1.1/-1",
+    "1.1.1.1/1.5",
+    "2606:4700::/129",
+  ])("refuses everything when it holds %s", (entry) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("IMPORT_BLOCKED_ADDRESSES", entry);
 
-      expect(isPublicAddress("8.8.8.8")).toBe(false);
-    },
-  );
+    expect(isPublicAddress("8.8.8.8")).toBe(false);
+  });
 });
 
 describe("checkUrl", () => {

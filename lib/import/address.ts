@@ -55,8 +55,9 @@ function blockedHere(): BlockList | null {
     const [address, prefix, ...rest] = entry.trim().split("/");
     const family = isIP(address);
     const bits = family === 4 ? 32 : 128;
+    const digits = prefix === undefined || /^\d{1,3}$/.test(prefix);
     const length = prefix === undefined ? bits : Number(prefix);
-    if (!family || rest.length || prefix === "" || !(length <= bits)) {
+    if (!family || rest.length || !digits || length > bits) {
       console.error("import: bad IMPORT_BLOCKED_ADDRESSES");
       return null;
     }
