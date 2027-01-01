@@ -5,7 +5,6 @@ import { getFood, matchFood, parseIngredient, type Food } from "../ingredients";
 import { GROUP_OF } from "../ingredients/foods";
 import { normalise } from "../ingredients/match";
 import { STICKERS, type StickerId } from "../stickers";
-import { isCategory } from "./categories";
 
 // Words in a title that name the dish. Null is a phrase that only looks like one.
 const DISHES: Record<string, StickerId | null> = {
@@ -193,7 +192,8 @@ function mainIngredient(words: string[], lines: string[]) {
 export function suggestSticker(
   title: string,
   lines: string[],
-  category?: string,
+  /** The main category's sticker. The wooden spoon is the same as none. */
+  categorySticker?: string,
 ): { sticker: StickerId; missing: boolean } {
   const words = normalise(title)
     // Not pasta: drawn like the other winter squash.
@@ -201,10 +201,10 @@ export function suggestSticker(
     .split(/[^a-z0-9%']+/)
     .filter(Boolean);
   const sticker =
-    dish(words) ??
-    mainIngredient(words, lines) ??
-    (category && isCategory(category) ? category : null);
-  return sticker && Object.hasOwn(STICKERS, sticker)
-    ? { sticker, missing: false }
+    dish(words) ?? mainIngredient(words, lines) ?? categorySticker;
+  return sticker &&
+    sticker !== "something-else" &&
+    Object.hasOwn(STICKERS, sticker)
+    ? { sticker: sticker as StickerId, missing: false }
     : { sticker: "something-else", missing: true };
 }

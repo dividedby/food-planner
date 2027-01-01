@@ -1,6 +1,6 @@
 import type { StickerId } from "../stickers";
 
-/** How a recipe is cooked. Each one is also the id of its sticker. */
+/** The built-in ways a recipe is cooked. Each one is also its sticker's id. */
 export const CATEGORIES = {
   "one-pan": "One pan",
   "one-pot": "One pot",
@@ -19,13 +19,71 @@ export const CATEGORIES = {
   "rice-cooker": "Rice cooker",
 } as const satisfies Partial<Record<StickerId, string>>;
 
-export type Category = keyof typeof CATEGORIES;
+/** A category, built in or added (`own-<id>`). */
+export type Category = {
+  id: string;
+  label: string;
+  sticker: string;
+  removed: boolean;
+};
 
-export const isCategory = (value: string): value is Category =>
-  Object.hasOwn(CATEGORIES, value);
+export const BUILT_IN: Category[] = Object.entries(CATEGORIES).map(
+  ([id, label]) => ({ id, label, sticker: id, removed: false }),
+);
 
-export const categoryLabel = (value?: string) =>
-  value && isCategory(value) ? CATEGORIES[value] : value;
+/** The categories as a recipe's data holds them. */
+type Categorised = { category?: string; categories?: string[] };
+
+// Built-ins as listed, then added ones by number.
+function rank(id: string) {
+  const builtIn = BUILT_IN.findIndex((category) => category.id === id);
+  if (builtIn >= 0) return builtIn;
+  const added = /^own-(\d+)$/.exec(id);
+  return added ? BUILT_IN.length + Number(added[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * Every category of a recipe, main one first, including any that aren't shown.
+ * `categories` only counts while it starts with `category`, so a release that
+ * changes `category` alone wins.
+ */
+export function categoryIds({
+  category,
+  categories,
+}: Categorised = {}): string[] {
+  const stored =
+    Array.isArray(categories) && categories[0] === category
+      ? categories
+      : [category];
+  const [main, ...rest] = stored.filter((id): id is string => Boolean(id));
+  return main
+    ? [...new Set([main, ...rest.sort((a, b) => rank(a) - rank(b))])]
+    : [];
+}
+
+/** `body` holding these, main first. One or none has no `categories` key. */
+export function withCategories<T extends Categorised>(
+  body: T,
+  ids: string[],
+): T {
+  const all = categoryIds({ category: ids[0], categories: ids });
+  const next: Categorised = { ...body, category: all[0] };
+  delete next.categories;
+  if (all.length > 1) next.categories = all;
+  return next as T;
+}
+
+/** The ones to show, main first. Unknown and removed ids are skipped. */
+export const shownCategories = (ids: string[], list: Category[]) =>
+  ids.flatMap(
+    (id) =>
+      list.find((category) => category.id === id && !category.removed) ?? [],
+  );
+
+export const categoryNames = (ids: string[], list: Category[]) =>
+  shownCategories(ids, list)
+    .map((category) => category.label)
+    .join(", ");
 
 export const SOURCE_KINDS = {
   website: { label: "Website link", sticker: "from-a-website" },

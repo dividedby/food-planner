@@ -8,6 +8,7 @@ import {
   MAX,
   NOT_CHANGED,
   VERDICTS,
+  type Category,
   type ChangeKind,
 } from "@/lib/recipes/categories";
 import type { FormState } from "@/lib/recipes/form";
@@ -27,6 +28,7 @@ export function ChangeForm({
   amounts,
   at,
   picked,
+  categories,
 }: {
   /** The action, bound to the recipe by the page (see fields.tsx) */
   save: (prev: FormState, data: FormData) => Promise<FormState>;
@@ -45,6 +47,7 @@ export function ChangeForm({
   at?: number;
   /** The size picked, as in an address, to go back to it */
   picked: string;
+  categories: Category[];
 }) {
   const [state, action, pending] = useActionState(save, EMPTY);
   const attempt = useAttempt(state);
@@ -133,7 +136,8 @@ export function ChangeForm({
                   }))}
             {what === "title" &&
               fields.text("value", "New title", { maxLength: MAX.title })}
-            {what === "category" && fields.category("value", "Category")}
+            {what === "category" &&
+              fields.category("value", "Category", categories)}
             {what === "servings" &&
               fields.number("value", "Servings the recipe makes")}
             {what === "scale" &&

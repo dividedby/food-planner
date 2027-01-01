@@ -3,10 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
+import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import {
-  categoryLabel,
+  categoryIds,
+  categoryNames,
   CHANGES,
   duration,
   isChangeKind,
@@ -57,9 +59,10 @@ export default async function Change({
         shown: body.servings ? sizedLine(line, body.servings, size) : undefined,
       }));
   const minutes = (value?: number) => value && duration(value);
+  const categories = listCategories(getDb());
   const now: Partial<Record<ChangeKind, string | number>> = {
     title,
-    category: categoryLabel(body.category),
+    category: categoryNames(categoryIds(body), categories),
     servings: body.servings,
     scale: body.servings && (kept ?? body.servings),
     handsOnMinutes: minutes(body.handsOnMinutes),
@@ -96,6 +99,7 @@ export default async function Change({
               at={people}
               // A new size of ours should be what shows on the way back.
               picked={what === "scale" ? "" : picked}
+              categories={categories}
             />
             <Link
               href={`${href}/change${picked && `?${picked}`}`}

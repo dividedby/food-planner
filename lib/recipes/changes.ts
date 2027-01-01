@@ -1,7 +1,13 @@
 // Our changes in plain words.
 
 import type { ChangeEdit } from "../db/schema";
-import { categoryLabel, duration, type Verdict } from "./categories";
+import {
+  BUILT_IN,
+  categoryIds,
+  duration,
+  type Category,
+  type Verdict,
+} from "./categories";
 import { ourSize, ourVersion, staleChanges, type Version } from "./our-version";
 
 type Change = {
@@ -17,8 +23,22 @@ const quote = (text: string) => `“${text}”`;
 const sized = ({ text, at }: { text: string; at?: number }) =>
   quote(text) + (at ? ` (for ${at})` : "");
 
+// Names every one, removed ones too: it's what we did.
+function cookedAs(ids: string[], categories: Category[]) {
+  const names = ids.flatMap(
+    (id) => categories.find((category) => category.id === id)?.label ?? [],
+  );
+  return names.length
+    ? `Cooked as: ${names.join(", ")}`
+    : "Changed how it’s cooked";
+}
+
 /** `was` is the line being replaced or removed, when it can still be found. */
-function words(edit: ChangeEdit, was: string | undefined) {
+function words(
+  edit: ChangeEdit,
+  was: string | undefined,
+  categories: Category[],
+) {
   switch (edit.op) {
     case "add-ingredient":
       return `Added ${sized(edit)}`;
@@ -42,8 +62,10 @@ function words(edit: ChangeEdit, was: string | undefined) {
       switch (edit.field) {
         case "title":
           return `Renamed it ${quote(String(edit.value))}`;
-        case "category":
-          return `Cooked as: ${categoryLabel(String(edit.value))}`;
+        case "category": {
+          const set = { category: edit.value, categories: edit.all };
+          return cookedAs(categoryIds(set), categories);
+        }
         case "servings":
           return `Serves ${edit.value}`;
         case "handsOnMinutes":
@@ -55,7 +77,11 @@ function words(edit: ChangeEdit, was: string | undefined) {
 }
 
 /** Oldest first. `idle` says why a change does nothing now. */
-export function describeChanges(original: Version, changes: Change[]) {
+export function describeChanges(
+  original: Version,
+  changes: Change[],
+  categories = BUILT_IN,
+) {
   const stale = new Set(staleChanges(original, changes));
   const size = ourSize(changes);
   const { servings } = ourVersion(original, changes).body;
@@ -79,7 +105,7 @@ export function describeChanges(original: Version, changes: Change[]) {
         .find((line) => line.id === named)?.text;
       return {
         id,
-        words: edit ? words(edit, was) : null,
+        words: edit ? words(edit, was, categories) : null,
         note,
         verdict,
         idle: idle(change),

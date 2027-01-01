@@ -7,11 +7,17 @@ import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { checkRecipe, isHeading } from "@/lib/allergy/check";
 import { lineNotes, summarise, type Note } from "@/lib/allergy/words";
+import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
-import { categoryLabel, duration, NOT_CHANGED } from "@/lib/recipes/categories";
+import {
+  categoryIds,
+  categoryNames,
+  duration,
+  NOT_CHANGED,
+} from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
 import { keptNotes, ourSize } from "@/lib/recipes/our-version";
 import {
@@ -74,8 +80,9 @@ export default async function RecipePage({
       href: `${href}?tab=original${picked && `&${picked}`}`,
     },
   ];
+  const categories = listCategories(getDb());
   const facts = [
-    categoryLabel(body.category),
+    categoryNames(categoryIds(body), categories),
     body.handsOnMinutes && `${duration(body.handsOnMinutes)} hands-on`,
     body.totalMinutes && `${duration(body.totalMinutes)} total`,
     body.servings &&
@@ -90,6 +97,7 @@ export default async function RecipePage({
   const changes = describeChanges(
     { title: recipe.title, body: recipe.original },
     saved,
+    categories,
   );
   // The tab being shown is what's checked. The Original has no notes of ours.
   const rules = {

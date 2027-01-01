@@ -13,9 +13,9 @@ import { ChoiceRadio } from "@/components/ChoiceRadio";
 import type { sources as sourceTable } from "@/lib/db/schema";
 import {
   ANSWERS,
-  CATEGORIES,
   NO_SOURCE,
   SOURCE_KINDS,
+  type Category,
 } from "@/lib/recipes/categories";
 import styles from "./recipes.module.css";
 
@@ -112,17 +112,19 @@ export function fieldsFor(
       {error(name)}
     </div>
   );
-  const category = (name: string, label: string) => (
+  const category = (name: string, label: string, list: Category[]) => (
     <div className={styles.field}>
       <label className={styles.field}>
         {label}
         <select {...control(name)}>
           <option value="">None</option>
-          {Object.entries(CATEGORIES).map(([id, option]) => (
-            <option key={id} value={id}>
-              {option}
-            </option>
-          ))}
+          {list
+            .filter((one) => !one.removed)
+            .map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.label}
+              </option>
+            ))}
         </select>
       </label>
       {error(name)}
@@ -328,9 +330,11 @@ export function SourceFields({
 /** The title and the facts under it. */
 export function FactFields({
   fields,
+  categories,
   children,
 }: {
   fields: Fields;
+  categories: Category[];
   /** Goes under the title */
   children?: ReactNode;
 }) {
@@ -345,7 +349,7 @@ export function FactFields({
     <>
       {fields.text("title", "Title", { required: true })}
       {children}
-      {fields.category("category", "Category")}
+      {fields.category("category", "Category", categories)}
       <div className={noted ? styles.form : styles.three}>
         {fields.number("servings", "Servings")}
         {fields.number("handsOnMinutes", "Hands-on minutes")}

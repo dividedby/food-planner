@@ -13,7 +13,10 @@ import type { StickerId } from "../stickers";
 /** `at` is the number of servings a line's amounts were typed for */
 type IngredientLine = { id: string; text: string; at?: number };
 export type RecipeBody = {
+  /** The main one */
   category?: string;
+  /** Every one, `category` first, when there are two or more */
+  categories?: string[];
   servings?: number;
   handsOnMinutes?: number;
   totalMinutes?: number;
@@ -29,10 +32,11 @@ export type ChangeEdit =
   | { op: "remove-step"; step: string }
   /** We make it for this many. It sets the size shown, never a line. */
   | { op: "scale"; servings: number }
+  /** `all` is every category, `value` first, when there are two or more */
+  | { op: "set"; field: "category"; value: string; all?: string[] }
   | {
       op: "set";
-      field:
-        "title" | "category" | "servings" | "handsOnMinutes" | "totalMinutes";
+      field: "title" | "servings" | "handsOnMinutes" | "totalMinutes";
       value: string | number;
     };
 
@@ -84,6 +88,18 @@ export const gear = sqliteTable(
     ),
   ],
 );
+
+// Categories added in the app. Built-in ones are in code. Recipe data calls one
+// of these `own-<id>`, so an id is never given out twice.
+export const categories = sqliteTable("categories", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  label: text().notNull(),
+  // The label boiled down, to spot the same name typed another way
+  key: text().notNull().unique(),
+  sticker: text().$type<StickerId>().notNull(),
+  removedAt: instant("removed_at"),
+  createdAt: instant("created_at").notNull(),
+});
 
 export const sources = sqliteTable(
   "sources",

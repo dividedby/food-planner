@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
+import { listCategories } from "@/lib/db/categories";
+import { getDb } from "@/lib/db/client";
+import { categoryIds, shownCategories } from "@/lib/recipes/categories";
 import { fixOriginal } from "../../actions";
 import styles from "../../recipes.module.css";
 import { findRecipe } from "../find";
@@ -14,6 +17,9 @@ export default async function Fix({ params }: PageProps<"/recipes/[id]/fix">) {
   const { title, original } = recipe;
   const text = (value?: string | number) => String(value ?? "");
   const href = `/recipes/${recipe.id}`;
+  const categories = listCategories(getDb());
+  // The select holds the main one, or the next when that one's removed.
+  const [main] = shownCategories(categoryIds(original), categories);
 
   return (
     <>
@@ -27,11 +33,12 @@ export default async function Fix({ params }: PageProps<"/recipes/[id]/fix">) {
           save={fixOriginal.bind(null, recipe.id)}
           recipeId={recipe.id}
           made={recipe.createdAt.getTime()}
+          categories={categories}
           saved={{
             was: JSON.stringify({ title, original }),
             values: {
               title,
-              category: text(original.category),
+              category: text(main?.id),
               servings: text(original.servings),
               handsOnMinutes: text(original.handsOnMinutes),
               totalMinutes: text(original.totalMinutes),

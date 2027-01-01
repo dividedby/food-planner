@@ -17,9 +17,10 @@ import {
   getRecipe,
   listRecipes,
 } from "@/lib/db/recipes";
+import { cookedIt, getNight, planNight } from "@/lib/db/nights";
 import { fetchPage } from "@/lib/import/fetch";
 import type { AddState } from "@/lib/recipes/form";
-import { saveToast, testDb } from "../db/helpers";
+import { saveSeveral, saveToast, SEVERAL, testDb } from "../db/helpers";
 
 // Only works inside a request.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -897,5 +898,102 @@ describe("a deleted recipe", () => {
       original: { ingredients: [] },
     });
     expect(getChanges(db(), id)).toEqual([]);
+  });
+});
+
+describe("categories this release can only read", () => {
+  // The main one is hidden, so the select holds the next.
+  const asLoaded = { category: "one-pot" };
+  const setOf = (body: { category?: string; categories?: string[] }) => [
+    body.category,
+    body.categories,
+  ];
+  const all = [SEVERAL[0], SEVERAL];
+  const ourSet = (id: number) => setOf(getOurVersion(db(), id).body);
+
+  it("are all kept by each form that doesn't pick one", async () => {
+    const id = saveSeveral(db());
+    planNight(db(), "2027-01-02", { kind: "dinner", recipeId: id });
+    cookedIt(db(), "2027-01-02", id);
+
+    const fixed = fix(id, { ...asLoaded, title: "Moon Toast Two" });
+    await run(fixOriginal(id, { errors: {} }, fixed));
+    const again = await run(fixOriginal(id, { errors: {} }, fixed));
+    await run(saveDetails(id, EMPTY, details(id, { sticker: "" })));
+    await run(addRecipeChange(id, EMPTY, change(id, swapPear)));
+    for (const [what, value] of [
+      ["title", "Our Toast"],
+      ["scale", "4"],
+      ["servings", "6"],
+    ]) {
+      await run(addRecipeChange(id, EMPTY, change(id, { what, value })));
+    }
+
+    expect(again.to).toBe(`/recipes/${id}?tab=original`);
+    expect(recipe(id).title).toBe("Moon Toast Two");
+    expect(setOf(recipe(id).original)).toEqual(all);
+    expect(ourSet(id)).toEqual(all);
+    expect(setOf(getNight(db(), "2027-01-02")!.actualMeal!)).toEqual(all);
+    // "Pick for me" went by the first that shows.
+    expect(recipe(id).sticker).toBe("one-pot");
+  });
+
+  it("keep the rest when Change it picks one, until Not again", async () => {
+    const id = saveSeveral(db());
+    const pick = change(id, { what: "category", value: "oven" });
+
+    await run(addRecipeChange(id, EMPTY, pick));
+    await run(addRecipeChange(id, EMPTY, pick));
+
+    const picked = ["oven", "slow-cooker", "own-1", "own-2", "own-9"];
+    expect(getChanges(db(), id)).toMatchObject([
+      { edit: { op: "set", value: "oven", all: picked } },
+    ]);
+    expect(ourSet(id)).toEqual(["oven", picked]);
+
+    cookedIt(db(), "2027-01-02", id);
+    expect(setOf(getNight(db(), "2027-01-02")!.actualMeal!)).toEqual([
+      "oven",
+      picked,
+    ]);
+
+    const [{ id: changeId }] = getChanges(db(), id);
+    const mark = (verdict: string) =>
+      setChangeVerdict(id, changeId, form({ made: made(id), verdict }));
+    await mark("not-again");
+    expect(ourSet(id)).toEqual(all);
+    await mark("keep");
+    expect(ourSet(id)).toEqual(["oven", picked]);
+    expect(setOf(recipe(id).original)).toEqual(all);
+  });
+
+  it("offers an added one to a new recipe, with its sticker", async () => {
+    saveSeveral(db());
+
+    const removed = await create({ title: "Moon Jam", category: "own-2" });
+    const { to } = await create({ title: "Moon Jam", category: "own-1" });
+
+    expect(removed.state!.errors).toHaveProperty("category");
+    expect(recipe(Number(to!.split("/")[2]))).toMatchObject({
+      sticker: "kettle",
+      original: { category: "own-1" },
+    });
+  });
+
+  it("leaves a recipe with one stored as it always was", async () => {
+    const id = saveToast(db());
+
+    const oven = { category: "oven" };
+    await run(fixOriginal(id, { errors: {} }, fix(id, oven)));
+    const pick = { what: "category", value: "wok" };
+    await run(addRecipeChange(id, EMPTY, change(id, pick)));
+
+    const stored = (sql: string) => db().$client.prepare(sql).pluck().get();
+    expect(stored("SELECT original FROM recipes")).toBe(
+      '{"category":"oven","servings":2,"ingredients":[{"id":"i1","text":"2 slices bread"},{"id":"i2","text":"1 moon pear"}],"steps":[{"id":"s3","text":"Toast the bread."}]}',
+    );
+    expect(stored("SELECT edit FROM changes")).toBe(
+      '{"op":"set","field":"category","value":"wok"}',
+    );
   });
 });

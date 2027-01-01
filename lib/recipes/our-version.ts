@@ -1,11 +1,11 @@
 import type { ChangeEdit, RecipeBody } from "../db/schema";
+import { categoryIds, withCategories } from "./categories";
 
 export type Version = { title: string; body: RecipeBody };
 type Line = RecipeBody["ingredients"][number];
 type Change = { id: number; edit: ChangeEdit | null };
 type Verdicted = Change & { verdict: "keep" | "not-again" | null };
 
-const TEXT_FIELDS = ["title", "category"];
 const NUMBER_FIELDS = ["servings", "handsOnMinutes", "totalMinutes"];
 
 const written = (id: string, text: string, at?: number): Line => ({
@@ -71,12 +71,17 @@ export function applyChanges(base: Version, changes: Change[]): Version {
         body = { ...body, steps: remove(body.steps, edit.step) };
         break;
       case "set":
-        if (edit.field === "title" && typeof edit.value === "string") {
-          title = edit.value;
+        if (edit.field === "title") {
+          if (typeof edit.value === "string") title = edit.value;
+        } else if (edit.field === "category") {
+          // The set wins whole. Without `all`, it's the one.
+          if (typeof edit.value === "string") {
+            const set = { category: edit.value, categories: edit.all };
+            body = withCategories(body, categoryIds(set));
+          }
         } else if (
-          (TEXT_FIELDS.includes(edit.field) &&
-            typeof edit.value === "string") ||
-          (NUMBER_FIELDS.includes(edit.field) && typeof edit.value === "number")
+          NUMBER_FIELDS.includes(edit.field) &&
+          typeof edit.value === "number"
         ) {
           body = { ...body, [edit.field]: edit.value };
         }

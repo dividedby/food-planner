@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseRecipeForm } from "@/lib/recipes/form";
+import { BUILT_IN } from "@/lib/recipes/categories";
+import {
+  parseChangeForm,
+  parseFixForm,
+  parseRecipeForm,
+} from "@/lib/recipes/form";
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -226,5 +231,80 @@ describe("parseRecipeForm, typed", () => {
     const parsed = typed(fields);
 
     expect(Object.keys(parsed.ok ? {} : parsed.errors)).toEqual([field]);
+  });
+});
+
+describe("one category picked where there are several", () => {
+  const list = [
+    ...BUILT_IN,
+    { id: "own-1", label: "Moon oven", sticker: "toaster", removed: true },
+  ];
+  const two = {
+    category: "slow-cooker",
+    categories: ["slow-cooker", "one-pot"],
+    ingredients: [],
+    steps: [],
+  };
+  // Its main one is removed, so the select holds "one-pot".
+  const hidden = {
+    ...two,
+    category: "own-1",
+    categories: ["own-1", "one-pot"],
+  };
+  const gone = { category: "own-1", ingredients: [], steps: [] };
+  const set = (body: { category?: string; categories?: string[] }) => [
+    body.category,
+    body.categories,
+  ];
+
+  it.each([
+    ["the shown one again", two, "slow-cooker", [two.category, two.categories]],
+    ["another", two, "oven", ["oven", ["oven", "one-pot"]]],
+    ["one it has", two, "one-pot", ["one-pot", undefined]],
+    ["None", two, "", [undefined, undefined]],
+    ["the shown one, main hidden", hidden, "one-pot", set(hidden)],
+    ["another, main hidden", hidden, "oven", ["oven", ["oven", "own-1"]]],
+    ["None, with none shown", gone, "", ["own-1", undefined]],
+    ["one, with none shown", gone, "oven", ["oven", ["oven", "own-1"]]],
+  ])("on Fix a mistake: %s", (_, was, category, expected) => {
+    const values = {
+      title: "Moon Toast",
+      category,
+      servings: "",
+      handsOnMinutes: "",
+      totalMinutes: "",
+    };
+
+    const parsed = parseFixForm(
+      { values, ingredients: [], steps: [] },
+      list,
+      was,
+    );
+
+    expect(parsed.ok && set(parsed.correction.original)).toEqual(expected);
+  });
+
+  const pick = (value: string) =>
+    parseChangeForm(
+      form({ what: "category", value, verdict: "keep" }),
+      list,
+      two,
+    );
+
+  it.each([
+    ["the main one", "slow-cooker", ["slow-cooker", "one-pot"]],
+    ["another", "oven", ["oven", "one-pot"]],
+    ["one it has", "one-pot", undefined],
+  ])("on Change it: %s", (_, value, all) => {
+    const edit = { op: "set", field: "category", value, ...(all && { all }) };
+
+    expect(pick(value)).toEqual({ ok: true, edit, verdict: "keep" });
+  });
+
+  it.each(["", "own-1", "own-7"])("on Change it refuses %j", (value) => {
+    expect(pick(value)).toMatchObject({
+      ok: false,
+      errors: { value: "Pick from the list." },
+    });
   });
 });

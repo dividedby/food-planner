@@ -8,8 +8,9 @@ import {
   listSources,
   saveRecipe,
 } from "@/lib/db/recipes";
-import { filterRecipes, type Filters } from "@/lib/recipes/browse";
-import { NOW, saveToast, testDb } from "./helpers";
+import { listCategories } from "@/lib/db/categories";
+import { filterRecipes, readFilters, type Filters } from "@/lib/recipes/browse";
+import { NOW, saveSeveral, saveToast, testDb } from "./helpers";
 
 const db = testDb();
 const original = { ingredients: [], steps: [] };
@@ -49,11 +50,13 @@ describe("listRecipes", () => {
       NOW,
     );
 
-    expect(listRecipes(db()).map((row) => [row.title, row.category])).toEqual([
-      ["apple moon pie", undefined],
-      ["Comet Stew", "slow-cooker"],
-      ["Zebra Toast", "oven"],
-    ]);
+    expect(listRecipes(db()).map((row) => [row.title, row.categories])).toEqual(
+      [
+        ["apple moon pie", []],
+        ["Comet Stew", ["slow-cooker"]],
+        ["Zebra Toast", ["oven"]],
+      ],
+    );
   });
 
   it("gives each recipe's latest rating", () => {
@@ -84,6 +87,34 @@ describe("listRecipes", () => {
       filterRecipes(listRecipes(db()), filters({ book })).map(
         (row) => row.title,
       ),
+    ).toEqual(titles);
+  });
+});
+
+describe("filtering by category", () => {
+  it.each([
+    ["a second one", "slow-cooker", ["Moon Toast"]],
+    ["an added one", "own-1", ["Moon Toast"]],
+    ["one it doesn't have", "oven", []],
+    // Not a filter at all, so nothing is left out
+    ["a removed one", "own-2", ["Moon Toast", "Moon Toast"]],
+  ])("by %s", (_, category, titles) => {
+    saveSeveral(db());
+    saveToast(db());
+    addChange(
+      db(),
+      {
+        recipeId: 2,
+        verdict: "keep",
+        edit: { op: "set", field: "category", value: "wok" },
+      },
+      NOW,
+    );
+
+    const filters = readFilters({ category }, listCategories(db()));
+
+    expect(
+      filterRecipes(listRecipes(db()), filters).map((row) => row.title),
     ).toEqual(titles);
   });
 });

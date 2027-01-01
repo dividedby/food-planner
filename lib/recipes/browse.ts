@@ -2,13 +2,14 @@ import type { Note } from "../allergy/words";
 import { normalise } from "../ingredients/match";
 import { RATINGS, type Rating } from "../rating";
 import type { StickerId } from "../stickers";
-import { isCategory } from "./categories";
+import { BUILT_IN, shownCategories } from "./categories";
 
 /** A recipe as the Recipes list shows it. */
 export type RecipeRow = {
   id: number;
   title: string;
-  category?: string;
+  /** Every id, main first, including any that aren't shown */
+  categories: string[];
   sticker: StickerId | null;
   /** The worst of what the allergy check found */
   warning?: Note;
@@ -27,6 +28,7 @@ export type Filters = {
 /** The search and filters in the address. Anything unknown is ignored. */
 export function readFilters(
   params: Record<string, string | string[] | undefined>,
+  categories = BUILT_IN,
 ): Filters {
   const one = (name: string) => {
     const value = params[name];
@@ -38,7 +40,7 @@ export function readFilters(
   const rating = one("rating");
   return {
     ...(q && { q }),
-    ...(isCategory(category) && { category }),
+    ...(shownCategories([category], categories).length && { category }),
     ...(/^\d{1,9}$/.test(source) && { sourceId: Number(source) }),
     ...(Object.hasOwn(RATINGS, rating) && { rating: rating as Rating }),
   };
@@ -55,7 +57,7 @@ export function filterRecipes(
     const title = normalise(row.title);
     return (
       words.every((word) => title.includes(word)) &&
-      (!category || row.category === category) &&
+      (!category || row.categories.includes(category)) &&
       (!sourceId || row.source?.id === sourceId) &&
       (!rating || row.rating === rating)
     );
