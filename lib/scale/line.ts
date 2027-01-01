@@ -215,7 +215,7 @@ const COUNT_WORDS = new Map<string, [string, string]>();
 for (const one of [
   ..."envelope sleeve block sheet loaf ear rib wedge strip fillet".split(" "),
   ..."filet breast thigh drumstick link ball log tube recipe".split(" "),
-  ..."container carton tub tin".split(" "),
+  ..."container carton tub tin pack".split(" "),
 ]) {
   const more = one === "loaf" ? "loaves" : `${one}s`;
   COUNT_WORDS.set(one, [one, more]).set(more, [one, more]);
@@ -480,8 +480,9 @@ class Line {
     next = skipModifiers(next);
     const unit = this.unit(next);
     const dashed = this.word(read.joiner ?? -1) === "-";
-    const whole = read.min.d === 1 && read.max.d === 1;
-    if (unit && dashed && whole && SIZE_UNITS.has(unit.unit)) {
+    // A count is whole, but a size may not be: "1-14.5 oz diced tomatoes".
+    const count = read.min.d === 1;
+    if (unit && dashed && count && SIZE_UNITS.has(unit.unit)) {
       // "1-8 oz cream cheese" is one 8 oz pack, whatever follows.
       const far = num(read.max) >= 3 * num(read.min);
       if (far || this.sizeFollows(unit.next, unit.unit !== "lb")) return null;
@@ -526,6 +527,23 @@ class Line {
       if (PIECE_OF_MEAT.has(word) || (unit && !MEASURES.has(unit))) return true;
     }
     return false;
+  }
+
+  /** "Hunk of cheese" and "small bag rocket" start with an amount. */
+  startsWithAmount() {
+    let at = 0;
+    while (BULLETS.has(this.word(at)) || MODIFIERS.has(this.word(at))) at += 1;
+    const unit = this.unit(at);
+    if (/^\p{L}/u.test(this.word(at)) && this.word(at + 1) === "of") {
+      // "Hearts of palm", "bread of your choice"
+      const named = ["cream", "heart", "hearts"].includes(this.word(at));
+      const chosen = ["choice", "your", "any"].includes(this.word(at + 2));
+      return !named && !chosen;
+    }
+    const packed = unit
+      ? CONTAINERS.has(unit.unit)
+      : ["loaf", "loaves"].includes(this.word(at));
+    return packed && /^\p{L}/u.test(this.word(unit?.next ?? at + 1));
   }
 
   /** "bunch of parsley" and "can black beans" count a food. */
@@ -1159,6 +1177,7 @@ export function scaleLine(text: string, to: number, from: number): Scaled {
     return unchanged("not-changed");
   }
   if (!scales) {
+    if (line.startsWithAmount()) return unchanged("not-changed");
     // "Fresh ginger (1-inch)" and "Salmon (6 oz each)" want more, and there is
     // nothing here to give it to.
     const cut = line.tokens.some(({ word }) => CUT_OR_PAN.has(word));
