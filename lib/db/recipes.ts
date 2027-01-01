@@ -1,9 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import { checkRecipe } from "../allergy/check";
+import { rowWarning } from "../allergy/words";
 import type { RecipeRow } from "../recipes/browse";
-import { applyChanges, fits, ourVersion } from "../recipes/our-version";
+import {
+  applyChanges,
+  fits,
+  keptNotes,
+  ourVersion,
+} from "../recipes/our-version";
 import { addressKey } from "../recipes/url";
 import type { Db } from "./client";
+import { getAllergies, getFoodsToAvoid } from "./household";
 import {
   changes,
   listLines,
@@ -112,7 +120,7 @@ export function getOurVersion(db: Db, id: number) {
   return ourVersion({ title, body: original }, getChanges(db, id));
 }
 
-/** Every recipe as our version has it, A to Z. */
+/** Every recipe as our version has it, A to Z, each checked against our rules. */
 export function listRecipes(db: Db): RecipeRow[] {
   const changed = Map.groupBy(
     db.select().from(changes).where(isNotNull(changes.recipeId)).all(),
@@ -128,16 +136,21 @@ export function listRecipes(db: Db): RecipeRow[] {
       .all()
       .map((night) => [night.id, night.rating]),
   );
+  const rules = { allergies: getAllergies(db), avoid: getFoodsToAvoid(db) };
+  const anyRules = Boolean(rules.allergies?.length || rules.avoid.length);
   return db
     .select()
     .from(recipes)
     .leftJoin(sources, eq(sources.id, recipes.sourceId))
     .all()
     .map(({ recipes: recipe, sources: source }) => {
+      const own = changed.get(recipe.id) ?? [];
       const { title, body } = ourVersion(
         { title: recipe.title, body: recipe.original },
-        changed.get(recipe.id) ?? [],
+        own,
       );
+      const result =
+        anyRules && checkRecipe({ title, body, notes: keptNotes(own) }, rules);
       return {
         id: recipe.id,
         title,
@@ -145,6 +158,7 @@ export function listRecipes(db: Db): RecipeRow[] {
         sticker: recipe.sticker,
         source,
         rating: ratings.get(recipe.id) ?? null,
+        warning: result ? rowWarning(result, rules) : undefined,
       };
     })
     .sort((a, b) =>

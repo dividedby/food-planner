@@ -5,12 +5,17 @@ import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
 import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { checkRecipe, isHeading } from "@/lib/allergy/check";
+import { lineNotes, summarise, type Note } from "@/lib/allergy/words";
 import { getDb } from "@/lib/db/client";
+import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
 import { categoryLabel, duration } from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
+import { keptNotes } from "@/lib/recipes/our-version";
 import styles from "../recipes.module.css";
+import warnings from "../warnings.module.css";
 import { findRecipe } from "./find";
 import { OurChanges } from "./OurChanges";
 
@@ -52,12 +57,19 @@ export default async function RecipePage({
     .filter(Boolean)
     .join(", ");
   const { source, sourceDetail, url } = recipe;
-  const changes = original
-    ? []
-    : describeChanges(
-        { title: recipe.title, body: recipe.original },
-        getChanges(getDb(), recipe.id),
-      );
+  const saved = original ? [] : getChanges(getDb(), recipe.id);
+  const changes = describeChanges(
+    { title: recipe.title, body: recipe.original },
+    saved,
+  );
+  // The tab being shown is what's checked. The Original has no notes of ours.
+  const rules = {
+    allergies: getAllergies(getDb()),
+    avoid: getFoodsToAvoid(getDb()),
+  };
+  const result = checkRecipe({ title, body, notes: keptNotes(saved) }, rules);
+  const summary = summarise(result, rules, body);
+  const notes = lineNotes(result, rules, body);
 
   return (
     <>
@@ -89,12 +101,37 @@ export default async function RecipePage({
             </a>
           )}
 
+          {summary.length > 0 && (
+            <section
+              className={warnings.summary}
+              aria-label="Allergies and foods to avoid"
+            >
+              {summary.map((note) => (
+                <p
+                  key={note.text}
+                  className={note.allergy ? warnings.allergy : undefined}
+                >
+                  {note.text}
+                </p>
+              ))}
+            </section>
+          )}
+          {rules.allergies === null && (
+            <Link href="/settings/food-rules" className={warnings.link}>
+              Tell Picnic about allergies
+            </Link>
+          )}
+
           {body.ingredients.length > 0 && (
             <>
               <h2 className={styles.heading}>Ingredients</h2>
               <ul className={styles.lines}>
                 {body.ingredients.map((line) => (
-                  <Ingredient key={line.id} text={line.text} />
+                  <Ingredient
+                    key={line.id}
+                    text={line.text}
+                    notes={notes.get(line.id)}
+                  />
                 ))}
               </ul>
             </>
@@ -138,17 +175,27 @@ export default async function RecipePage({
 }
 
 /** The line as typed, with the sticker of the first food Picnic knows. */
-function Ingredient({ text }: { text: string }) {
+function Ingredient({ text, notes = [] }: { text: string; notes?: Note[] }) {
+  const said = notes.map((note) => (
+    <small
+      key={note.text}
+      className={`${warnings.note} ${note.allergy ? warnings.allergy : ""}`}
+    >
+      {note.text}
+    </small>
+  ));
   // "For the sauce:"
-  if (text.trimEnd().endsWith(":")) {
+  if (isHeading(text)) {
     return (
       <li className={styles.line}>
-        <b>{text}</b>
+        <span>
+          <b>{text}</b>
+          {said}
+        </span>
       </li>
     );
   }
-  const { foods, recognised } = parseIngredient(text);
-  const food = foods.flatMap(
+  const food = parseIngredient(text).foods.flatMap(
     ({ foodId }) => (foodId && getFood(foodId)) || [],
   )[0];
   return (
@@ -160,7 +207,7 @@ function Ingredient({ text }: { text: string }) {
       )}
       <span>
         {text}
-        {!recognised && <small>Picnic doesn’t know this one yet</small>}
+        {said}
       </span>
     </li>
   );

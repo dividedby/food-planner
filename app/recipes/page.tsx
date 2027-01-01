@@ -5,12 +5,16 @@ import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { checkRecipe } from "@/lib/allergy/check";
+import { notChecked } from "@/lib/allergy/words";
 import { getDb } from "@/lib/db/client";
+import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { listRecipes, listSources } from "@/lib/db/recipes";
 import { RATINGS } from "@/lib/rating";
 import { filterRecipes, readFilters } from "@/lib/recipes/browse";
 import { CATEGORIES, categoryLabel } from "@/lib/recipes/categories";
 import styles from "./recipes.module.css";
+import warnings from "./warnings.module.css";
 
 export const metadata: Metadata = { title: "Recipes" };
 
@@ -22,6 +26,11 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
   const shown = filterRecipes(all, filters);
   const filtered = Object.keys(filters).length > 0;
   const rated = all.some((recipe) => recipe.rating);
+  // Said once here, not on every row.
+  const { unknownRules } = checkRecipe(
+    { title: "", body: { ingredients: [], steps: [] } },
+    { allergies: getAllergies(db), avoid: getFoodsToAvoid(db) },
+  );
 
   return (
     <>
@@ -93,6 +102,12 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
           )}
         </form>
 
+        {unknownRules.map((key) => (
+          <p key={key} className={warnings.summary}>
+            {notChecked(key)}
+          </p>
+        ))}
+
         {shown.length > 0 ? (
           <ul className={`${styles.block} ${styles.list}`}>
             {shown.map((recipe) => (
@@ -113,6 +128,13 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
                         .filter(Boolean)
                         .join(", ")}
                     </small>
+                    {recipe.warning && (
+                      <small
+                        className={`${warnings.note} ${recipe.warning.allergy ? warnings.allergy : ""}`}
+                      >
+                        {recipe.warning.text}
+                      </small>
+                    )}
                   </span>
                 </Link>
               </li>
@@ -127,6 +149,9 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
         )}
 
         <PrimaryButton href="/recipes/new">Add a recipe</PrimaryButton>
+        <Link href="/settings/food-rules" className={warnings.link}>
+          Allergies and foods to avoid
+        </Link>
       </main>
       <BottomNav current="recipes" />
     </>
