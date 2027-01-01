@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
+import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { listSources } from "@/lib/db/recipes";
 import styles from "../recipes.module.css";
@@ -29,6 +30,7 @@ export default async function NewRecipe({
           start={start}
           token={randomUUID()}
           sources={sources}
+          categories={listCategories(getDb())}
         />
       </main>
       <BottomNav current="recipes" />

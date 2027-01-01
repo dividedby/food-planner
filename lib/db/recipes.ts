@@ -3,6 +3,7 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { checkRecipe } from "../allergy/check";
 import { rowWarning } from "../allergy/words";
 import type { RecipeRow } from "../recipes/browse";
+import { categoryIds, withCategories } from "../recipes/categories";
 import {
   applyChanges,
   fits,
@@ -164,7 +165,7 @@ export function listRecipes(db: Db): RecipeRow[] {
       return {
         id: recipe.id,
         title,
-        category: body.category,
+        categories: categoryIds(body),
         sticker: recipe.sticker,
         source,
         rating: ratings.get(recipe.id) ?? null,
@@ -240,12 +241,13 @@ export function updateRecipeDetails(
   });
 }
 
-// A recipe's content apart from line ids, without unset facts.
+// A recipe's content apart from line ids, without unset facts, and with its
+// categories as we'd write them.
 function content(title: string, body: RecipeDraft) {
   const texts = (lines: LineDraft[]) => lines.map((line) => line.text);
   return JSON.parse(
     JSON.stringify({
-      ...body,
+      ...withCategories(body, categoryIds(body)),
       title,
       ingredients: texts(body.ingredients),
       steps: texts(body.steps),

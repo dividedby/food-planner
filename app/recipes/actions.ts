@@ -19,12 +19,15 @@ import {
   updateRecipeDetails,
   type RecipeDraft,
 } from "@/lib/db/recipes";
+import { listCategories } from "@/lib/db/categories";
 import type { RecipeBody } from "@/lib/db/schema";
 import {
+  categoryIds,
   CHANGE_VALUES,
   isVerdict,
   NO_SOURCE,
   OURS,
+  shownCategories,
 } from "@/lib/recipes/categories";
 import {
   findLink,
@@ -100,12 +103,16 @@ function seen(was: string) {
   }
 }
 
+/** The sticker of the main category, or of the next when that one's removed. */
+const categorySticker = (body: Pick<RecipeBody, "category" | "categories">) =>
+  shownCategories(categoryIds(body), listCategories(getDb()))[0]?.sticker;
+
 /** What "Pick for me" would draw for the check screen's fields. */
 const suggested = (values: Record<string, string>) =>
   suggestSticker(
     values.title ?? "",
     linesOf(values.ingredients ?? ""),
-    values.category,
+    categorySticker({ category: values.category }),
   ).sticker;
 
 const LISTS = ["ingredients", "steps"] as const;
@@ -244,7 +251,12 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
   if (id === undefined) {
     const db = getDb();
     const typed = view === "typed";
-    const parsed = parseRecipeForm(data, listSources(db), typed);
+    const parsed = parseRecipeForm(
+      data,
+      listSources(db),
+      typed,
+      listCategories(db),
+    );
     if (!parsed.ok) return refuse(parsed.errors);
 
     const { url } = parsed.recipe;
@@ -301,7 +313,8 @@ export async function addRecipeChange(
     if (!recipe)
       return { errors: {}, values, message: GONE, gone: madeOf(data) };
 
-    const parsed = parseChangeForm(data);
+    const { body: current } = getOurVersion(db, recipe.id);
+    const parsed = parseChangeForm(data, listCategories(db), current);
     if (!parsed.ok) return { errors: parsed.errors, values };
     const { edit, note, verdict } = parsed;
 
@@ -388,11 +401,12 @@ export async function fixOriginal(
   const recipe = formRecipe(recipeId, data);
   if (!recipe) return { errors: {}, draft, message: GONE, gone: madeOf(data) };
 
-  const parsed = parseFixForm(draft);
-  if (!parsed.ok) return { errors: parsed.errors, draft };
-
   const { title, original } = recipe;
   const expected = seen(was);
+  const categories = listCategories(getDb());
+  const parsed = parseFixForm(draft, categories, expected.original);
+  if (!parsed.ok) return { errors: parsed.errors, draft };
+
   if (
     isDeepStrictEqual(expected, { title, original }) &&
     !ownsLines(parsed.correction.original, original)
@@ -431,7 +445,7 @@ export async function saveDetails(
   const { title, body } = getOurVersion(db, recipe.id);
   const parsed = parseDetailsForm(data, listSources(db), {
     title,
-    category: body.category,
+    categorySticker: categorySticker(body),
     ingredients: body.ingredients.map((line) => line.text),
   });
   if (!parsed.ok) return refuse(parsed.errors);

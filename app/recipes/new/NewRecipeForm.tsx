@@ -10,7 +10,12 @@ import { useFormStatus } from "react-dom";
 import { ChoiceRadio } from "@/components/ChoiceRadio";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickerPicker } from "@/components/StickerPicker";
-import { FIELDS, MAKE_FOR, NO_SOURCE } from "@/lib/recipes/categories";
+import {
+  FIELDS,
+  MAKE_FOR,
+  NO_SOURCE,
+  type Category,
+} from "@/lib/recipes/categories";
 import type { AddState } from "@/lib/recipes/form";
 import type { sources as sourceTable } from "@/lib/db/schema";
 import { addRecipe } from "../actions";
@@ -33,6 +38,7 @@ export function NewRecipeForm({
   start,
   token,
   sources,
+  categories,
 }: {
   /** The screen to open on */
   start: "start" | "typed";
@@ -40,6 +46,7 @@ export function NewRecipeForm({
   token: string;
   /** The sources used before */
   sources: Source[];
+  categories: Category[];
 }) {
   const [state, action, pending] = useActionState(addRecipe, {
     view: start,
@@ -63,7 +70,12 @@ export function NewRecipeForm({
         {state.view === "start" ? (
           <Start state={state} pending={pending} />
         ) : (
-          <Recipe state={state} sources={sources} pending={pending} />
+          <Recipe
+            state={state}
+            sources={sources}
+            categories={categories}
+            pending={pending}
+          />
         )}
       </div>
     </form>
@@ -122,10 +134,12 @@ function Start({ state, pending }: { state: AddState; pending: boolean }) {
 function Recipe({
   state,
   sources,
+  categories,
   pending,
 }: {
   state: AddState;
   sources: Source[];
+  categories: Category[];
   pending: boolean;
 }) {
   const { view, errors, values, existingId, read, notice, hints } = state;
@@ -198,7 +212,7 @@ function Recipe({
       <div inert={pending} className={styles.form}>
         {!check && source}
         <div className={styles.block}>
-          <FactFields fields={fields}>
+          <FactFields fields={fields} categories={categories}>
             {check && (
               <div>
                 <From values={values} />

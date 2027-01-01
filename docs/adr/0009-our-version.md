@@ -17,6 +17,8 @@ Amended 2027-01-01: cooking for a different number is not a change. It is picked
 
 Amended 2027-01-01: our version can have a size of its own, such as a recipe for 6 that we make for 2. It is a change like any other, marked Keep it or Not again, and the latest kept one wins. It rewrites no line: it sets the size our version is shown at, worked out as the page is shown, and a size picked for the day still comes first. It does nothing while our version has no servings number.
 
+Amended 2027-01-01: a recipe can hold several categories, the first being the main one. A change to how it's cooked carries the whole set, and the latest kept one wins. One that names no set, as every earlier change, sets that category alone.
+
 ## Consequences
 
 - Matching, the List and allergy checks use our version when there is one.

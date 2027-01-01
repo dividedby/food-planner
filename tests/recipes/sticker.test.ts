@@ -38,6 +38,8 @@ describe("suggestSticker", () => {
     ],
     // Then how it's cooked
     ["Friday bake", ["1 onion", "1 tsp salt"], "sheet-pan", "sheet-pan"],
+    // An added category's drawing
+    ["Friday bake", [], "kettle", "kettle"],
   ])("picks for %s with %j", (title, lines, category, sticker) => {
     expect(suggestSticker(title, lines, category)).toEqual({
       sticker,
@@ -45,10 +47,16 @@ describe("suggestSticker", () => {
     });
   });
 
-  it("falls back to the wooden spoon and says nothing fits", () => {
-    expect(suggestSticker("Moon surprise", ["1 moon pear"])).toEqual({
-      sticker: "something-else",
-      missing: true,
-    });
-  });
+  // The spoon is an added category's sticker when no drawing suited it.
+  it.each([undefined, "something-else"])(
+    "says nothing fits when the category's sticker is %s",
+    (sticker) => {
+      expect(suggestSticker("Moon surprise", ["1 moon pear"], sticker)).toEqual(
+        {
+          sticker: "something-else",
+          missing: true,
+        },
+      );
+    },
+  );
 });

@@ -3,9 +3,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Change from "@/app/recipes/[id]/change/page";
+import Fix from "@/app/recipes/[id]/fix/page";
 import RecipePage from "@/app/recipes/[id]/page";
 import { NewRecipeForm } from "@/app/recipes/new/NewRecipeForm";
+import Recipes from "@/app/recipes/page";
 import { CHOICES } from "@/lib/allergy/choices";
+import { listCategories } from "@/lib/db/categories";
 import { addFoodRule } from "@/lib/db/household";
 import {
   addChange,
@@ -14,7 +17,8 @@ import {
   saveRecipe,
   setVerdict,
 } from "@/lib/db/recipes";
-import { NOW, testDb } from "../db/helpers";
+import { BUILT_IN } from "@/lib/recipes/categories";
+import { NOW, saveSeveral, testDb } from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -296,7 +300,12 @@ describe("a recipe with a size of our own", () => {
 describe("New recipe", () => {
   it("asks what size to make our version, as written picked", () => {
     const html = renderToStaticMarkup(
-      <NewRecipeForm start="typed" token="t" sources={[]} />,
+      <NewRecipeForm
+        start="typed"
+        token="t"
+        sources={[]}
+        categories={BUILT_IN}
+      />,
     );
 
     const choices = html.match(/<input[^>]*name="makeFor"[^>]*>/g)!;
@@ -312,5 +321,72 @@ describe("New recipe", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("a recipe with several categories", () => {
+  /** What a select offers, by its words, the chosen one starred. */
+  const options = (html: string, name: string) => {
+    const select = new RegExp(`<select name="${name}"[^>]*>(.*?)</select>`);
+    return [
+      ...select
+        .exec(html)![1]
+        .matchAll(/<option value="[^"]*"( selected="")?>([^<]*)</g),
+    ].map(([, chosen, words]) => (chosen ? `${words} *` : words));
+  };
+
+  it("shows every live one, main first, and no other", async () => {
+    const id = saveSeveral(db());
+
+    const recipe = await open(id);
+    const original = await open(id, { tab: "original" });
+    const list = renderToStaticMarkup(
+      await Recipes(props(id, { category: "own-1" })),
+    );
+
+    const names = "One pot, Slow cooker, Campfire";
+    expect(pieces(recipe)).toContain(`${names}, serves 2`);
+    expect(pieces(original)).toContain(`${names}, serves 2`);
+    expect(pieces(list)).toEqual(expect.arrayContaining([names, "Moon Toast"]));
+    expect(options(list, "category")).toContain("Campfire *");
+    expect(options(list, "category")).not.toContain("Moon oven");
+  });
+
+  it("holds the first shown on Fix a mistake, never None", async () => {
+    const id = saveSeveral(db());
+
+    const html = renderToStaticMarkup(await Fix(props(id, {})));
+
+    expect(options(html, "category")).toContain("One pot *");
+    expect(options(html, "category")).toContain("Campfire");
+    expect(options(html, "category")).not.toContain("Moon oven");
+  });
+
+  it("says what it is now on Change it, and offers the added", async () => {
+    const id = saveSeveral(db());
+
+    const html = renderToStaticMarkup(
+      await Change(props(id, { what: "category" })),
+    );
+
+    expect(html).toContain("One pot, Slow cooker, Campfire");
+    expect(options(html, "value")).toContain("Campfire");
+    expect(options(html, "value")).not.toContain("Moon oven");
+  });
+
+  it("offers the added on New recipe", () => {
+    saveSeveral(db());
+
+    const html = renderToStaticMarkup(
+      <NewRecipeForm
+        start="typed"
+        token="t"
+        sources={[]}
+        categories={listCategories(db())}
+      />,
+    );
+
+    expect(options(html, "category")).toContain("Campfire");
+    expect(options(html, "category")).not.toContain("Moon oven");
   });
 });

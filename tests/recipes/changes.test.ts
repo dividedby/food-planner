@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEdit } from "@/lib/db/schema";
+import { BUILT_IN } from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
 import { ourSize, ourVersion, staleChanges } from "@/lib/recipes/our-version";
 
@@ -122,5 +123,58 @@ describe("our size", () => {
 
     expect(described[0].words).toBe("Make it for 4");
     expect(described.map((item) => item.idle)).toEqual(idle);
+  });
+});
+
+describe("a change of category", () => {
+  const several = {
+    title: original.title,
+    body: {
+      ...original.body,
+      category: "slow-cooker",
+      categories: ["slow-cooker", "one-pot"],
+    },
+  };
+  const set = (value: string, all?: string[], verdict?: "keep" | "not-again") =>
+    change(1, { op: "set", field: "category", value, all }, verdict);
+
+  it.each([
+    [
+      "the whole set, when it names several",
+      set("oven", ["oven", "wok"]),
+      { category: "oven", categories: ["oven", "wok"] },
+    ],
+    ["one alone, as every older change did", set("oven"), { category: "oven" }],
+    [
+      "one alone, when its set is for another",
+      set("oven", ["wok", "grill"]),
+      { category: "oven" },
+    ],
+  ])("sets %s", (_, changed, expected) => {
+    expect(ourVersion(several, [changed]).body).toStrictEqual({
+      ...original.body,
+      ...expected,
+    });
+  });
+
+  it("brings back what was there on Not again", () => {
+    expect(
+      ourVersion(several, [set("oven", undefined, "not-again")]),
+    ).toStrictEqual(several);
+  });
+
+  const list = [
+    ...BUILT_IN,
+    { id: "own-1", label: "Campfire", sticker: "kettle", removed: true },
+  ];
+
+  it.each([
+    [set("slow-cooker", ["slow-cooker", "one-pot"]), "Slow cooker, One pot"],
+    // A removed one keeps its name in the history. An unknown one has none.
+    [set("own-1", ["own-1", "own-7", "wok"]), "Campfire, Wok"],
+  ])("lists every name: %#", (changed, names) => {
+    expect(describeChanges(several, [changed], list)[0].words).toBe(
+      `Cooked as: ${names}`,
+    );
   });
 });

@@ -7,12 +7,13 @@ import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { checkRecipe } from "@/lib/allergy/check";
 import { notChecked } from "@/lib/allergy/words";
+import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { listRecipes, listSources } from "@/lib/db/recipes";
 import { RATINGS } from "@/lib/rating";
 import { filterRecipes, readFilters } from "@/lib/recipes/browse";
-import { CATEGORIES, categoryLabel } from "@/lib/recipes/categories";
+import { categoryNames } from "@/lib/recipes/categories";
 import styles from "./recipes.module.css";
 import warnings from "./warnings.module.css";
 
@@ -21,7 +22,8 @@ export const metadata: Metadata = { title: "Recipes" };
 export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
   await connection();
   const db = getDb();
-  const filters = readFilters(await searchParams);
+  const categories = listCategories(db);
+  const filters = readFilters(await searchParams, categories);
   const all = listRecipes(db);
   const shown = filterRecipes(all, filters);
   const filtered = Object.keys(filters).length > 0;
@@ -68,7 +70,9 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
                 name="category"
                 label="Category"
                 value={filters.category}
-                options={Object.entries(CATEGORIES)}
+                options={categories
+                  .filter((category) => !category.removed)
+                  .map(({ id, label }) => [id, label])}
               />
               <Filter
                 name="source"
@@ -121,7 +125,7 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
                     <b>{recipe.title}</b>
                     <small>
                       {[
-                        categoryLabel(recipe.category),
+                        categoryNames(recipe.categories, categories),
                         recipe.source?.name,
                         recipe.rating && RATINGS[recipe.rating].word,
                       ]

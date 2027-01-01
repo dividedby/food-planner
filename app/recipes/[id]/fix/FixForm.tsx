@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { PrimaryButton } from "@/components/PrimaryButton";
-import { MAX } from "@/lib/recipes/categories";
+import { MAX, type Category } from "@/lib/recipes/categories";
 import type { FixDraft, Row } from "@/lib/recipes/form";
 import type { FixState } from "../../actions";
 import {
@@ -21,6 +21,7 @@ export function FixForm({
   recipeId,
   made,
   saved,
+  categories,
 }: {
   /** The action, bound to the recipe by the page (see fields.tsx) */
   save: (prev: FixState, data: FormData) => Promise<FixState>;
@@ -29,6 +30,7 @@ export function FixForm({
   made: number;
   /** The Original as it is now */
   saved: FixDraft & { was: string };
+  categories: Category[];
 }) {
   const [state, action, pending] = useActionState(save, EMPTY);
   const attempt = useAttempt(state);
@@ -146,7 +148,7 @@ export function FixForm({
           )
         )}
         <div className={styles.block}>
-          <FactFields fields={fields} />
+          <FactFields fields={fields} categories={categories} />
         </div>
         <small>Clear a line to remove it.</small>
         {section("ingredient", "Ingredients", draft.ingredients, "ingredients")}
