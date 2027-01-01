@@ -212,6 +212,7 @@ describe("parseRecipeForm, typed", () => {
   );
 
   it.each([
+    [{ sourceKind: "website", url: "http://./" }, "url"],
     [{ sourceKind: "book", bookName: " " }, "bookName"],
     [{ sourceKind: "book", bookName: "x".repeat(101) }, "bookName"],
     [{ sourceKind: "book", sourceDetail: "x".repeat(101) }, "sourceDetail"],

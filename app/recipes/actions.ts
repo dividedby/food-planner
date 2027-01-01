@@ -160,8 +160,13 @@ function checkSource(typed: Record<string, string>): Record<string, string> {
 async function readLink(data: FormData): Promise<AddState> {
   // "Try again" sends the whole form, and what's typed in it stays.
   const retyped = data.has("link") ? undefined : formValues(data);
-  const text = String(data.get(retyped ? "url" : "link") ?? "");
   const tried = triedOf(data);
+  let text = String(data.get(retyped ? "url" : "link") ?? "");
+  // Under another answer the address is hidden, so a bad one can't be fixed
+  // there: the page tried before is tried again.
+  if (retyped && retyped.sourceKind !== "website" && !findLink(text)) {
+    text = tried;
+  }
   const db = getDb();
   const found = await importLink(text, (url) => findRecipeByUrl(db, url));
 

@@ -178,11 +178,12 @@ function readAnswer(errors: Errors, values: Record<string, string>) {
   }
   if (kind === "website") {
     const url = readAddress(errors, values.url);
-    if (!url) {
+    const name = url && siteName(url);
+    if (!name) {
       errors.url ??= "Add the web address, or pick Our own.";
       return {};
     }
-    return { source: { kind, name: siteName(url) } as const, url };
+    return { source: { kind, name } as const, url };
   }
   errors.sourceKind = "Pick one of these.";
   return {};

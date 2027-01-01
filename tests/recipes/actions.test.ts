@@ -384,12 +384,12 @@ describe("addRecipe, from a link", () => {
       },
     );
 
-    it("shows the website answer when its address is wrong", async () => {
+    it("keeps the website answer when its address is wrong", async () => {
       const state = await failed();
 
       const { state: wrong } = await retry(state, {
         ...BOOK,
-        sourceKind: "book",
+        sourceKind: "website",
         url: "oops",
       });
 
@@ -397,6 +397,27 @@ describe("addRecipe, from a link", () => {
         values: { ...BOOK, sourceKind: "website", url: "oops" },
       });
       expect(wrong!.errors).toHaveProperty("url");
+    });
+
+    it("keeps the book when a bad address is hidden under it", async () => {
+      const state = await failed();
+      serve(SOUP);
+
+      const { state: again } = await retry(state, {
+        ...BOOK,
+        sourceKind: "book",
+        url: "oops",
+      });
+
+      expect(again).toMatchObject({
+        view: "check",
+        values: {
+          sourceKind: "book",
+          sourceName: BOOK.bookName,
+          sourceDetail: BOOK.sourceDetail,
+        },
+        errors: {},
+      });
     });
   });
 
