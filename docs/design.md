@@ -86,7 +86,9 @@ An amount is a number from 0.01 to 999, typed as 2, 1.5, 1/2 or 1 1/2, with a un
 
 ### Kitchen gear
 
-In setup and settings. Each appliance or pan is A lot, Sometimes, Ask first or Don't have. Skipping it assumes an oven, a stovetop and basic pans, and treats all other gear as Ask first.
+In setup and settings, and linked from the bottom of the Kitchen. Each appliance or pan is A lot, Sometimes, Ask first or Don't have. Skipping it assumes an oven, a stovetop and basic pans, and treats all other gear as Ask first.
+
+One page with one Save, which stays in reach above the BottomNav. It asks about oven, stovetop, microwave, toaster oven, slow cooker, pressure cooker, air fryer, rice cooker, sheet pan, Dutch oven, cast iron, wok, grill, smoker, blender and food processor, each with its picture. The basic pan is the sheet pan, so it starts on A lot with the oven and stovetop. A line says what each answer does in a drafted week. A save writes only the answers changed on that page, so two people changing different pieces don't undo each other, and says what was saved under each answer.
 
 ### Stats (v1.1)
 

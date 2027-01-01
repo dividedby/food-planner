@@ -1,0 +1,32 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.piece {
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 9px;
+  border: 0;
+  border-bottom: 1.5px dotted var(--color-line);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 4px;
+  font-weight: 700;
+}
+
+.answers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+/* Tabbed to, a radio stays clear of the stuck Save, with its piece's name */
+.answers input {
+  scroll-margin-block: 48px 70px;
+}

@@ -94,6 +94,9 @@ export default async function Kitchen({ searchParams }: PageProps<"/kitchen">) {
         </div>
         <PrimaryButton href="/kitchen/add">Add food</PrimaryButton>
         {!empty && fill("Tick off what you have")}
+        <Link href="/settings/gear" className={styles.link}>
+          Kitchen gear
+        </Link>
       </main>
       <BottomNav current="kitchen" />
     </>

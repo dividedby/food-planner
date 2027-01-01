@@ -97,6 +97,17 @@ describe("the closed kitchen", () => {
     }
   });
 
+  it("links to Kitchen gear at the bottom, empty or not", async () => {
+    for (const stocked of [false, true]) {
+      if (stocked) stock("milk");
+      const html = await kitchen();
+
+      expect(html.indexOf('href="/settings/gear"')).toBeGreaterThan(
+        html.indexOf('href="/kitchen/add"'),
+      );
+    }
+  });
+
   it("isn't empty with food in the freezer alone", async () => {
     freeze("peas");
 
