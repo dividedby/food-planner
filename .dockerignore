@@ -3,7 +3,8 @@
 .claude
 **/node_modules
 .next
-data
+data/*
+!data/recipe-sites.json
 **/.env*
 **/*.db*
 docs

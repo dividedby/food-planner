@@ -1,0 +1,49 @@
+[
+  {
+    "name": "RecipeTin Eats",
+    "url": "https://www.recipetineats.com/"
+  },
+  {
+    "name": "Budget Bytes",
+    "url": "https://www.budgetbytes.com/"
+  },
+  {
+    "name": "Delish",
+    "url": "https://www.delish.com/"
+  },
+  {
+    "name": "Damn Delicious",
+    "url": "https://damndelicious.net/"
+  },
+  {
+    "name": "Once Upon a Chef",
+    "url": "https://www.onceuponachef.com/"
+  },
+  {
+    "name": "Spend With Pennies",
+    "url": "https://www.spendwithpennies.com/"
+  },
+  {
+    "name": "Smitten Kitchen",
+    "url": "https://smittenkitchen.com/"
+  },
+  {
+    "name": "Allrecipes",
+    "url": "https://www.allrecipes.com/",
+    "note": "Highly rated only"
+  },
+  {
+    "name": "One Dish Kitchen",
+    "url": "https://onedishkitchen.com/"
+  },
+  {
+    "name": "NYT Cooking",
+    "url": "https://cooking.nytimes.com/",
+    "note": "Paid recipes are skipped without a subscription"
+  },
+  {
+    "name": "America's Test Kitchen",
+    "url": "https://www.americastestkitchen.com/",
+    "note": "Paid recipes are skipped without a subscription"
+  }
+]

@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import type { RecipeRow } from "../recipes/browse";
 import { applyChanges, ourVersion } from "../recipes/our-version";
 import type { Db } from "./client";
 import {
@@ -106,6 +107,59 @@ export function getChanges(db: Db, recipeId: number) {
 export function getOurVersion(db: Db, id: number) {
   const { title, original } = requireRecipe(db, id);
   return ourVersion({ title, body: original }, getChanges(db, id));
+}
+
+/** Every recipe as our version has it, A to Z. */
+export function listRecipes(db: Db): RecipeRow[] {
+  const changed = Map.groupBy(
+    db.select().from(changes).where(isNotNull(changes.recipeId)).all(),
+    (change) => change.recipeId,
+  );
+  // Oldest first, so the latest rating of each recipe is the one kept.
+  const ratings = new Map(
+    db
+      .select({ id: nights.actualRecipeId, rating: nights.rating })
+      .from(nights)
+      .where(and(isNotNull(nights.actualRecipeId), isNotNull(nights.rating)))
+      .orderBy(asc(nights.date))
+      .all()
+      .map((night) => [night.id, night.rating]),
+  );
+  return db
+    .select()
+    .from(recipes)
+    .leftJoin(sources, eq(sources.id, recipes.sourceId))
+    .all()
+    .map(({ recipes: recipe, sources: source }) => {
+      const { title, body } = ourVersion(
+        { title: recipe.title, body: recipe.original },
+        changed.get(recipe.id) ?? [],
+      );
+      return {
+        id: recipe.id,
+        title,
+        category: body.category,
+        sticker: recipe.sticker,
+        source,
+        rating: ratings.get(recipe.id) ?? null,
+      };
+    })
+    .sort((a, b) =>
+      a.title.localeCompare(b.title, "en", { sensitivity: "base" }),
+    );
+}
+
+/** The sources used before. */
+export function listSources(db: Db) {
+  return db.select().from(sources).orderBy(asc(sources.name)).all();
+}
+
+export function findRecipeByUrl(db: Db, url: string): number | undefined {
+  return db
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(eq(recipes.url, url))
+    .get()?.id;
 }
 
 /**

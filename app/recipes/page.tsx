@@ -1,0 +1,160 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { BottomNav } from "@/components/BottomNav";
+import { FarmHeader } from "@/components/FarmHeader";
+import { MealSticker } from "@/components/MealSticker";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import { getDb } from "@/lib/db/client";
+import { listRecipes, listSources } from "@/lib/db/recipes";
+import { RATINGS } from "@/lib/rating";
+import { filterRecipes, readFilters } from "@/lib/recipes/browse";
+import { CATEGORIES, categoryLabel } from "@/lib/recipes/categories";
+import styles from "./recipes.module.css";
+
+export const metadata: Metadata = { title: "Recipes" };
+
+export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
+  await connection();
+  const db = getDb();
+  const filters = readFilters(await searchParams);
+  const all = listRecipes(db);
+  const shown = filterRecipes(all, filters);
+  const filtered = Object.keys(filters).length > 0;
+  const rated = all.some((recipe) => recipe.rating);
+
+  return (
+    <>
+      <FarmHeader scene="hills" title="Recipes" animal="cow" />
+      <main className={styles.page}>
+        {/* The key resets the fields when a link changes the search. */}
+        <form
+          key={JSON.stringify(filters)}
+          action="/recipes"
+          className={styles.block}
+          role="search"
+        >
+          <div className={styles.search}>
+            <input
+              type="search"
+              name="q"
+              aria-label="Search recipes"
+              placeholder="Search recipes"
+              maxLength={200}
+              defaultValue={filters.q}
+              className={styles.input}
+            />
+            <button type="submit" className={styles.secondary}>
+              Search
+            </button>
+          </div>
+          <details
+            open={Boolean(
+              filters.category || filters.sourceId || filters.rating,
+            )}
+          >
+            <summary className={styles.summary}>Filters</summary>
+            <div className={styles.filters}>
+              <Filter
+                name="category"
+                label="Category"
+                value={filters.category}
+                options={Object.entries(CATEGORIES)}
+              />
+              <Filter
+                name="source"
+                label="Source"
+                value={filters.sourceId}
+                options={listSources(db).map((source) => [
+                  String(source.id),
+                  source.name,
+                ])}
+              />
+              {rated && (
+                <Filter
+                  name="rating"
+                  label="Rating"
+                  value={filters.rating}
+                  options={Object.entries(RATINGS).map(([id, { word }]) => [
+                    id,
+                    word,
+                  ])}
+                />
+              )}
+              <button type="submit" className={styles.secondary}>
+                Show these
+              </button>
+            </div>
+          </details>
+          {filtered && (
+            <Link href="/recipes" className={styles.link}>
+              Clear the search
+            </Link>
+          )}
+        </form>
+
+        {shown.length > 0 ? (
+          <ul className={`${styles.block} ${styles.list}`}>
+            {shown.map((recipe) => (
+              <li key={recipe.id}>
+                <Link href={`/recipes/${recipe.id}`} className={styles.row}>
+                  <MealSticker
+                    id={recipe.sticker ?? "something-else"}
+                    size={42}
+                  />
+                  <span className={styles.name}>
+                    <b>{recipe.title}</b>
+                    <small>
+                      {[
+                        categoryLabel(recipe.category),
+                        recipe.source?.name,
+                        recipe.rating && RATINGS[recipe.rating].word,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.block}>
+            {all.length
+              ? "No recipes match."
+              : "No recipes yet. Add one you love."}
+          </p>
+        )}
+
+        <PrimaryButton href="/recipes/new">Add a recipe</PrimaryButton>
+      </main>
+      <BottomNav current="recipes" />
+    </>
+  );
+}
+
+function Filter({
+  name,
+  label,
+  value,
+  options,
+}: {
+  name: string;
+  label: string;
+  value?: string | number;
+  options: [string, string][];
+}) {
+  return (
+    <label className={styles.field}>
+      {label}
+      <select name={name} defaultValue={value} className={styles.input}>
+        <option value="">Any</option>
+        {options.map(([id, text]) => (
+          <option key={id} value={id}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

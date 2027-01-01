@@ -75,6 +75,7 @@ const produce: Row[] = [
   ["red-onion", "onions", "red onion|red onions"],
   ["roma-tomato", "tomatoes", "roma tomato|roma tomatoes", "plum tomato|plum tomatoes"],
   ["romaine-lettuce", "lettuce", "romaine lettuce", "romaine", "romaine heart|romaine hearts"],
+  ["russet-potato", "potatoes", "russet potato|russet potatoes"],
   ["scallion", "onions", "scallion|scallions", "green onion|green onions"],
   ["shallot", "onions", "shallot|shallots"],
   ["spinach", "spinach", "spinach"],
@@ -82,6 +83,7 @@ const produce: Row[] = [
   ["sweet-potato", "sweet-potatoes", "sweet potato|sweet potatoes"],
   ["tomato", "tomatoes", "tomato|tomatoes"],
   ["yellow-onion", "onions", "yellow onion|yellow onions"],
+  ["yukon-gold-potato", "potatoes", "yukon gold potato|yukon gold potatoes"],
   ["zucchini", "zucchini", "zucchini|zucchinis", "courgette|courgettes"],
 ];
 
@@ -97,7 +99,7 @@ const herbs: Row[] = [
   ["parsley", "fresh-herbs", "parsley", "flat leaf parsley", "italian parsley"],
   ["rosemary", "fresh-herbs", "rosemary"],
   ["sage", "fresh-herbs", "sage", "sage leaf|sage leaves"],
-  ["thyme", "fresh-herbs", "thyme"],
+  ["thyme", "fresh-herbs", "thyme", "thyme leaf|thyme leaves"],
 ];
 
 // prettier-ignore
@@ -116,6 +118,7 @@ const meat: Row[] = [
   ["deli-ham", "deli-pack", "deli ham"],
   ["deli-turkey", "deli-pack", "deli turkey"],
   ["duck", "duck", "duck|ducks"],
+  ["flank-steak", "steak", "flank steak|flank steaks"],
   ["ground-beef", "ground-beef", "ground beef", "lean ground beef", "hamburger meat", "minced beef"],
   ["ground-lamb", "lamb", "ground lamb"],
   ["ground-pork", "pork", "ground pork"],
@@ -190,6 +193,7 @@ const dairyAndEggs: Row[] = [
   ["margarine", "butter-box", "margarine"],
   ["mayonnaise", "mayo", "mayonnaise", "mayo"],
   ["milk", "milk", "milk", "cow's milk"],
+  ["mexican-cheese-blend", "shredded-cheese", "mexican cheese blend", "mexican blend cheese"],
   ["monterey-jack", "cheese", "monterey jack", "monterey jack cheese"],
   ["mozzarella", "shredded-cheese", "mozzarella", "mozzarella cheese"],
   ["parmesan", "cheese", "parmesan", "parmesan cheese", "parmigiano reggiano"],
@@ -273,7 +277,7 @@ const grainsAndPasta: Row[] = [
   ["rice", "rice", "rice"],
   ["rice-flour", "flour-sack", "rice flour"],
   ["rice-noodle", "dry-pasta", "rice noodle|rice noodles"],
-  ["rolled-oats", "oats", "rolled oats", "old fashioned oats"],
+  ["rolled-oats", "oats", "rolled oats", "old fashioned oats", "old fashioned rolled oats"],
   ["self-rising-flour", "flour-sack", "self rising flour"],
   ["shredded-wheat", "cereal", "shredded wheat"],
   ["spaghetti", "dry-pasta", "spaghetti"],
@@ -335,6 +339,7 @@ const cannedAndJarred: Row[] = [
   ["tomato-soup", "canned-soup", "tomato soup"],
   ["tomatoes-and-green-chiles", "canned-tomatoes", "diced tomatoes and green chiles", "diced tomatoes with green chiles", "ro tel", "rotel", "ro*tel", "ro tel tomatoes", "rotel tomatoes"],
   ["vegetable-broth", "broth", "vegetable broth", "veggie broth"],
+  ["vegetable-stock", "broth", "vegetable stock", "veggie stock"],
   ["white-beans", "beans", "white bean|white beans"],
   ["whole-tomatoes", "canned-tomatoes", "whole tomatoes", "whole peeled tomatoes"],
 ];
