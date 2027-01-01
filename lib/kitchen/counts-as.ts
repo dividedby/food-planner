@@ -79,7 +79,7 @@ const ALSO: Partial<Record<FoodId, readonly FoodId[]>> = {
   pork: ["pork-chop", "pork-shoulder", "pork-tenderloin"],
   steak: ["flank-steak"],
   sausage: ["italian-sausage", "pork-sausage"],
-  fish: ["cod", "tilapia", "salmon"],
+  fish: ["cod", "tilapia"],
   crab: ["crab-meat"],
   cheese: [
     "cheddar",

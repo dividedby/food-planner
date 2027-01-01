@@ -345,6 +345,44 @@ describe("a choice of foods", () => {
   });
 });
 
+describe("a line with a size in brackets", () => {
+  it.each<[string, Row, string[]]>([
+    [
+      "2 lb (900 g) ground beef",
+      ["Ground beef", 1, "lb"],
+      ["buy", "Only 1 lb in the freezer."],
+    ],
+    [
+      "2 pounds (32 ounces) ground beef",
+      ["Ground beef", 2, "lb"],
+      ["have", "2 lb in the freezer."],
+    ],
+    [
+      "2 chicken breasts (about 1 lb)",
+      ["Chicken breasts", 1, null],
+      ["buy", "Only 1 in the freezer."],
+    ],
+    [
+      "4 chicken thighs (6 oz each)",
+      ["Chicken thighs", 2, null],
+      ["buy", "Only 2 in the freezer."],
+    ],
+    [
+      "2 cups (480 ml) chicken broth",
+      ["Chicken broth", 1, "cup"],
+      ["buy", "Only 1 cup in the freezer."],
+    ],
+    // A package's size isn't compared
+    [
+      "2 (12 oz) bags frozen corn",
+      ["Frozen corn", 1, "bag"],
+      ["have", "1 bag in the freezer."],
+    ],
+  ])("compares the amount in %s", (text, row, expected) => {
+    expect(said(text, row)).toEqual(expected);
+  });
+});
+
 describe("two foods on a line", () => {
   const LINE = "cilantro and limes";
 
@@ -368,6 +406,12 @@ describe("two foods on a line", () => {
     [[], ["buy", "Buy: cilantro and limes."]],
   ])("takes the worst with %j", (rows, expected) => {
     expect(said(LINE, ...rows)).toEqual(expected);
+  });
+
+  it("says once what stands in for both", () => {
+    expect(
+      said("white onion and yellow onion", ["Sweet onions", "have"]),
+    ).toEqual(["have", "We have sweet onions."]);
   });
 
   it("says which food is frozen, with no amount to compare", () => {

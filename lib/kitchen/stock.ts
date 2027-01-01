@@ -6,6 +6,7 @@ import { isHeading, isOptional } from "../allergy/check";
 import { getFood, matchFood, parseIngredient } from "../ingredients";
 import type { FoodId } from "../ingredients/foods";
 import type { ParsedLine } from "../ingredients/types";
+import { CONTAINERS } from "../ingredients/units";
 import { groupOf, standsIn, STAPLES } from "./counts-as";
 import { showAmount } from "./freezer";
 import type { Level } from "./items";
@@ -175,9 +176,11 @@ export function lineStock(kitchen: Kitchen, text: string): Line | undefined {
     return { state: "check", optional, words: shortForm(parsed, text) };
   }
 
-  // "2 lb beef and pork" doesn't say how much of each.
+  // "2 lb beef and pork" doesn't say how much of each, and "2 (14 oz) cans" can
+  // be frozen any way. The size in "2 lb (900 g)" only says it again.
+  const sized = size && quantity?.unit && CONTAINERS.has(quantity.unit);
   const need =
-    join !== "and" && quantity && !extra.length && !size
+    join !== "and" && quantity && !extra.length && !sized
       ? { quantity: quantity.amount.min, unit: quantity.unit }
       : undefined;
   const found = foods.map(({ foodId }) =>
@@ -230,7 +233,8 @@ export function stockNotes(line: Extract<Line, { state: State }>) {
     if (frozen) say(`${amounts(frozen)} in the freezer.`);
     if (short) say(`only ${amounts(short)} in the freezer.`);
   }
-  return notes;
+  // One food can stand in for both of a pair.
+  return [...new Set(notes)];
 }
 
 /**
