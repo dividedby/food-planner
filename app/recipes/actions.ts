@@ -23,10 +23,12 @@ import { listCategories } from "@/lib/db/categories";
 import type { RecipeBody } from "@/lib/db/schema";
 import {
   categoryIds,
+  categoryNames,
   CHANGE_VALUES,
   isVerdict,
   NO_SOURCE,
   OURS,
+  pickerValues,
   shownCategories,
 } from "@/lib/recipes/categories";
 import {
@@ -44,6 +46,7 @@ import {
   parseDetailsForm,
   parseFixForm,
   parseRecipeForm,
+  pickedCategories,
   readList,
   type AddState,
   type FixDraft,
@@ -112,7 +115,7 @@ const suggested = (values: Record<string, string>) =>
   suggestSticker(
     values.title ?? "",
     linesOf(values.ingredients ?? ""),
-    categorySticker({ category: values.category }),
+    categorySticker({ category: pickedCategories(values, "category")[0] }),
   ).sticker;
 
 const LISTS = ["ingredients", "steps"] as const;
@@ -253,9 +256,9 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
     const typed = view === "typed";
     const parsed = parseRecipeForm(
       data,
+      listCategories(db),
       listSources(db),
       typed,
-      listCategories(db),
     );
     if (!parsed.ok) return refuse(parsed.errors);
 
@@ -314,7 +317,27 @@ export async function addRecipeChange(
       return { errors: {}, values, message: GONE, gone: madeOf(data) };
 
     const { body: current } = getOurVersion(db, recipe.id);
-    const parsed = parseChangeForm(data, listCategories(db), current);
+    const categories = listCategories(db);
+    // Before the fields are read: a refused form comes back with the latest set
+    // as the one it was made over.
+    const ids = categoryIds(current);
+    if (
+      data.get("what") === "category" &&
+      String(data.get("was-categories") ?? "") !== ids.join(",")
+    ) {
+      revalidatePath(`/recipes/${recipe.id}/change`);
+      const now = categoryNames(ids, categories) || "None";
+      return {
+        errors: {
+          value: `Someone changed how it’s cooked. It now says ${now}.`,
+        },
+        values: {
+          verdict: values.verdict,
+          ...pickerValues("value", ids, categories),
+        },
+      };
+    }
+    const parsed = parseChangeForm(data, categories, current);
     if (!parsed.ok) return { errors: parsed.errors, values };
     const { edit, note, verdict } = parsed;
 

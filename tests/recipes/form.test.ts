@@ -13,7 +13,10 @@ function form(fields: Record<string, string>) {
 }
 
 function recipe(fields: Record<string, string>) {
-  const parsed = parseRecipeForm(form({ title: "Moon Toast", ...fields }));
+  const parsed = parseRecipeForm(
+    form({ title: "Moon Toast", ...fields }),
+    BUILT_IN,
+  );
   if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
   return parsed.recipe;
 }
@@ -87,6 +90,7 @@ describe("parseRecipeForm", () => {
   ])("refuses a bad %s: %.40j", (field, value) => {
     const parsed = parseRecipeForm(
       form({ title: "Moon Toast", [field]: value }),
+      BUILT_IN,
     );
 
     expect(parsed.ok ? {} : parsed.errors).toHaveProperty(field);
@@ -112,9 +116,11 @@ describe("parseRecipeForm", () => {
       { kind: "website", name: "Moon Kitchen" },
     ],
   ])("works out the source from %j", (fields, source) => {
-    const parsed = parseRecipeForm(form({ title: "Moon Toast", ...fields }), [
-      { kind: "book", name: "Comet Suppers" },
-    ]);
+    const parsed = parseRecipeForm(
+      form({ title: "Moon Toast", ...fields }),
+      BUILT_IN,
+      [{ kind: "book", name: "Comet Suppers" }],
+    );
 
     expect(parsed).toMatchObject({ ok: true });
     expect(parsed.ok && parsed.recipe.source).toEqual(source);
@@ -128,7 +134,10 @@ describe("parseRecipeForm", () => {
     [{ sourceKind: "book", sourceDetail: "page 4" }, "sourceName"],
     [{ sourceKind: "website" }, "sourceName"],
   ])("asks for the rest of the source given %j", (fields, field) => {
-    const parsed = parseRecipeForm(form({ title: "Moon Toast", ...fields }));
+    const parsed = parseRecipeForm(
+      form({ title: "Moon Toast", ...fields }),
+      BUILT_IN,
+    );
 
     expect(parsed.ok ? {} : parsed.errors).toHaveProperty(field);
   });
@@ -159,7 +168,7 @@ describe("parseRecipeForm, typed", () => {
     url: "https://www.moonkitchen.example/toast",
   };
   const typed = (fields: Record<string, string>) =>
-    parseRecipeForm(form({ ...ALL, ...fields }), [], true);
+    parseRecipeForm(form({ ...ALL, ...fields }), BUILT_IN, [], true);
   const none = { source: undefined, sourceDetail: undefined, url: undefined };
 
   it.each([
@@ -234,11 +243,67 @@ describe("parseRecipeForm, typed", () => {
   });
 });
 
-describe("one category picked where there are several", () => {
+describe("picking several categories", () => {
   const list = [
     ...BUILT_IN,
     { id: "own-1", label: "Moon oven", sticker: "toaster", removed: true },
   ];
+  // As a browser posts them: the select, then the ticks in list order.
+  const ticks = (...ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [`also-${id}`, "on"]));
+  const set = (body: { category?: string; categories?: string[] }) => [
+    body.category,
+    body.categories,
+  ];
+  const add = (fields: Record<string, string>) =>
+    parseRecipeForm(form({ title: "Comet Supper", ...fields }), list);
+  const FIVE = ["one-pan", "one-pot", "sheet-pan", "slow-cooker"];
+
+  it.each([
+    [
+      "the main one, then the ticked in list order",
+      { category: "slow-cooker", ...ticks("one-pot", "wok") },
+      ["slow-cooker", ["slow-cooker", "one-pot", "wok"]],
+    ],
+    [
+      "a tick for the main one once",
+      { category: "oven", ...ticks("oven") },
+      ["oven", undefined],
+    ],
+    [
+      "the first ticked as the main one, with none picked",
+      { category: "", ...ticks("one-pot", "wok") },
+      ["one-pot", ["one-pot", "wok"]],
+    ],
+    [
+      "five, the main one ticked too",
+      { category: "oven", ...ticks(...FIVE, "oven") },
+      ["oven", ["oven", ...FIVE]],
+    ],
+  ])("takes %s", (_, fields, expected) => {
+    const parsed = add(fields);
+
+    expect(parsed.ok && set(parsed.recipe.original)).toEqual(expected);
+  });
+
+  it("draws the main one's sticker", () => {
+    const parsed = add(ticks("one-pot", "wok"));
+
+    expect(parsed.ok && parsed.recipe.sticker).toBe("one-pot");
+  });
+
+  it.each([
+    [
+      "six",
+      { category: "oven", ...ticks(...FIVE, "wok") },
+      "Pick 5 at most, counting the main one.",
+    ],
+    ["a removed one", ticks("own-1"), "Pick from the list."],
+    ["an unknown one", ticks("campfire"), "Pick from the list."],
+  ])("refuses %s", (_, fields, message) => {
+    expect(add(fields)).toEqual({ ok: false, errors: { also: message } });
+  });
+
   const two = {
     category: "slow-cooker",
     categories: ["slow-cooker", "one-pot"],
@@ -252,27 +317,60 @@ describe("one category picked where there are several", () => {
     categories: ["own-1", "one-pot"],
   };
   const gone = { category: "own-1", ingredients: [], steps: [] };
-  const set = (body: { category?: string; categories?: string[] }) => [
-    body.category,
-    body.categories,
-  ];
 
   it.each([
-    ["the shown one again", two, "slow-cooker", [two.category, two.categories]],
-    ["another", two, "oven", ["oven", ["oven", "one-pot"]]],
-    ["one it has", two, "one-pot", ["one-pot", undefined]],
-    ["None", two, "", [undefined, undefined]],
-    ["the shown one, main hidden", hidden, "one-pot", set(hidden)],
-    ["another, main hidden", hidden, "oven", ["oven", ["oven", "own-1"]]],
-    ["None, with none shown", gone, "", ["own-1", undefined]],
-    ["one, with none shown", gone, "oven", ["oven", ["oven", "own-1"]]],
-  ])("on Fix a mistake: %s", (_, was, category, expected) => {
-    const values = {
+    [
+      "the set as it was loaded",
+      two,
+      { category: "slow-cooker", ...ticks("one-pot") },
+      set(two),
+    ],
+    [
+      "a box unticked",
+      two,
+      { category: "slow-cooker" },
+      ["slow-cooker", undefined],
+    ],
+    [
+      "another main one",
+      two,
+      { category: "oven", ...ticks("one-pot") },
+      ["oven", ["oven", "one-pot"]],
+    ],
+    ["everything cleared", two, { category: "" }, [undefined, undefined]],
+    ["a hidden main left alone", hidden, { category: "one-pot" }, set(hidden)],
+    [
+      "another main over a hidden one",
+      hidden,
+      { category: "oven", ...ticks("one-pot") },
+      ["oven", ["oven", "one-pot", "own-1"]],
+    ],
+    [
+      "every shown one cleared",
+      hidden,
+      { category: "" },
+      [undefined, undefined],
+    ],
+    ["only hidden ones, left alone", gone, { category: "" }, set(gone)],
+    [
+      "one picked beside a hidden one",
+      gone,
+      { category: "oven" },
+      ["oven", ["oven", "own-1"]],
+    ],
+    [
+      "five beside a hidden one",
+      gone,
+      { category: "oven", ...ticks(...FIVE) },
+      ["oven", ["oven", ...FIVE, "own-1"]],
+    ],
+  ])("on Fix a mistake: %s", (_, was, fields, expected) => {
+    const values: Record<string, string> = {
       title: "Moon Toast",
-      category,
       servings: "",
       handsOnMinutes: "",
       totalMinutes: "",
+      ...fields,
     };
 
     const parsed = parseFixForm(
@@ -284,25 +382,34 @@ describe("one category picked where there are several", () => {
     expect(parsed.ok && set(parsed.correction.original)).toEqual(expected);
   });
 
-  const pick = (value: string) =>
+  const change = (fields: Record<string, string>) =>
     parseChangeForm(
-      form({ what: "category", value, verdict: "keep" }),
+      form({ what: "category", verdict: "keep", ...fields }),
       list,
-      two,
+      hidden,
     );
 
   it.each([
-    ["the main one", "slow-cooker", ["slow-cooker", "one-pot"]],
-    ["another", "oven", ["oven", "one-pot"]],
-    ["one it has", "one-pot", undefined],
-  ])("on Change it: %s", (_, value, all) => {
-    const edit = { op: "set", field: "category", value, ...(all && { all }) };
-
-    expect(pick(value)).toEqual({ ok: true, edit, verdict: "keep" });
+    [
+      "the whole set",
+      { value: "oven", ...ticks("wok") },
+      { value: "oven", all: ["oven", "wok", "own-1"] },
+    ],
+    [
+      "a hidden main with it",
+      { value: "one-pot" },
+      { value: "own-1", all: ["own-1", "one-pot"] },
+    ],
+  ])("on Change it saves %s", (_, fields, edit) => {
+    expect(change(fields)).toEqual({
+      ok: true,
+      edit: { op: "set", field: "category", ...edit },
+      verdict: "keep",
+    });
   });
 
   it.each(["", "own-1", "own-7"])("on Change it refuses %j", (value) => {
-    expect(pick(value)).toMatchObject({
+    expect(change({ value })).toMatchObject({
       ok: false,
       errors: { value: "Pick from the list." },
     });

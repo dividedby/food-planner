@@ -21,7 +21,7 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Source**: where a recipe is from: a website link, book, person or other site.
 - **Trusted site**: a recipe site searched first.
 - **Linked recipe**: title, link, category and a quick ingredient list only; the full recipe stays on its site.
-- **Category**: how it's cooked, such as one pan, one pot or slow cooker. A recipe can have several (planned, v1 step 7d).
+- **Category**: how it's cooked, such as one pan, one pot or slow cooker. A recipe can have up to five. The first is its **main category**, which helps pick the sticker.
 - **Hands-on time**: the minutes someone is actually working. Avoid "active time" and "prep time".
 - **Total time**: start to finish, including waiting.
 - **Easy**: 2-4 servings, 45 minutes or less of hands-on time, about 10 ingredients not counting staples, one or two pans. Total time doesn't count.

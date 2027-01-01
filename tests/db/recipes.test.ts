@@ -160,6 +160,31 @@ describe("recipes", () => {
     expect(getNight(db(), "2026-12-01")!.plannedTitle).toBe("Moon Toast");
   });
 
+  it("counts a fix as saved with its categories in another order", () => {
+    const id = saveToast(db());
+    const title = "Moon Toast";
+    const before = getRecipe(db(), id)!.original;
+    const withSet = (...categories: string[]) => ({
+      ...before,
+      category: categories[0],
+      categories,
+    });
+    const fix = (...categories: string[]) =>
+      correctOriginal(
+        db(),
+        id,
+        { title, original: withSet(...categories) },
+        { title, original: before },
+      );
+    expect(fix("slow-cooker", "one-pot", "oven")).toBe(true);
+
+    // The form is now stale, so only "already so" lets this through.
+    expect(fix("slow-cooker", "oven", "one-pot")).toBe(true);
+    expect(getRecipe(db(), id)!.original.categories).toEqual(
+      withSet("slow-cooker", "one-pot", "oven").categories,
+    );
+  });
+
   it("refuses a second recipe with the same URL", () => {
     saveToast(db(), "https://example.test/toast");
 

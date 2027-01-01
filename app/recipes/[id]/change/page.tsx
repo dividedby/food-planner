@@ -12,6 +12,7 @@ import {
   CHANGES,
   duration,
   isChangeKind,
+  pickerValues,
   type ChangeKind,
 } from "@/lib/recipes/categories";
 import { ourSize } from "@/lib/recipes/our-version";
@@ -60,9 +61,10 @@ export default async function Change({
       }));
   const minutes = (value?: number) => value && duration(value);
   const categories = listCategories(getDb());
+  const ids = categoryIds(body);
   const now: Partial<Record<ChangeKind, string | number>> = {
     title,
-    category: categoryNames(categoryIds(body), categories),
+    category: categoryNames(ids, categories),
     servings: body.servings,
     scale: body.servings && (kept ?? body.servings),
     handsOnMinutes: minutes(body.handsOnMinutes),
@@ -100,6 +102,10 @@ export default async function Change({
               // A new size of ours should be what shows on the way back.
               picked={what === "scale" ? "" : picked}
               categories={categories}
+              {...(what === "category" && {
+                saved: pickerValues("value", ids, categories),
+                wasCategories: ids.join(","),
+              })}
             />
             <Link
               href={`${href}/change${picked && `?${picked}`}`}

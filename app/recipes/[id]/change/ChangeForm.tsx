@@ -29,6 +29,8 @@ export function ChangeForm({
   at,
   picked,
   categories,
+  saved,
+  wasCategories,
 }: {
   /** The action, bound to the recipe by the page (see fields.tsx) */
   save: (prev: FormState, data: FormData) => Promise<FormState>;
@@ -48,8 +50,15 @@ export function ChangeForm({
   /** The size picked, as in an address, to go back to it */
   picked: string;
   categories: Category[];
+  /** What the fields start with, when this change starts from what's there */
+  saved?: FormState["values"];
+  /** Our version's categories, so a change made over old ones is refused */
+  wasCategories?: string;
 }) {
-  const [state, action, pending] = useActionState(save, EMPTY);
+  const [state, action, pending] = useActionState(
+    save,
+    saved ? { errors: {}, values: saved } : EMPTY,
+  );
   const attempt = useAttempt(state);
   const { errors, values, message } = state;
   const wrong = CHANGE_VALUES.find((name) => errors[name]);
@@ -72,6 +81,9 @@ export function ChangeForm({
       <input type="hidden" name="token" defaultValue={token} />
       <input type="hidden" name="made" value={state.gone ?? made} />
       <input type="hidden" name="what" value={what} />
+      {wasCategories !== undefined && (
+        <input type="hidden" name="was-categories" value={wasCategories} />
+      )}
       {at && <input type="hidden" name="at" value={at} />}
       <input type="hidden" name="picked" value={picked} />
       <div key={attempt} className={styles.form}>

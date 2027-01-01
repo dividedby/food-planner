@@ -2,7 +2,6 @@
 
 import type { ChangeEdit } from "../db/schema";
 import {
-  BUILT_IN,
   categoryIds,
   duration,
   type Category,
@@ -80,7 +79,7 @@ function words(
 export function describeChanges(
   original: Version,
   changes: Change[],
-  categories = BUILT_IN,
+  categories: Category[],
 ) {
   const stale = new Set(staleChanges(original, changes));
   const size = ourSize(changes);

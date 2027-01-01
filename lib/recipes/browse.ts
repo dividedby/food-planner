@@ -2,7 +2,7 @@ import type { Note } from "../allergy/words";
 import { normalise } from "../ingredients/match";
 import { RATINGS, type Rating } from "../rating";
 import type { StickerId } from "../stickers";
-import { BUILT_IN, shownCategories } from "./categories";
+import { shownCategories, type Category } from "./categories";
 
 /** A recipe as the Recipes list shows it. */
 export type RecipeRow = {
@@ -28,7 +28,7 @@ export type Filters = {
 /** The search and filters in the address. Anything unknown is ignored. */
 export function readFilters(
   params: Record<string, string | string[] | undefined>,
-  categories = BUILT_IN,
+  categories: Category[],
 ): Filters {
   const one = (name: string) => {
     const value = params[name];

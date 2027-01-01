@@ -78,10 +78,12 @@ describe("ourVersion", () => {
 
 describe("describeChanges", () => {
   it("names the line as it was before each change", () => {
-    const described = describeChanges(original, [
+    const changes = [
       change(2, { op: "remove-ingredient", line: "i1" }),
       change(1, { op: "replace-ingredient", line: "i1", text: "rye" }),
-    ]);
+    ];
+
+    const described = describeChanges(original, changes, BUILT_IN);
 
     expect(described.map((item) => item.words)).toEqual([
       "Swapped “bread” for “rye”",
@@ -119,7 +121,7 @@ describe("our size", () => {
       [replaced, undefined, undefined],
     ],
   ])("says which sizes do nothing, with %s", (_, changes, idle) => {
-    const described = describeChanges(original, changes);
+    const described = describeChanges(original, changes, BUILT_IN);
 
     expect(described[0].words).toBe("Make it for 4");
     expect(described.map((item) => item.idle)).toEqual(idle);

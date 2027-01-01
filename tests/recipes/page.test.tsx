@@ -18,7 +18,7 @@ import {
   setVerdict,
 } from "@/lib/db/recipes";
 import { BUILT_IN } from "@/lib/recipes/categories";
-import { NOW, saveSeveral, testDb } from "../db/helpers";
+import { NOW, saveSeveral, SEVERAL, testDb } from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -352,17 +352,28 @@ describe("a recipe with several categories", () => {
     expect(options(list, "category")).not.toContain("Moon oven");
   });
 
-  it("holds the first shown on Fix a mistake, never None", async () => {
+  /** The tickboxes under "More categories", the ticked ones starred. */
+  const boxes = (html: string) =>
+    [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map(([tag]) => {
+      const id = /name="also-([^"]*)"/.exec(tag)![1];
+      return tag.includes('checked=""') ? `${id} *` : id;
+    });
+  it("holds the whole set on Fix a mistake", async () => {
     const id = saveSeveral(db());
 
     const html = renderToStaticMarkup(await Fix(props(id, {})));
 
     expect(options(html, "category")).toContain("One pot *");
-    expect(options(html, "category")).toContain("Campfire");
     expect(options(html, "category")).not.toContain("Moon oven");
+    expect(boxes(html).filter((box) => box.endsWith("*"))).toEqual([
+      "slow-cooker *",
+      "own-1 *",
+    ]);
+    expect(boxes(html)).not.toContain("own-2");
+    expect(html).toMatch(/<details open="">/);
   });
 
-  it("says what it is now on Change it, and offers the added", async () => {
+  it("holds the whole set on Change it, and says what it is now", async () => {
     const id = saveSeveral(db());
 
     const html = renderToStaticMarkup(
@@ -370,11 +381,17 @@ describe("a recipe with several categories", () => {
     );
 
     expect(html).toContain("One pot, Slow cooker, Campfire");
-    expect(options(html, "value")).toContain("Campfire");
+    expect(options(html, "value")).toContain("One pot *");
     expect(options(html, "value")).not.toContain("Moon oven");
+    expect(boxes(html)).toEqual(
+      expect.arrayContaining(["slow-cooker *", "own-1 *", "oven"]),
+    );
+    expect(html).toContain(
+      `name="was-categories" value="${SEVERAL.join(",")}"`,
+    );
   });
 
-  it("offers the added on New recipe", () => {
+  it("offers the added on New recipe, with More categories shut", () => {
     saveSeveral(db());
 
     const html = renderToStaticMarkup(
@@ -388,5 +405,7 @@ describe("a recipe with several categories", () => {
 
     expect(options(html, "category")).toContain("Campfire");
     expect(options(html, "category")).not.toContain("Moon oven");
+    expect(boxes(html)).toContain("own-1");
+    expect(html).not.toMatch(/<details open="">/);
   });
 });
