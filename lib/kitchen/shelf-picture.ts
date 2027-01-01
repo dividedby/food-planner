@@ -45,6 +45,7 @@ const PACKAGES: Partial<Record<StickerId, FoodId[]>> = {
     "pecan",
     "pine-nut",
     "pistachio",
+    "sunflower-seed",
     "walnut",
   ],
   "mushroom-box": ["mushroom", "oyster-mushroom"],

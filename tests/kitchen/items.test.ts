@@ -33,6 +33,7 @@ describe("identity", () => {
     ["milk", "whole milk"],
     ["moon pear", "moon plum"],
     ["moon egg", "egg"],
+    ["®", "™"],
   ])("keeps %s apart from %s", (one, other) => {
     expect(identity(one)).not.toBe(identity(other));
   });

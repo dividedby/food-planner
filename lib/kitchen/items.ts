@@ -19,5 +19,5 @@ export function cleanName(text: string) {
 /** The same for every way of writing one food. */
 export function identity(name: string): string {
   // The prefix keeps a name Picnic doesn't know apart from every food id.
-  return matchFood(name)?.id ?? `name:${normalise(name)}`;
+  return matchFood(name)?.id ?? `name:${normalise(name) || name}`;
 }
