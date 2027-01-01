@@ -601,6 +601,11 @@ describe("what is in the food", () => {
     ["2 tbsp hazelnut spread", "allergen:soy", "has"],
     ["2 tbsp hoisin sauce", "allergen:sesame", "has"],
     ["1 can chicken noodle soup", "allergen:egg", "has"],
+    ["cooking spray", "allergen:soy", "maybe"],
+    ["cooking spray", "allergen:wheat", "maybe"],
+    ["cooking spray", "allergen:gluten", "maybe"],
+    ["cooking spray", "allergen:milk", "maybe"],
+    ["3 tbsp soy", "allergen:wheat", "maybe"],
     ["1 cup yogurt", "group:pork", "maybe"],
     ["1 cup yogurt", "group:beef", "maybe"],
     ["2 english muffins", "allergen:wheat", "has"],
@@ -610,8 +615,6 @@ describe("what is in the food", () => {
   });
 
   it.each([
-    ["cooking spray", "allergen:wheat"],
-    ["cooking spray", "allergen:milk"],
     ["1 tbsp mustard", "allergen:wheat"],
     ["1 cup frozen vegetables", "allergen:soy"],
     ["2 oz blue cheese", "allergen:gluten"],
@@ -631,7 +634,6 @@ describe("food families", () => {
     ["grape", "2 tbsp jelly"],
     ["grape", "2 tbsp jam"],
     ["corn", "1 cup powdered sugar"],
-    ["corn", "1 tsp baking powder"],
     ["corn", "2 tbsp cornstarch"],
     ["corn", "1/2 cup grits"],
     ["corn", "1 cup polenta"],
@@ -657,6 +659,7 @@ describe("food families", () => {
   });
 
   it.each([
+    ["food:corn", "1 tsp baking powder"],
     ["food:olive", "2 tbsp olive oil"],
     ["food:corn", "2 tbsp vegetable oil"],
     ["food:cheddar", "1 cup shredded cheese"],
@@ -702,4 +705,86 @@ describe("a food allergy and made foods", () => {
       "food:garlic maybe i1",
     ]);
   });
+});
+
+describe("dishes that name what is in them", () => {
+  it.each([
+    "Top with fried onions.",
+    "Top with French-fried onions.",
+    "Scatter over the crispy shallots.",
+  ])("%j still counts as onion", (step) => {
+    const result = checkRecipe(
+      recipe({ lines: ["1 cup rice"], steps: [step] }),
+      avoiding("food:onion"),
+    );
+
+    expect(summary(result)).toEqual(["food:onion mention s1"]);
+  });
+
+  it.each([
+    ["Tuna melts", "food:tuna"],
+    ["French onion dip", "food:onion"],
+    ["Mashed potatoes", "food:potato"],
+    ["Key lime pie", "food:lime"],
+    ["Crab rangoon", "food:crab"],
+    ["Cornbread", "food:corn"],
+    ["Spinach dip", "food:spinach"],
+    ["Cream of celery soup", "food:celery"],
+  ] as const)("%j names %s", (title, rule) => {
+    const result = checkRecipe(
+      recipe({ title, lines: ["1 cup rice"] }),
+      avoiding(rule),
+    );
+
+    expect(result.hits).toMatchObject([{ rule, level: "mention" }]);
+  });
+
+  it.each([
+    ["Drizzle with soy and serve.", "allergen:wheat", "check"],
+    ["Drizzle with soy and serve.", "allergen:gluten", "check"],
+    ["Toss with soy flour.", "allergen:wheat", "ok"],
+    ["Serve over natto.", "allergen:wheat", "ok"],
+    ["Top with French fried onions.", "allergen:wheat", "blocked"],
+    ["Top with French's fried onions.", "allergen:gluten", "blocked"],
+    ["Top with crispy onions.", "allergen:wheat", "check"],
+    ["Fry the onions until crisp.", "allergen:wheat", "ok"],
+    ["Serve warm à la mode.", "allergen:milk", "blocked"],
+    ["Fill each one in a wrap.", "allergen:wheat", "check"],
+    ["Wrap in foil and rest.", "allergen:wheat", "ok"],
+    ["Remove the plastic wrap.", "allergen:wheat", "ok"],
+    ["Dredge the cutlets.", "allergen:wheat", "check"],
+    ["Serve with cocktail sauce.", "allergen:fish", "check"],
+    ["Roll into balls the size of a small walnut.", "allergen:tree-nut", "ok"],
+    ["Roll into walnut size balls.", "allergen:tree-nut", "ok"],
+    ["Roll the size of a small English walnut.", "allergen:tree-nut", "ok"],
+    ["Shape pieces as big as a walnut.", "allergen:tree-nut", "ok"],
+    [
+      "Make walnut size balls, then add walnuts.",
+      "allergen:tree-nut",
+      "blocked",
+    ],
+    [
+      "Roll as big as a walnut in chopped walnuts.",
+      "allergen:tree-nut",
+      "blocked",
+    ],
+    ["Toss in bite size walnut pieces.", "allergen:tree-nut", "blocked"],
+  ] as const)("%j, for %s: %s", (step, rule, expected) => {
+    expect(status({ lines: ["1 cup rice"], steps: [step] }, rule)).toBe(
+      expected,
+    );
+  });
+
+  it.each(["allergen:soy", "allergen:wheat", "allergen:gluten"] as const)(
+    "keeps %s on a soy sauce line with another choice in brackets",
+    (rule) => {
+      const line =
+        "3 tbsp soy sauce (or coconut aminos for Whole30/gluten-free)";
+
+      const result = check({ lines: [line] }, rule);
+
+      expect(summary(result)).toEqual([`${rule} has i1 choice`]);
+      expect(result.unknownLines).toEqual([]);
+    },
+  );
 });

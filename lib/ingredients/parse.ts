@@ -28,7 +28,7 @@ const EITHER_END = [
   ..."crumbled toasted packed divided thawed cooled chilled".split(" "),
   ..."deveined shelled stemmed washed torn zested juiced".split(" "),
   ..."shaved flaked cooked uncooked optional organic warmed".split(" "),
-  "undrained",
+  ..."undrained smashed hulled".split(" "),
   ..."slivered salted unsalted".split(" "),
   "full fat",
   "no salt added",
@@ -54,6 +54,10 @@ const BACK = new Set([
   ]),
   "for greasing the pan",
   "for the pan",
+  // When to use the other choice in a bracket.
+  "for gluten free",
+  "for whole30",
+  "for whole30/gluten free",
   "to serve",
   "to garnish",
   "to taste",
@@ -87,6 +91,8 @@ const LIMITED = new Map<string, Group[]>([
   ["tail on", ["seafood"]],
   ["fresh", ["produce", "herbs", "meat", "seafood"]],
   ["ripe", ["produce"]],
+  ["soft boiled", ["other"]],
+  ["hard boiled", ["other"]],
   ["seeded", ["produce"]],
   ["deseeded", ["produce"]],
   ["boneless", ["meat", "seafood"]],
@@ -133,7 +139,7 @@ const ALONE_BEFORE = new Map(
     stock: "water broth white-wine red-wine",
     juice: "vinegar",
     salt: "salt black-pepper garlic",
-    sauce: "tamari",
+    sauce: "tamari coconut-aminos",
   }).map(([ending, ids]) => [ending, new Set(ids.split(" "))]),
 );
 // or the other side is a food from these groups,
@@ -161,6 +167,7 @@ const MOST_CHOICES = 4;
 const MOST_WORDS = 100;
 
 const SALTS = new Set(["salt", "kosher-salt", "sea-salt"]);
+const PINCHES = new Set<Unit>(["tsp", "pinch", "dash"]);
 const SUFFIX_UNITS = new Map<string, Unit>([
   ["garlic clove", "clove"],
   ["garlic cloves", "clove"],
@@ -592,8 +599,13 @@ function readSides(found: Found) {
   const preps: Prep[] = [];
   sides.forEach((part, index) => {
     let reading = readings[index];
-    // "pepper" alone could be a vegetable, but not next to salt.
-    if (!reading && join === "and" && salted && isPepper(part)) {
+    // "pepper" alone could be a vegetable, but not next to salt, or by the
+    // teaspoon or pinch.
+    const unit = found.quantity?.unit;
+    const ground =
+      (join === "and" && salted) ||
+      (part.length === 1 && sides.length === 1 && !!unit && PINCHES.has(unit));
+    if (!reading && ground && isPepper(part)) {
       reading = {
         food: lookup(["black", "pepper"])!,
         words: ["pepper"],

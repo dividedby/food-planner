@@ -53,6 +53,8 @@ const WORDS: [FoodId | Tags, string][] = [
   ["fettuccine", "fettucine, fetuccine"],
   ["flour", "floured"],
   ["macaroni-and-cheese", "mac n cheese"],
+  ["american-cheese", "slice of american, slices of american, slice american, slices american, american slice"],
+  ["whipped-cream", "reddi wip, reddi whip, redi wip, redi whip, reddiwip, ready whip"],
   ["mexican-cheese-blend", "mexican blend"],
   ["gnocchi", "gnochi, nocchi"],
   ["oats", "oatmeal"],
@@ -77,7 +79,9 @@ const WORDS: [FoodId | Tags, string][] = [
   [{ has: ["tree-nut"] }, "pignoli, pignolia, chestnut, beechnut"],
   [{ has: ["peanut", "tree-nut"] }, "ground nut"],
   [{ has: ["wheat"] }, "semolina, durum, farro, spelt, einkorn, emmer, kamut, khorasan, freekeh, triticale, farina, wholewheat, cream of wheat, wheat germ, wheat bran, wheatberry, vital wheat gluten, matzo, matzah, matzoh, udon, soba, somen, vermicelli, linguine, linguini, rigatoni, fusilli, farfalle, rotini, tagliatelle, pappardelle, angel hair, capellini, bucatini, orecchiette, cavatappi, cavatelli, campanelle, gemelli, paccheri, ziti, manicotti, cannelloni, ditalini, conchiglie, pasta shell, jumbo shell, lasagna, lasagne"],
-  [{ has: ["soy"] }, "soy, soya, soya bean, soy protein, soy flour, bean curd, natto, yuba, okara, tvp, textured vegetable protein"],
+  // On its own in a step, "soy" is soy sauce.
+  [{ has: ["soy"], may: ["wheat"] }, "soy, soya"],
+  [{ has: ["soy"] }, "soy bean, soya bean, soy protein, soy flour, soy lecithin, soy oil, soy nut, bean curd, natto, yuba, okara, tvp, textured vegetable protein"],
   [{ may: ["soy", "egg"] }, "lecithin"],
   [{ has: ["sesame"] }, "sesame, benne, gomasio"],
   [{ has: ["gluten"] }, "rye, rye flour"],
@@ -103,7 +107,7 @@ const WORDS: [FoodId | Tags, string][] = [
   ["tomato", "beef tomato, beefsteak tomato"],
   ["peach", "doughnut peach, donut peach"],
   ["pickle", "bread and butter pickle"],
-  [{}, "water chestnut, tiger nut, cocoa butter, apple butter, shea butter, butter bean, pumpkin butter, sunflower butter, sunflower seed butter, sun butter, creme of tartar, cream of rice, crab apple, milk thistle, lady finger okra, rice milk, hemp milk, pea milk, flax milk, rice vermicelli, glass noodle, cellophane noodle, bean thread noodle, mung bean noodle, bean noodle, shirataki noodle, konjac noodle, kelp noodle, zucchini noodle, sweet potato noodle, rice cake, rice paper, rice paper roll, lettuce wrap, potato flour, tapioca flour, cassava flour, sorghum flour, buckwheat flour, millet flour, teff flour, root beer, ginger beer, ginger ale, sherry vinegar, champagne vinegar, white wine vinegar, wine vinegar, scotch bonnet, cauliflower steak, portobello steak, steak seasoning, seafood seasoning, burger seasoning, pizza seasoning, coleslaw mix, sushi rice, sushi grade, swiss chard, cauliflower crust, speck of, chuck it, chocolate brown"],
+  [{}, "water chestnut, tiger nut, cocoa butter, apple butter, shea butter, butter bean, pumpkin butter, sunflower butter, sunflower seed butter, sun butter, creme of tartar, cream of rice, crab apple, milk thistle, lady finger okra, rice milk, hemp milk, pea milk, flax milk, rice vermicelli, glass noodle, cellophane noodle, bean thread noodle, mung bean noodle, bean noodle, shirataki noodle, konjac noodle, kelp noodle, zucchini noodle, sweet potato noodle, rice cake, rice paper, rice paper roll, lettuce wrap, potato flour, tapioca flour, cassava flour, sorghum flour, buckwheat flour, millet flour, teff flour, root beer, ginger beer, ginger ale, sherry vinegar, champagne vinegar, white wine vinegar, wine vinegar, scotch bonnet, cauliflower steak, portobello steak, steak seasoning, seafood seasoning, burger seasoning, pizza seasoning, sushi rice, sushi grade, swiss chard, cauliflower crust, speck of, chuck it, chocolate brown"],
   [{ may: ["tree-nut"] }, "coconut flour, coconut meat, coconut butter"],
 
   // Kitchen things that steps name
@@ -132,6 +136,8 @@ const DISHES: [Tags, string][] = [
   [{ has: ["milk", "wheat", "pork"], may: ["egg"] }, "croque monsieur, croque madame, monte cristo"],
   [{ has: ["milk"], may: ["wheat", "egg"] }, "key lime pie"],
   [{ has: ["milk"], may: ["wheat"] }, "shells and cheese, quesadilla"],
+  [{ has: ["milk"], may: ["egg", "soy", "tree-nut", "peanut", "wheat"] }, "a la mode, ala mode, alamode"],
+  [{ has: ["milk"], may: ["soy", "tree-nut", "peanut", "wheat"] }, "hershey bar, hersheys bar, hershey kiss, hersheys kiss, hershey miniature, hershey chocolate bar, hershey milk chocolate bar"],
 
   // Egg
   [{ has: ["egg"] }, "aioli, meringue, remoulade, pavlova, zabaglione, sabayon, marshmallow fluff, marshmallow creme, shakshuka"],
@@ -208,6 +214,8 @@ const DISHES: [Tags, string][] = [
   [{ has: ["beef", "wheat"], may: ["egg", "milk"] }, "chicken fried steak"],
   [{ may: ["wheat"] }, "dough, crumb, sandwich, burrito, wraps, spring roll, rice pasta, chickpea pasta, lentil pasta, corn pasta"],
   [{ may: ["wheat", "soy", "sesame"] }, "rice cracker"],
+  // "a wrap" and "the wrap" are the food: "wrap in foil" is something to do.
+  [{ may: ["wheat"] }, "a wrap, the wrap, each wrap, dredge, dredged, dredging"],
   [{ may: ["wheat", "egg"] }, "batter, battered, fritter"],
   [{ may: ["wheat", "egg", "milk", "soy"] }, "cake, cupcake, muffin, rolls, cornbread, corn bread, stuffing, blondie, snickerdoodle"],
   [{ may: ["wheat", "egg", "milk", "soy", "tree-nut", "peanut"] }, "cookie, brownie"],
@@ -228,6 +236,7 @@ const DISHES: [Tags, string][] = [
   [{ has: ["soy"], may: ["wheat", "sesame", "fish", "shellfish"] }, "general tso, stir fry sauce, pad see ew"],
   [{ may: ["soy", "wheat", "gluten"] }, "maggi"],
   [{ may: ["wheat", "soy", "fish"] }, "steak sauce"],
+  [{ may: ["wheat", "gluten", "soy", "fish"] }, "cocktail sauce"],
   [{ has: ["sesame"] }, "halva, halvah, gomashio, zaatar, za'atar, simit, baba ganoush, baba ghanoush, baba ghanouj"],
   [{ has: ["sesame"], may: ["soy", "egg"] }, "bibimbap"],
   [{ has: ["sesame"], may: ["fish", "shellfish", "egg", "soy"] }, "furikake"],
@@ -253,6 +262,10 @@ const DISHES: [Tags, string][] = [
   [{ may: ["beef", "poultry", "fish"] }, "consomme, pho"],
   [{ may: ["beef", "poultry", "wheat", "gluten", "soy", "milk"] }, "bouillon"],
 
+  // Bought French fried onions are floured. Home-fried ones may be.
+  [{ has: ["wheat"], may: ["soy"] }, "french fried onion"],
+  [{ may: ["wheat"] }, "fried onion, crispy onion, crunchy onion, onion straw"],
+  [{ may: ["wheat"] }, "fried shallot, crispy shallot"],
   [{ has: ["peanut", "wheat"], may: ["soy", "milk", "tree-nut"] }, "pb and j"],
   [{ has: ["wheat"] }, "crusty loaf"],
   [{ may: ["wheat"] }, "crust"],
@@ -271,12 +284,54 @@ const DISHES: [Tags, string][] = [
   [{ may: ["meat", "alcohol"] }, "mincemeat"],
 ];
 
+// The food a dish's name gives away, so a rule for that food still finds it.
+// prettier-ignore
+const DISH_FOODS: [FoodId, string][] = [
+  ["black-beans", "black bean sauce"],
+  ["blue-cheese", "blue cheese dressing"],
+  ["broccoli", "cream of broccoli"],
+  ["celery", "cream of celery"],
+  ["cheddar", "cream of cheddar"],
+  ["chickpea", "chickpea pasta"],
+  ["coconut", "cream of coconut, coconut yogurt, coconut ice cream"],
+  ["corn", "cornbread, corn bread, corn pasta, cornflake, corn flake"],
+  ["crab", "crab rangoon, crabcake"],
+  ["hazelnut", "hazelnut milk"],
+  ["lemon", "lemon curd"],
+  ["lentil", "lentil pasta"],
+  ["lime", "key lime pie"],
+  ["macadamia", "macadamia milk"],
+  ["onion", "french onion dip, cream of onion, french fried onion, fried onion, crispy onion, crunchy onion, onion straw"],
+  ["pecan", "pecan pie, pecan milk"],
+  ["pistachio", "pistachio milk"],
+  ["potato", "scalloped potato, mashed potato, potato salad, cream of potato"],
+  ["rice", "rice pasta, rice cracker"],
+  ["shallot", "fried shallot, crispy shallot"],
+  ["shrimp", "shrimp cracker, prawn cracker"],
+  ["spinach", "spinach dip"],
+  ["tofu", "tofu steak"],
+  ["tuna", "tuna melt"],
+  ["walnut", "walnut milk"],
+];
+const dishFood = new Map(
+  DISH_FOODS.flatMap(([food, names]) =>
+    names.split(", ").map((name) => [name, food] as const),
+  ),
+);
+
 // A name never runs past these: "potato, flour" isn't potato flour. A hyphen
 // breaks only with a space beside it.
 const BREAK =
   /[,;:!?()[\]{}/|\n\r•·…，、。；：\u2012-\u2015]|\.(?!\d)|--|(?<=\s)-|-(?=\s)/u;
 
-const REWRITES: [RegExp, string][] = [[/half\/half/gi, "half and half"]];
+const REWRITES: [RegExp, string][] = [
+  [/half\/half/gi, "half and half"],
+  // Not "1 1/2 and 1/2 teaspoons", which are two amounts.
+  [
+    /(?<![\d/] ?)(?:1\/2|½)[- ]?(?:and|&|n)[- ]?(?:1\/2|½)(?![\d/])/gi,
+    "half and half",
+  ],
+];
 
 // A verb opens its clause, so "take the fish out" still has fish.
 const VERB = String.raw`(^\s*|\b(?:and|then|to|lightly|briefly|gently)\s+)`;
@@ -285,8 +340,9 @@ const verb = (words: string) => new RegExp(VERB + words, "giu");
 // Words that name a food, but here are a size or something to do. The first
 // group is what comes before, and stays.
 const NOT_FOOD = [
-  /(^|[^\p{L}])\p{L}+(?:[- ]sized\b|-size\b)/giu,
-  /(\bsize of )(?:an? )?\p{L}+/giu,
+  // "egg-sized", and "walnut size balls"
+  /(^|[^\p{L}])\p{L}+(?:[- ]sized\b|-size\b| size(?=\s+(?:balls?|pieces?|rounds?|mounds?|portions?|chunks?)\b|\s*$))/giu,
+  /(\b(?:size of|as (?:big|large|small) as) )(?:an? )?(?:(?:small|medium|large|big|whole|english) ){0,2}\p{L}+/giu,
   verb(String.raw`fish(?=\s+out\b)`),
   verb(
     String.raw`cream(?=\s+(?:together|(?:the|your|softened)\s+(?:softened\s+)?(?:butter|sugar|shortening|margarine)|(?:butter|shortening)\s+(?:and|with)\s+(?:the\s+)?(?:\p{L}+\s+)?sugar)\b)`,
@@ -322,7 +378,12 @@ const NAMES = new Map<string, Omit<Find, "name">>([
       typeof meaning === "string"
         ? catalog(meaning)
         : { tags: expand(meaning) };
-    return names.split(", ").map((name) => [spell(name), entry] as const);
+    return names
+      .split(", ")
+      .map(
+        (name) =>
+          [spell(name), { food: dishFood.get(name), ...entry }] as const,
+      );
   }),
   ...FOODS.flatMap((food) =>
     [food.name, food.plural, ...food.aliases]
