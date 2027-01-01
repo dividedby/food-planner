@@ -164,6 +164,17 @@ textarea.input {
   grid-template-rows: minmax(2.7em, auto) auto;
 }
 
+/* Typing it in: only the chosen answer's fields, out of the tab order too */
+.answers > [data-answer] {
+  display: none;
+}
+
+.answers:has(input[value="book"]:checked) > [data-answer="book"],
+.answers:has(input[value="person"]:checked) > [data-answer="person"],
+.answers:has(input[value="website"]:checked) > [data-answer="website"] {
+  display: grid;
+}
+
 /* Paste a link: the largest block on its screen */
 .start {
   gap: 12px;

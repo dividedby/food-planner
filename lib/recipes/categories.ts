@@ -37,12 +37,25 @@ export const SOURCE_KINDS = {
 /** The choice that takes a source away, whatever its name field still says. */
 export const NO_SOURCE = "none";
 
+/** The typed form's answer for a recipe of ours, which saves no source. */
+export const OURS = "ours";
+
+/** What the typed form offers under "Where’s it from?" */
+export const ANSWERS = {
+  book: { label: "A book", sticker: "from-a-book" },
+  person: { label: "A person", sticker: "from-a-person" },
+  [OURS]: { label: "Our own", sticker: "rolling-pin" },
+  website: { label: "A website", sticker: "from-a-website" },
+} as const satisfies Record<string, { label: string; sticker: StickerId }>;
+
 /** The sticker choice for "none of these fit". An empty one is "pick for me". */
 export const NONE_FIT = "none";
 
 /** The New recipe form's fields, in the order they're on the page. */
 export const FIELDS = [
   "sourceKind",
+  "bookName",
+  "personName",
   "sourceName",
   "sourceDetail",
   "url",
@@ -60,6 +73,7 @@ export type Field = (typeof FIELDS)[number];
 /** The longest or largest each field takes. */
 export const MAX = {
   title: 200,
+  /** Also the most a book's or a person's name takes */
   sourceName: 100,
   sourceDetail: 100,
   url: 2000,
