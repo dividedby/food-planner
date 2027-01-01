@@ -1,0 +1,387 @@
+// The recipe actions as a form posts them, on a temporary database.
+
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addRecipeChange,
+  createRecipe,
+  fixOriginal,
+  removeRecipe,
+  saveDetails,
+  setChangeVerdict,
+} from "@/app/recipes/actions";
+import {
+  detailsOf,
+  getChanges,
+  getOurVersion,
+  getRecipe,
+  listRecipes,
+} from "@/lib/db/recipes";
+import { saveToast, testDb } from "../db/helpers";
+
+// Only works inside a request.
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const db = testDb();
+beforeEach(() => {
+  Object.assign(globalThis, { picnicDb: db() });
+});
+
+const EMPTY = { errors: {}, values: {} };
+
+function form(fields: Record<string, string | string[]>) {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    for (const item of [value].flat()) data.append(name, item);
+  }
+  return data;
+}
+
+/** Where an action sent the person, or what it answered. */
+async function run<T>(action: Promise<T>) {
+  try {
+    return { state: await action, to: undefined };
+  } catch (error) {
+    const digest = (error as { digest?: string }).digest;
+    if (!digest?.startsWith("NEXT_REDIRECT")) throw error;
+    return { state: undefined, to: digest.split(";")[2] };
+  }
+}
+
+const recipe = (id: number) => getRecipe(db(), id)!;
+const made = (id: number) => String(recipe(id).createdAt.getTime());
+const ours = (id: number) =>
+  getOurVersion(db(), id).body.ingredients.map((line) => line.text);
+
+const create = (fields: Record<string, string>) =>
+  run(createRecipe(EMPTY, form(fields)));
+
+const change = (id: number, fields: Record<string, string>, from = made(id)) =>
+  form({
+    made: from,
+    token: randomUUID(),
+    verdict: "keep",
+    "was-i1": "2 slices bread",
+    "was-i2": "1 moon pear",
+    ...fields,
+  });
+const swapPear = { what: "replace-ingredient", line: "i2", text: "1 sun pear" };
+
+/** Fix a mistake as the page loads it, with some fields typed over. */
+function fix(id: number, typed: Record<string, string | string[]> = {}) {
+  const { title, original } = recipe(id);
+  return form({
+    made: made(id),
+    was: JSON.stringify({ title, original }),
+    title,
+    category: "",
+    servings: String(original.servings ?? ""),
+    handsOnMinutes: "",
+    totalMinutes: "",
+    ingredientId: original.ingredients.map((line) => line.id),
+    ingredientText: original.ingredients.map((line) => line.text),
+    stepId: original.steps.map((line) => line.id),
+    stepText: original.steps.map((line) => line.text),
+    ...typed,
+  });
+}
+
+const details = (id: number, typed: Record<string, string> = {}) =>
+  form({
+    made: made(id),
+    was: JSON.stringify(detailsOf(recipe(id))),
+    sourceKind: "",
+    sourceName: "",
+    sourceDetail: "",
+    url: recipe(id).url ?? "",
+    sticker: "keep",
+    ...typed,
+  });
+
+describe("createRecipe", () => {
+  it("saves a form once however often it's sent, until it's edited", async () => {
+    const fields = { token: randomUUID(), title: "Moon Toast" };
+
+    const first = await create(fields);
+    const again = await create(fields);
+    const edited = await create({ ...fields, title: "Moon Toast Two" });
+
+    expect(again.to).toBe(first.to);
+    expect(edited.to).not.toBe(first.to);
+    expect(listRecipes(db())).toHaveLength(2);
+  });
+
+  it("points to the recipe that already has the address", async () => {
+    const id = saveToast(db(), "https://moonkitchen.example/toast");
+
+    const { state } = await create({
+      title: "Other Toast",
+      url: "http://www.moonkitchen.example/toast/?utm_source=x",
+    });
+
+    expect(state).toMatchObject({
+      existingId: id,
+      values: { title: "Other Toast" },
+    });
+    expect(listRecipes(db())).toHaveLength(1);
+  });
+
+  it("saves anew once the recipe that form saved is deleted", async () => {
+    const fields = { token: randomUUID(), title: "Moon Toast" };
+    const first = await create(fields);
+    const id = Number(first.to!.split("/")[2]);
+    await run(removeRecipe(id, form({ made: made(id) })));
+    // Takes the deleted recipe's id
+    saveToast(db());
+
+    const again = await create(fields);
+
+    expect(again.to).not.toBe(first.to);
+    expect(listRecipes(db())).toHaveLength(2);
+  });
+});
+
+describe("changing a recipe", () => {
+  it("changes our version and leaves the Original", async () => {
+    const id = saveToast(db());
+
+    const { to } = await run(addRecipeChange(id, EMPTY, change(id, swapPear)));
+
+    expect(to).toBe(`/recipes/${id}`);
+    expect(ours(id)).toEqual(["2 slices bread", "1 sun pear"]);
+    expect(recipe(id).original.ingredients[1].text).toBe("1 moon pear");
+  });
+
+  it("adds a change once when the form is sent twice", async () => {
+    const id = saveToast(db());
+    const data = change(id, { what: "remove-ingredient", line: "i1" });
+
+    await run(addRecipeChange(id, EMPTY, data));
+    const again = await run(addRecipeChange(id, EMPTY, data));
+
+    expect(again.to).toBe(`/recipes/${id}`);
+    expect(getChanges(db(), id)).toHaveLength(1);
+  });
+
+  it.each([
+    ["is gone", { what: "remove-ingredient", line: "i9" }],
+    ["was changed since", { ...swapPear, "was-i2": "1 green pear" }],
+  ])("refuses a change to a line that %s", async (_, fields) => {
+    const id = saveToast(db());
+
+    const { state } = await run(addRecipeChange(id, EMPTY, change(id, fields)));
+
+    expect(state!.errors).toHaveProperty("line");
+    expect(getChanges(db(), id)).toEqual([]);
+  });
+
+  it("goes back when switched to Not again", async () => {
+    const id = saveToast(db());
+    await run(addRecipeChange(id, EMPTY, change(id, swapPear)));
+    const [{ id: changeId }] = getChanges(db(), id);
+
+    await setChangeVerdict(
+      id,
+      changeId,
+      form({ made: made(id), verdict: "not-again" }),
+    );
+
+    expect(ours(id)).toEqual(["2 slices bread", "1 moon pear"]);
+  });
+
+  it("won't switch another recipe's change", async () => {
+    const id = saveToast(db());
+    const other = saveToast(db());
+    await run(addRecipeChange(other, EMPTY, change(other, swapPear)));
+    const [{ id: changeId }] = getChanges(db(), other);
+
+    await setChangeVerdict(
+      id,
+      changeId,
+      form({ made: made(id), verdict: "not-again" }),
+    );
+
+    expect(getChanges(db(), other)[0].verdict).toBe("keep");
+  });
+});
+
+describe("fixOriginal", () => {
+  it("corrects, adds and removes lines and keeps kept changes", async () => {
+    const id = saveToast(db());
+    await run(addRecipeChange(id, EMPTY, change(id, swapPear)));
+
+    const { to } = await run(
+      fixOriginal(
+        id,
+        { errors: {} },
+        fix(id, {
+          // Line i1 cleared, i2 as it was, and one added below it
+          ingredientId: ["i1", "i2", ""],
+          ingredientText: ["", "1 moon pear", "1 comet lime"],
+        }),
+      ),
+    );
+
+    expect(to).toBe(`/recipes/${id}?tab=original`);
+    expect(ours(id)).toEqual(["1 sun pear", "1 comet lime"]);
+  });
+
+  it("refuses a save over someone else's, keeping what was typed", async () => {
+    const id = saveToast(db());
+    const mine = fix(id, { title: "My Toast" });
+    await run(fixOriginal(id, { errors: {} }, fix(id, { title: "Theirs" })));
+
+    const { state } = await run(fixOriginal(id, { errors: {} }, mine));
+
+    expect(state).toMatchObject({
+      message: expect.stringContaining("Someone else"),
+      draft: { values: { title: "My Toast" } },
+    });
+    expect(recipe(id).title).toBe("Theirs");
+  });
+
+  it("accepts the same fix sent twice", async () => {
+    const id = saveToast(db());
+    const data = fix(id, {
+      ingredientId: ["i1", "i2", ""],
+      ingredientText: ["2 slices bread", "1 moon pear", "jam"],
+    });
+    await run(fixOriginal(id, { errors: {} }, data));
+
+    const again = await run(fixOriginal(id, { errors: {} }, data));
+
+    expect(again.to).toBe(`/recipes/${id}?tab=original`);
+    expect(recipe(id).original.ingredients).toHaveLength(3);
+  });
+
+  it("refuses a line id the recipe doesn't have", async () => {
+    const id = saveToast(db());
+
+    const { state } = await run(
+      fixOriginal(
+        id,
+        { errors: {} },
+        fix(id, { ingredientId: ["i9"], ingredientText: ["jam"] }),
+      ),
+    );
+
+    expect(state!.message).toBeDefined();
+    expect(recipe(id).original.ingredients).toHaveLength(2);
+  });
+});
+
+describe("saveDetails", () => {
+  it("changes the source and address, not the sticker or Original", async () => {
+    const id = saveToast(db(), "https://moonkitchen.example/toast");
+    const before = recipe(id);
+
+    await run(
+      saveDetails(
+        id,
+        EMPTY,
+        details(id, {
+          sourceKind: "book",
+          sourceName: "Comet Suppers",
+          sourceDetail: "page 4",
+          // The same address to us, so not a duplicate of itself
+          url: "http://www.moonkitchen.example/toast",
+        }),
+      ),
+    );
+
+    expect(recipe(id)).toMatchObject({
+      source: { kind: "book", name: "Comet Suppers" },
+      sourceDetail: "page 4",
+      url: "http://www.moonkitchen.example/toast",
+      sticker: "bread",
+      title: before.title,
+      original: before.original,
+    });
+  });
+
+  it("won't take another recipe's address", async () => {
+    const other = saveToast(db(), "https://moonkitchen.example/toast");
+    const id = saveToast(db());
+
+    const { state } = await run(
+      saveDetails(
+        id,
+        EMPTY,
+        details(id, { url: "http://moonkitchen.example/toast#top" }),
+      ),
+    );
+
+    expect(state).toMatchObject({ existingId: other });
+    expect(recipe(id).url).toBeNull();
+  });
+
+  it("refuses a save over someone else's", async () => {
+    const id = saveToast(db());
+    const mine = details(id, { sourceDetail: "page 9" });
+    await run(saveDetails(id, EMPTY, details(id, { sourceDetail: "page 4" })));
+
+    const { state } = await run(saveDetails(id, EMPTY, mine));
+
+    expect(state).toMatchObject({ values: { sourceDetail: "page 9" } });
+    expect(recipe(id).sourceDetail).toBe("page 4");
+  });
+});
+
+describe("No source", () => {
+  it("takes the source away though its name is still filled in", async () => {
+    const id = saveToast(db());
+    const book = { sourceKind: "book", sourceName: "Comet Suppers" };
+    await run(saveDetails(id, EMPTY, details(id, book)));
+    expect(recipe(id).source).toMatchObject({ kind: "book" });
+
+    await run(
+      saveDetails(
+        id,
+        EMPTY,
+        details(id, {
+          ...book,
+          sourceKind: "none",
+          url: "https://moonkitchen.example/other",
+        }),
+      ),
+    );
+
+    expect(recipe(id).source).toBeNull();
+  });
+});
+
+describe("a deleted recipe", () => {
+  // A deleted recipe's id can go to the next one saved.
+  it("takes nothing from a form made for it", async () => {
+    const id = saveToast(db());
+    const old = {
+      change: change(id, { what: "add-ingredient", text: "jam" }),
+      fix: fix(id, { title: "Old Toast" }),
+      details: details(id, { sourceDetail: "page 9" }),
+      remove: form({ made: made(id) }),
+    };
+    await run(removeRecipe(id, form({ made: made(id) })));
+    expect(getRecipe(db(), id)).toBeUndefined();
+
+    const send = async () => [
+      await run(addRecipeChange(id, EMPTY, old.change)),
+      await run(fixOriginal(id, { errors: {} }, old.fix)),
+      await run(saveDetails(id, EMPTY, old.details)),
+    ];
+    const gone = await send();
+    await create({ title: "New Soup" });
+    const reused = await send();
+    await run(removeRecipe(id, old.remove));
+
+    for (const { state } of [...gone, ...reused]) {
+      expect(state!.message).toContain("deleted");
+      expect(state!.gone).toBe(old.remove.get("made"));
+    }
+    expect(recipe(id)).toMatchObject({
+      title: "New Soup",
+      sourceDetail: null,
+      original: { ingredients: [] },
+    });
+    expect(getChanges(db(), id)).toEqual([]);
+  });
+});

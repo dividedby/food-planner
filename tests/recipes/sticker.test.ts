@@ -13,6 +13,13 @@ describe("suggestSticker", () => {
     ["Lantern noodle bowl", ["8 oz rice noodles"], undefined, "noodle-bowl"],
     ["Chicken noodle soup", [], undefined, "soup"],
     ["Tuna noodle casserole", [], undefined, "casserole"],
+    ["Skillet cheeseburgers", [], undefined, "burgers"],
+    ["One big pancake", [], undefined, "pancakes"],
+    ["Chili dogs", [], undefined, "hot-dogs"],
+    ["Green enchilada bake", [], undefined, "enchiladas"],
+    ["Eggplant parmesan", [], undefined, "eggplant"],
+    // Spaghetti squash is a squash, not pasta
+    ["Spaghetti squash boats", ["8 oz spaghetti"], undefined, "pumpkin"],
     // Then the main ingredient, protein first
     ["Chili lime shrimp", [], undefined, "shrimp"],
     [

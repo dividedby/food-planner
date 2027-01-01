@@ -57,6 +57,8 @@ describe("parseRecipeForm", () => {
 
   it.each([
     ["title", "   "],
+    // Only things that can't be seen
+    ["title", "\u200b\u2060 \u3164\ufeff"],
     ["title", "x".repeat(201)],
     ["url", "javascript:alert(1)"],
     ["url", " JavaScript:alert(1)"],
@@ -87,9 +89,11 @@ describe("parseRecipeForm", () => {
 
   it.each([
     [{}, undefined],
-    [{ sourceKind: "person" }, undefined],
-    [{ sourceName: "Aunt Comet" }, { kind: "other", name: "Aunt Comet" }],
     [{ sourceName: "Comet Suppers" }, { kind: "book", name: "Comet Suppers" }],
+    [
+      { sourceKind: "person", sourceName: "Comet Suppers" },
+      { kind: "person", name: "Comet Suppers" },
+    ],
     [
       {
         sourceKind: "website",
@@ -97,6 +101,7 @@ describe("parseRecipeForm", () => {
       },
       { kind: "website", name: "moonkitchen.example" },
     ],
+    // A new name with a web address is a website
     [
       { url: "http://moonkitchen.example", sourceName: "Moon Kitchen" },
       { kind: "website", name: "Moon Kitchen" },
@@ -106,7 +111,21 @@ describe("parseRecipeForm", () => {
       { kind: "book", name: "Comet Suppers" },
     ]);
 
+    expect(parsed).toMatchObject({ ok: true });
     expect(parsed.ok && parsed.recipe.source).toEqual(source);
+  });
+
+  it.each([
+    // A new name needs to say what it is
+    [{ sourceName: "Aunt Comet" }, "sourceKind"],
+    // A picked kind is never quietly dropped
+    [{ sourceKind: "person" }, "sourceName"],
+    [{ sourceKind: "book", sourceDetail: "page 4" }, "sourceName"],
+    [{ sourceKind: "website" }, "sourceName"],
+  ])("asks for the rest of the source given %j", (fields, field) => {
+    const parsed = parseRecipeForm(form({ title: "Moon Toast", ...fields }));
+
+    expect(parsed.ok ? {} : parsed.errors).toHaveProperty(field);
   });
 
   it.each([

@@ -1,0 +1,144 @@
+"use client";
+
+import { useActionState } from "react";
+import { ChoiceRadio } from "@/components/ChoiceRadio";
+import { PrimaryButton } from "@/components/PrimaryButton";
+import {
+  CHANGE_VALUES,
+  MAX,
+  VERDICTS,
+  type ChangeKind,
+} from "@/lib/recipes/categories";
+import type { FormState } from "@/lib/recipes/form";
+import { fieldsFor, Problem, useAttempt } from "../../fields";
+import styles from "../../recipes.module.css";
+
+const EMPTY: FormState = { errors: {}, values: {} };
+
+export function ChangeForm({
+  save,
+  made,
+  token,
+  what,
+  lines,
+}: {
+  /** The action, bound to the recipe by the page (see fields.tsx) */
+  save: (prev: FormState, data: FormData) => Promise<FormState>;
+  /** When the recipe was saved, so the action knows it's the same one */
+  made: number;
+  token: string;
+  what: ChangeKind;
+  /** Our version's lines, when the change picks one */
+  lines: { id: string; text: string }[];
+}) {
+  const [state, action, pending] = useActionState(save, EMPTY);
+  const attempt = useAttempt(state);
+  const { errors, values, message } = state;
+  const wrong = CHANGE_VALUES.find((name) => errors[name]);
+  const fields = fieldsFor(errors, values, wrong);
+
+  const picks = /^(replace|remove)-/.test(what);
+  const writes = /^(add|replace)-/.test(what);
+  const step = what.endsWith("-step");
+  const noun = step ? "step" : "ingredient";
+  const verdict = values.verdict || "keep";
+
+  return (
+    <form action={action} className={styles.form}>
+      <input type="hidden" name="token" defaultValue={token} />
+      <input type="hidden" name="made" value={state.gone ?? made} />
+      <input type="hidden" name="what" value={what} />
+      <div key={attempt} className={styles.form}>
+        {message ? (
+          <Problem>{message}</Problem>
+        ) : (
+          (wrong || errors.what) && (
+            <p role="alert" className={`${styles.block} ${styles.error}`}>
+              Not saved yet. Check the marked fields.
+            </p>
+          )
+        )}
+
+        {picks && (
+          <fieldset
+            className={styles.group}
+            aria-describedby={errors.line ? "line-error" : undefined}
+          >
+            <legend>Which {noun}?</legend>
+            {fields.error("line")}
+            {lines.length === 0 && <p>There are none left to pick.</p>}
+            {lines.map((line, i) => (
+              <label key={line.id} className={styles.pick}>
+                <input
+                  type="radio"
+                  name="line"
+                  value={line.id}
+                  defaultChecked={values.line === line.id}
+                  autoFocus={i === 0 && wrong === "line"}
+                />
+                <span>{line.text}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {picks &&
+          lines.map((line) => (
+            <input
+              key={line.id}
+              type="hidden"
+              name={`was-${line.id}`}
+              value={line.text}
+            />
+          ))}
+
+        {!what.startsWith("remove-") && (
+          <div className={styles.block}>
+            {writes &&
+              (step
+                ? fields.area("text", "The step", 3, {
+                    maxLength: MAX.steps.length,
+                  })
+                : fields.text("text", "The ingredient, with how much", {
+                    maxLength: MAX.ingredients.length,
+                  }))}
+            {what === "title" &&
+              fields.text("value", "New title", { maxLength: MAX.title })}
+            {what === "category" && fields.category("value", "Category")}
+            {what === "servings" && fields.number("value", "Servings")}
+            {what.endsWith("Minutes") &&
+              fields.number(
+                "value",
+                what === "handsOnMinutes"
+                  ? "Hands-on minutes"
+                  : "Total minutes",
+              )}
+            {what === "note" &&
+              fields.area("note", "Note", 4, { maxLength: MAX.note })}
+          </div>
+        )}
+
+        <fieldset
+          className={styles.group}
+          aria-describedby={errors.verdict ? "verdict-error" : undefined}
+        >
+          <legend>Next time?</legend>
+          <div className={styles.two}>
+            {Object.entries(VERDICTS).map(([value, label]) => (
+              <ChoiceRadio
+                key={value}
+                name="verdict"
+                value={value}
+                label={label}
+                defaultChecked={verdict === value}
+              />
+            ))}
+          </div>
+          {fields.error("verdict")}
+        </fieldset>
+      </div>
+      <PrimaryButton type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save change"}
+      </PrimaryButton>
+    </form>
+  );
+}

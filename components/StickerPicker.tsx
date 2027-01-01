@@ -1,4 +1,4 @@
-import { NONE_FIT } from "@/lib/recipes/categories";
+import { NONE_FIT, SAME_STICKER } from "@/lib/recipes/categories";
 import { STICKERS, type StickerId } from "@/lib/stickers";
 import { ChoiceRadio } from "./ChoiceRadio";
 import styles from "./StickerPicker.module.css";
@@ -21,11 +21,16 @@ export function StickerPicker({
   name,
   defaultValue = "",
   error,
+  current,
+  autoFocus,
 }: {
   name: string;
-  /** A sticker id, "none", or "" to have one picked */
+  /** A sticker id, "none", "keep", or "" to have one picked */
   defaultValue?: string;
   error?: string;
+  /** The sticker a saved recipe has, offered as "keep" */
+  current?: StickerId;
+  autoFocus?: boolean;
 }) {
   const errorId = `${name}-error`;
   return (
@@ -35,12 +40,22 @@ export function StickerPicker({
     >
       <legend className={styles.legend}>Its sticker</legend>
       {error && <p id={errorId}>{error}</p>}
-      <div className={styles.two}>
+      <div className={current ? styles.three : styles.two}>
+        {current && (
+          <ChoiceRadio
+            name={name}
+            value={SAME_STICKER}
+            label="The one it has"
+            stickerId={current}
+            defaultChecked={defaultValue === SAME_STICKER}
+          />
+        )}
         <ChoiceRadio
           name={name}
           value=""
           label="Pick for me"
           defaultChecked={!defaultValue}
+          autoFocus={autoFocus}
         />
         <ChoiceRadio
           name={name}
