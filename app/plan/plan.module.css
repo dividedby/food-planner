@@ -1,4 +1,4 @@
-/* The week before, its dates and the week after */
+/* The week or month before, the one shown and the one after */
 .weeks {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -28,6 +28,24 @@
 
 .back {
   justify-self: center;
+}
+
+/* Seven days to a row, 3px apart, out to the page's edges */
+.month {
+  width: calc(100% + 6px);
+  margin: -3px;
+  table-layout: fixed;
+  border-spacing: 3px;
+}
+
+.month th {
+  color: var(--color-quiet-ink);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.month td {
+  padding: 0;
 }
 
 /* Two columns, and one once the text is too big for two */

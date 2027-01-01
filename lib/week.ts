@@ -62,7 +62,7 @@ export function weekTitle(monday: string, today: string) {
   return "Week";
 }
 
-const format = (options: Intl.DateTimeFormatOptions) =>
+export const format = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
 const SHORT = format({ month: "short", day: "numeric" });
 const SHORT_AND_YEAR = format({
