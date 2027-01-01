@@ -23,7 +23,7 @@ export type Size = { for: number } | { x: keyof typeof TIMES };
 const isTimes = (value: string): value is keyof typeof TIMES =>
   Object.hasOwn(TIMES, value);
 
-/** The size the address asks for. Anything odd or repeated means as written. */
+/** The size the address asks for. Anything odd or repeated asks for none. */
 export function readSize(
   { for: people, x }: Record<string, string | string[] | undefined>,
   { servings, ingredients }: RecipeBody,
@@ -33,8 +33,11 @@ export function readSize(
     return typeof x === "string" && isTimes(x) ? { x } : undefined;
   }
   const number =
-    typeof people === "string" && /^\d{1,2}$/.test(people) ? Number(people) : 0;
-  return number >= 1 && number <= MOST ? { for: number } : undefined;
+    typeof people === "string" && /^\d{1,3}$/.test(people) ? Number(people) : 0;
+  // What the recipe makes is "As written", however many that is.
+  return (number >= 1 && number <= MOST) || number === servings
+    ? { for: number }
+    : undefined;
 }
 
 /**
