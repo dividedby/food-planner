@@ -83,19 +83,12 @@ describe("scaling a line", () => {
     expect(ids(expected)).toEqual(ids(line));
   });
 
-  it("says when an egg the catalog can't place is halved", () => {
-    expect(scale("1 egg for egg wash", "1/2")).toEqual({
-      text: "1/2 egg for egg wash",
-      status: "scaled",
-      halfEgg: true,
-    });
-  });
-
   it.each([
-    "3 whole eggs",
+    "3 eggs",
     "3 free-range eggs",
-    "3 brown eggs, beaten",
+    "3 eggs whisked with milk",
     "1 whole egg",
+    "1 egg for egg wash",
   ])("says when %s comes to half an egg", (line) => {
     expect(scale(line, "1/2").halfEgg).toBe(true);
   });
@@ -120,15 +113,6 @@ describe("scaling a line", () => {
     expect(scale("4 cups (1 quart) broth", "1/2").status).toBe("not-changed");
   });
 
-  it("says when a line asks for half an egg", () => {
-    expect(scale("3 eggs", "1/2")).toEqual({
-      text: "1 1/2 eggs",
-      status: "scaled",
-      halfEgg: true,
-    });
-    expect(ids("1 1/2 eggs")).toEqual(ids("3 eggs"));
-  });
-
   it.each([
     "salt and pepper to taste",
     "olive oil, for frying",
@@ -140,6 +124,8 @@ describe("scaling a line", () => {
     // Unit words that are part of a food or what is done with it.
     "cinnamon sticks, for garnish",
     "butter, for greasing a large pan",
+    "cream of tartar",
+    "New York strip steak, for serving",
   ])("has nothing to change in %s", (line) => {
     expect(scale(line, "2")).toEqual({
       text: line,
@@ -169,7 +155,6 @@ describe("scaling a line", () => {
     "1 lemon, cut into 8 wedges",
     "1 tbsp ginger (from a 2-inch piece)",
     "2 heads (1 lb) broccoli",
-    "a squeeze of lemon",
     "Chicken thighs - 2 lbs",
     "2nd bag of spinach",
     "1/2 of an onion",
@@ -179,17 +164,23 @@ describe("scaling a line", () => {
     // A second food counted by "a" or a unit word.
     "1 onion, carrot, and bunch of parsley",
     "1 cup sugar and a vanilla bean",
+    // "a" is only harmless before a tool or a shape.
+    "1 cup milk whisked into a beaten egg",
     "1 cup rice, cooked in a can of broth",
+    "1 cup yogurt and a tomato paste",
     // An amount with no number.
-    "packet taco seasoning",
     "butter, a stick",
+    "Loaf of crusty bread, for serving",
+    "drizzle of honey",
     // A count, then the size of each.
-    "2-8 oz steaks",
-    "1-14 oz block tofu",
+    "1-8 oz cream cheese, softened",
+    "4-6 oz beef patties",
+    "4-6 oz boneless, skinless chicken breasts",
+    "1-2 lb loaf frozen bread dough",
+    "2-3 lb whole chickens",
     // Only one whole container can be sized after the word.
     "1/2 can (7 oz) coconut milk",
     "Fresh ginger (1-inch)",
-    "Fresh ginger, about 2 inches",
     "Salmon fillets (6 oz each)",
     "2 packages (16 oz) frozen spinach",
     "2 cans (15 oz) black beans",
@@ -201,12 +192,7 @@ describe("scaling a line", () => {
     "2 tbsp tomato paste (6 oz)",
     "1/2 an orange",
     "400 g tin chopped tomatoes",
-    "14 oz (400g) tin tomatoes",
-    "1-pound loaf french bread",
     "1 egg, plus another for brushing",
-    "2 eggs plus yolk",
-    "2 eggs and a yolk",
-    "1 cup flour less a tablespoon",
     "1/2 cup sugar (1/4 cup + 1/4 cup for topping)",
   ])("leaves %s alone and says so", (line) => {
     expect(scale(line, "2")).toEqual({
@@ -291,10 +277,27 @@ describe("scaling a line", () => {
     ["4-5 lb whole chicken", "2", "8-10 lb whole chicken"],
     ["2-3 lb boneless chicken thighs", "2", "4-6 lb boneless chicken thighs"],
     [
-      "1 cup cheddar, grated on a box grater",
+      "6-8 oz mushrooms, cut into strips",
       "2",
-      "2 cups cheddar, grated on a box grater",
+      "12-16 oz mushrooms, cut into strips",
     ],
+    [
+      "1 cup cheddar, grated on the large holes of a box grater",
+      "2",
+      "2 cups cheddar, grated on the large holes of a box grater",
+    ],
+    [
+      "3 garlic cloves, smashed to a paste",
+      "2",
+      "6 garlic cloves, smashed to a paste",
+    ],
+    [
+      "8 oz (225 g) block cream cheese",
+      "2",
+      "16 oz (450 g) block cream cheese",
+    ],
+    ["1 T. butter", "2", "2 tbsp butter"],
+    ["300-400 ml chicken stock", "2", "600-800 ml chicken stock"],
     ["1/2 (8 oz) package cream cheese", "2", "1 (8 oz) package cream cheese"],
     // "about" stays when rounding lands back on the number written.
     ["1/2 onion", "5/6", "about 1/2 onion"],

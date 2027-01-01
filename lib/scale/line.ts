@@ -80,22 +80,44 @@ const PIECES = words("piece knob knobs x ×");
 const UNMEASURED = words("more extra additional some a");
 // One of these after a weight or volume makes it the size of each one.
 const PACKS = words("tin tins carton cartons tub tubs container containers");
-// "2-8 oz steaks" may be two steaks of 8 oz, where one of these follows.
-const PIECE_OR_PACK = new Set(
-  "block tin tub carton container envelope tube log loaf steak chop fillet filet breast thigh drumstick link tail"
-    .split(" ")
-    .flatMap((word) => [word, `${word}s`]),
+// "2-8 oz steaks" may be two steaks of 8 oz, not a range. These are the words
+// that say so. Pounds are only a size before a pack, or something sold whole.
+const plurals = (list: string) =>
+  list.split(" ").flatMap((word) => [word, `${word}s`]);
+const PACKED = new Set([
+  ...plurals("block tin tub carton container envelope tube log loaf pack rack"),
+  ...plurals("pouch tray brick bar sleeve sheet slab roll"),
+  // Only when there are several: "4-5 lb whole chicken" is a weight.
+  ..."loaves chickens hens ducks turkeys geese lobsters crabs".split(" "),
+  ..."roasts tenderloins loins shoulders butts briskets".split(" "),
+]);
+const PIECE_OF_MEAT = new Set([
+  ...plurals("steak chop fillet filet breast thigh drumstick link tail strip"),
+  ...plurals("cutlet portion piece medallion wedge leg wing ball bun square"),
+  ...plurals("round tenderloin loin patty"),
+  // Singular, these are more often weighed: "chicken stock", "cake flour".
+  ..."patties halves quarters chickens hens lobsters".split(" "),
+  ..."sausages burgers roasts cakes".split(" "),
+]);
+const SIZE_UNITS = new Set<Unit>(["oz", "g", "ml", "lb"]);
+// What "a" can name that is never an ingredient: a tool, or after "to", "into"
+// or "on", a shape.
+const TOOLS = words(
+  "bowl fork whisk knife grater microplane zester mandoline mandolin peeler blender processor mixer masher mallet press sieve strainer colander spoon spatula board pan pot saucepan skillet wok griddle dish plate tray oven cooker boiler paddle towel cheesecloth",
 );
-// Pounds aren't here: "2-3 lb chicken thighs" is a range.
-const SIZE_UNITS = new Set<Unit>(["oz", "g", "ml"]);
-// After one of these, "a" is a tool or a place: "grated on a box grater".
-const PLACES = words("on in into through using");
+const SHAPES = words(
+  "paste powder puree dice diagonal bias consistency boil simmer",
+);
+// With "of" after one, it is an amount: "drizzle of honey".
+const DABS = words(
+  "squeeze squeezes drizzle drizzles dollop dollops glug glugs sprinkle sprinkling",
+);
 // What may stand before "a" where it starts a clause, as in "parsley, a bunch".
 const CLAUSE_STARTS = new Set(["", ",", "(", "and", "or", "plus"]);
 // What may follow "eggs" where they are the thing counted, not "egg noodles".
 const AFTER_EGGS = new Set([
   "",
-  ..."for at and or plus".split(" "),
+  ..."for at and or plus beaten lightly whisked separated".split(" "),
   ...", ; ( ) . +".split(" "),
 ]);
 const MODIFIERS = words(
@@ -460,7 +482,9 @@ class Line {
     const dashed = this.word(read.joiner ?? -1) === "-";
     const whole = read.min.d === 1 && read.max.d === 1;
     if (unit && dashed && whole && SIZE_UNITS.has(unit.unit)) {
-      if (this.packFollows(unit.next)) return null;
+      // "1-8 oz cream cheese" is one 8 oz pack, whatever follows.
+      const far = num(read.max) >= 3 * num(read.min);
+      if (far || this.sizeFollows(unit.next, unit.unit !== "lb")) return null;
     }
     const modified = !!unit && next > afterSize;
     if (unit) next = unit.next;
@@ -489,11 +513,19 @@ class Line {
     return found;
   }
 
-  private packFollows(at: number) {
-    return this.phrase(at).some((next) => {
-      const unit = this.unit(next)?.unit;
-      return PIECE_OR_PACK.has(this.word(next)) || CONTAINERS.has(unit!);
-    });
+  /** Whether what follows a dashed amount makes it a count and a size. */
+  private sizeFollows(from: number, small: boolean) {
+    for (let at = from; at < this.tokens.length; at += 1) {
+      const word = this.word(at);
+      if (word === "(" || word === "[") at = this.closing(at) ?? at;
+      // "cut into strips" says what is done, not what is bought.
+      if (/^(?:;|cut|sliced|chopped|diced|torn|into|for)$/.test(word)) break;
+      const unit = this.unit(at)?.unit;
+      if (PACKED.has(word) || (unit && CONTAINERS.has(unit))) return true;
+      if (!small) continue;
+      if (PIECE_OF_MEAT.has(word) || (unit && !MEASURES.has(unit))) return true;
+    }
+    return false;
   }
 
   /** "bunch of parsley" and "can black beans" count a food. */
@@ -679,8 +711,32 @@ function readRest(line: Line, primary: Primary | null): Rest {
   return rest;
 }
 
-/** Whether nothing is left that could be an amount. */
-function accountedFor(line: Line, scales: boolean) {
+/** "with a fork" and "into a small dice" name no ingredient. */
+function namesTool(line: Line, a: number, from: number) {
+  const name: string[] = [];
+  const shaped = ["to", "into", "on"].includes(line.word(a - 1));
+  for (let at = from; at < from + 6; at += 1) {
+    const word = line.word(at);
+    if (word === "-") continue;
+    if (/^(?:|[,;().]|of|in|on|with|and|or|into|to|for|from)$/.test(word))
+      break;
+    // "a box grater"
+    if (word !== "box" && line.unit(at)) break;
+    name.push(word);
+    const found = TOOLS.has(word) || (shaped && SHAPES.has(word));
+    // "a bowl of rice" and "a tomato paste" are food.
+    if (found && line.word(at + 1) !== "of") {
+      return !name.some((_, i) => matchFood(name.slice(i).join(" ")));
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether nothing is left that could be an amount. `counted` is the word the
+ * first amount counts.
+ */
+function accountedFor(line: Line, scales: boolean, counted: number) {
   return line.tokens.every((_, at) => {
     if (line.claimed.has(at)) return true;
     const word = line.word(at);
@@ -691,20 +747,16 @@ function accountedFor(line: Line, scales: boolean) {
       while (MODIFIERS.has(line.word(next)) || line.word(next) === "extra") {
         next += 1;
       }
+      if (["little", "bit"].includes(line.word(next))) return true;
+      if (namesTool(line, at, next)) return true;
       // Beside a scaled amount, "a" is one more that wouldn't be. Elsewhere
       // it counts in "parsley, a bunch" or "a squeeze of lemon".
-      const unit = line.unit(next);
-      const place =
-        PLACES.has(before) &&
-        !line.noun(next) &&
-        !(unit && line.countsFood(unit.next));
-      const counts =
-        !place &&
-        (scales ||
-          CLAUSE_STARTS.has(before) ||
-          unit ||
-          line.word(next + 1) === "of");
-      if (!["little", "bit"].includes(line.word(next)) && counts) return false;
+      return !(
+        scales ||
+        CLAUSE_STARTS.has(before) ||
+        line.unit(next) ||
+        line.word(next + 1) === "of"
+      );
     }
     // "plus yolk" is one more that wouldn't be scaled.
     if (scales && (word === "plus" || word === "+")) {
@@ -725,11 +777,20 @@ function accountedFor(line: Line, scales: boolean) {
     if (scales && (word === "per" || word === "every")) return false;
     if (scales && word === "each" && before === "for") return false;
     const read = line.unit(at);
-    if (!read) return true;
-    const { unit, next } = read;
-    if (MEASURES.has(unit) || unit === "pinch" || unit === "dash") return false;
-    // Not "cinnamon sticks", or "can reserved".
-    return !line.countsFood(next);
+    if (read) {
+      const { unit, next } = read;
+      if (MEASURES.has(unit) || unit === "pinch" || unit === "dash") {
+        return false;
+      }
+      // Not "cinnamon sticks", or "can reserved".
+      return !line.countsFood(next);
+    }
+    if (DABS.has(word)) return line.word(at + 1) !== "of";
+    // "sleeve of saltines" and "block feta", but not "New York strip steak".
+    if (COUNT_WORDS.has(word) && at !== counted) {
+      return NAMED_BY.has(line.word(at + 1)) || !line.countsFood(at + 1);
+    }
+    return true;
   });
 }
 
@@ -833,7 +894,7 @@ type Edit = { at: number; end: number; text: string };
 
 /** "ONION" becomes "ONIONS". */
 const inCapitalsOf = (author: string, word: string) =>
-  /^\P{Ll}*\p{Lu}\P{Ll}+$/u.test(author) ? word.toUpperCase() : word;
+  /^(?:\P{Ll}*\p{Lu}){2}\P{Ll}*$/u.test(author) ? word.toUpperCase() : word;
 
 /** The edit that turns `word`, at this token, into `other`. */
 function respell(line: Line, at: number, other: string): Edit[] {
@@ -1034,8 +1095,8 @@ function findEggs(line: Line, from: number) {
   for (let at = from; at < from + 6; at += 1) {
     const word = line.word(at);
     if (["", ",", ";", "(", "of", "with", "plus"].includes(word)) break;
-    const eggs = word === "egg" || word === "eggs";
-    if (eggs && AFTER_EGGS.has(line.word(at + 1))) return at;
+    if (word === "eggs") return at;
+    if (word === "egg" && AFTER_EGGS.has(line.word(at + 1))) return at;
   }
   return null;
 }
@@ -1085,8 +1146,16 @@ export function scaleLine(text: string, to: number, from: number): Scaled {
   const primary = line.primary();
   const rest = readRest(line, primary);
   const scales = !!primary || rest.scaled.length > 0;
+  // "8 oz (225g) block cream cheese": the word after any bracket.
+  let counted = primary?.next ?? -1;
+  while (line.word(counted) === "(") {
+    counted = (line.closing(counted) ?? line.tokens.length) + 1;
+  }
   const parsed = parseIngredient(text);
-  if (!accountedFor(line, scales) || !agreesWithReader(parsed, primary, rest)) {
+  if (
+    !accountedFor(line, scales, counted) ||
+    !agreesWithReader(parsed, primary, rest)
+  ) {
     return unchanged("not-changed");
   }
   if (!scales) {
