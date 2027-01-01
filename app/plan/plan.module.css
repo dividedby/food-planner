@@ -167,3 +167,57 @@ button.target {
   gap: 6px;
   padding-bottom: 6px;
 }
+
+/* A rating's word with its hearts */
+.rated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+/* A note as it was typed */
+.note {
+  white-space: pre-line;
+}
+
+/* The top of Rate a meal: the meal, its day on tape, its name */
+.rateTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.rateForm {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* Four ratings, two to a row when there isn't room */
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@container (min-width: 19em) {
+  .ratings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Three in a row, or one to a row with large text */
+.ease {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr));
+  gap: 6px;
+}
+
+/* A quiet link under the button */
+.skip {
+  justify-self: center;
+}

@@ -6,6 +6,7 @@ import list from "@/app/recipes/recipes.module.css";
 import { Done } from "@/app/settings/food-rules/Done";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
+import { HowDidItGo } from "@/components/HowDidItGo";
 import { getDb } from "@/lib/db/client";
 import { getHousehold } from "@/lib/db/household";
 import { getNight, listNights, planWas } from "@/lib/db/nights";
@@ -25,15 +26,17 @@ import {
   weeksBeside,
   weekTitle,
 } from "@/lib/week";
-import { movePlan } from "./actions";
+import { movePlan, recordMeal } from "./actions";
 import { Nights } from "./Nights";
 import { PlanTabs } from "./PlanTabs";
 import styles from "./plan.module.css";
 import {
   emptyWords,
+  howDidHeading,
   longDinner,
   plannedMeal,
   savedWords,
+  shownMeal,
   unmovedWords,
 } from "./said";
 
@@ -71,6 +74,9 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
   const recipeFor = (night: ReturnType<typeof getNight>) =>
     night?.plannedRecipeId ? recipes.get(night.plannedRecipeId) : undefined;
   const recipeOn = (date: string) => recipeFor(nights.get(date));
+  // Asked under this week's cards, while tonight isn't recorded.
+  const asking = days.includes(now) && !nights.get(now)?.actualKind;
+  const tonight = asking ? recipeOn(now) : undefined;
   const { dinnerTime } = getHousehold(db);
 
   const words =
@@ -137,23 +143,24 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
           nights={days.map((date) => {
             const night = nights.get(date);
             const recipe = recipeOn(date);
-            const meal = plannedMeal(night, recipe);
+            const { meal, warning } = shownMeal(night, recipe);
             const past = date < now;
-            const open = !meal;
             // The first and last weeks run past the days that can be planned.
-            const linked = isPlanDay(date) && !(open && past);
+            const linked = isPlanDay(date);
             const total = longDinner(night, recipe, now);
             return {
               date,
               weekday: weekdayName(date),
               was: isPlanDay(date) ? planWas(db, date) : "open",
-              planned: !open,
+              // Dragging goes by the plan.
+              planned: Boolean(plannedMeal(night, recipe)),
               fixed: !canChange(date, night, now),
               card: {
                 day: cardDay(date),
                 stickerId: meal?.stickerId,
-                name: meal?.name ?? emptyWords(linked && !night?.locked),
-                warning: meal && recipe?.warning,
+                name:
+                  meal?.name ?? emptyWords(linked && !past && !night?.locked),
+                warning,
                 tonight: date === now,
                 href: linked ? `/plan/${date}` : undefined,
                 locked: night?.locked,
@@ -165,6 +172,15 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
             };
           })}
         />
+        {asking && (
+          <HowDidItGo
+            heading={howDidHeading(now, now)}
+            action={recordMeal.bind(null, now)}
+            was={planWas(db, now)}
+            made={tonight && `${tonight.id} ${tonight.made}`}
+            elseHref={`/plan/${now}/else`}
+          />
+        )}
         <Link
           href="/settings/dinner-time"
           className={`${list.link} ${styles.dinner}`}

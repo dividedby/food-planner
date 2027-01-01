@@ -1,11 +1,11 @@
 // The words for a night, on the Week, the Month and its own page.
 
 import { badgeName } from "@/lib/badges";
-import type { getNight } from "@/lib/db/nights";
+import type { getNight, rateNight } from "@/lib/db/nights";
 import type { RecipeRow } from "@/lib/recipes/browse";
 import { isLong } from "@/lib/start-by";
 import type { StickerId } from "@/lib/stickers";
-import { weekdayName } from "@/lib/week";
+import { addDays, isPlanDay, longDay, weekdayName } from "@/lib/week";
 
 type Night = ReturnType<typeof getNight>;
 
@@ -47,6 +47,60 @@ export function recordedMeal(
       return { stickerId: "ate-out", name: "Ate out" };
   }
 }
+
+/**
+ * A night on the Week and the Month: what happened once recorded, otherwise the
+ * plan. `recipe` is as for `plannedMeal`.
+ */
+export function shownMeal(night: Night, recipe: RecipeRow | undefined) {
+  const happened = recordedMeal(night);
+  const meal = happened ?? plannedMeal(night, recipe);
+  // The warning is the planned dinner's, so it goes once something happened.
+  const warning = meal && !happened ? recipe?.warning : undefined;
+  return { meal, warning };
+}
+
+/** Whether a recorded night's plan was for something else. */
+export function notAsPlanned(night: Night) {
+  switch (night?.plannedKind) {
+    case "dinner":
+      return night.actualKind !== "made-it";
+    case "leftovers":
+      return night.actualKind !== "leftovers";
+    case "eating-out":
+      return night.actualKind !== "ate-out";
+    default:
+      return false;
+  }
+}
+
+/** What Rate a meal asks beyond the rating and the note. */
+export const asks = (night: Night) => ({
+  // Only one of our recipes says how easy it is.
+  ease: Boolean(night?.actualMeal),
+  // Only something cooked takes time.
+  took:
+    night?.actualKind === "made-it" || night?.actualKind === "something-else",
+});
+
+export const howDidHeading = (date: string, today: string) =>
+  `How did ${date === today ? "tonight" : weekdayName(date)} go?`;
+
+/** A night to come: its weekday within seven days, otherwise its date. */
+export const nearDay = (date: string, today: string) =>
+  date >= today && date <= addDays(today, 6)
+    ? weekdayName(date)
+    : longDay(date, today);
+
+/** "Was it as easy as it said?" */
+export const EASE: Record<
+  NonNullable<NonNullable<Parameters<typeof rateNight>[2]>["ease"]>,
+  { answer: string; said: string }
+> = {
+  easier: { answer: "Easier", said: "Easier than it said" },
+  "as-promised": { answer: "As promised", said: "As easy as it said" },
+  harder: { answer: "Harder", said: "Harder than it said" },
+};
 
 /** What's said of a night with no meal to show. */
 export const emptyWords = (canPick: boolean) =>
@@ -94,11 +148,20 @@ export function unmovedWords(did: string | string[] | undefined) {
   }
 }
 
-/** What a night's page says was done, from its address and the night now. */
+/**
+ * What a night's page says was done, from its address and the night now.
+ * `after` is what a recorded night needs: the planned recipe, as for
+ * `plannedMeal`, and where its dinner was said to go.
+ */
 export function nightWords(
   did: string | string[] | undefined,
   date: string,
   night: Night,
+  after?: {
+    recipe?: RecipeRow;
+    to?: string | string[];
+    today: string;
+  },
 ) {
   if (did === "lock") {
     return night?.locked
@@ -109,7 +172,43 @@ export function nightWords(
     const badge = night?.badge ? badgeName(night.badge) : "not special";
     return `${weekdayName(date)}: ${badge}.`;
   }
-  return unmovedWords(did) ?? refusedWords(did);
+  return (
+    unmovedWords(did) ??
+    refusedWords(did) ??
+    recordWords(did, night, after?.recipe, after?.to, after?.today)
+  );
+}
+
+/** What's said of saying how a night went, once the night bears it out. */
+function recordWords(
+  did: string | string[] | undefined,
+  night: Night,
+  recipe: RecipeRow | undefined,
+  to: string | string[] | undefined,
+  today = "",
+) {
+  if (did === "taken") {
+    return "That night isn’t open any more, so nothing was changed.";
+  }
+  const happened = recordedMeal(night);
+  if (did === "undone") {
+    return happened
+      ? undefined
+      : "Undone. Nothing is recorded for this night now.";
+  }
+  if (!night || !happened) return;
+  if (did === "recorded") {
+    return `${weekdayName(night.date)}: ${happened.name}.`;
+  }
+  if (did === "rated") return "Saved.";
+  const dinner = plannedMeal(night, recipe)?.name;
+  if (did === "dropped" && night.displaced === "dropped") {
+    return `Dropped ${dinner}.`;
+  }
+  if (did === "moved" && night.displaced === "moved") {
+    if (typeof to !== "string" || !isPlanDay(to)) return;
+    return `${dinner} is on ${nearDay(to, today)}.`;
+  }
 }
 
 /** Why the night's page saved nothing, from its address. */

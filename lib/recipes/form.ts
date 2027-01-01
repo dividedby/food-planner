@@ -96,7 +96,7 @@ export function formValues(
 const UNSEEN = /[\s\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu;
 
 /** Trimmed, and empty when there's nothing in it to see. */
-const visible = (value: string) =>
+export const visible = (value: string) =>
   value.replace(UNSEEN, "") ? value.trim() : "";
 
 const oneLine = (value: string) => visible(value.replace(/[\r\n]+/g, " "));
@@ -117,7 +117,13 @@ function short(
   return value;
 }
 
-function whole(errors: Errors, field: string, typed: string, max: number) {
+/** A typed whole number from 1 to `max`, or nothing. */
+export function whole(
+  errors: Errors,
+  field: string,
+  typed: string,
+  max: number,
+) {
   const value = typed.trim();
   if (!value) return undefined;
   const number = /^\d{1,9}$/.test(value) ? Number(value) : 0;

@@ -26,7 +26,7 @@ import { today } from "@/lib/today";
 import { cardDay, longDay, mondayOf, weekDays, weekdayName } from "@/lib/week";
 import { PlanTabs } from "../PlanTabs";
 import styles from "../plan.module.css";
-import { emptyWords, longDinner, plannedMeal, recordedMeal } from "../said";
+import { emptyWords, longDinner, shownMeal } from "../said";
 
 export const metadata: Metadata = { title: "Month" };
 
@@ -54,17 +54,12 @@ export default async function Month({
     ).map((recipe) => [recipe.id, recipe]),
   );
 
-  /** A night as it's shown: what happened once recorded, otherwise the plan. */
   function shown(date: string) {
     const night = nights.get(date);
     const recipe = night?.plannedRecipeId
       ? recipes.get(night.plannedRecipeId)
       : undefined;
-    const happened = recordedMeal(night);
-    const meal = happened ?? plannedMeal(night, recipe);
-    // The warning is the planned dinner's, so it goes once something happened.
-    const warning = meal && !happened ? recipe?.warning : undefined;
-    return { night, recipe, meal, warning };
+    return { night, recipe, ...shownMeal(night, recipe) };
   }
 
   function tile(date: string) {
@@ -87,7 +82,7 @@ export default async function Month({
         rating={night?.rating ?? undefined}
         today={date === now}
         badge={badge}
-        href={past && !meal && !badge ? undefined : `/plan/${date}`}
+        href={`/plan/${date}`}
         label={label}
       />
     );

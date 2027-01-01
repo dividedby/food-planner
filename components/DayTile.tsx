@@ -18,8 +18,7 @@ export function DayTile({
   rating?: Rating;
   today?: boolean;
   badge?: StickerId;
-  /** Without one it's a plain box */
-  href?: string;
+  href: string;
   label: string;
 }) {
   const props = {
@@ -55,14 +54,9 @@ export function DayTile({
       )}
     </>
   );
-  return href ? (
+  return (
     <Link href={href} {...props}>
       {content}
     </Link>
-  ) : (
-    // A plain box can't be named, so it's read as one picture.
-    <div role="img" {...props}>
-      {content}
-    </div>
   );
 }

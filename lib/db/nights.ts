@@ -1,8 +1,15 @@
 import { asc, between, eq, inArray } from "drizzle-orm";
 import { applyChanges } from "../recipes/our-version";
 import { STICKERS, type StickerId } from "../stickers";
+import { addDays, isPlanDay } from "../week";
 import type { Db } from "./client";
-import { getChanges, getOurVersion, getRecipe, requireRecipe } from "./recipes";
+import {
+  getChanges,
+  getOurVersion,
+  getRecipe,
+  OPENED,
+  requireRecipe,
+} from "./recipes";
 import { listLines, nights } from "./schema";
 
 type Night = typeof nights.$inferSelect;
@@ -298,6 +305,197 @@ export function dropDisplaced(db: Db, date: string) {
     requireDisplaced(tx, date);
     update(tx, date, { displaced: "dropped" });
     deleteLines(tx, date);
+  });
+}
+
+/** What a night's page can say happened. `made` is as for `PlanChoice`. */
+export type RecordChoice =
+  | { kind: "recipe"; recipeId: number; made: number }
+  | { kind: "something-else"; title?: string }
+  | { kind: "ate-out" | "leftovers" };
+
+/**
+ * Records a night for a page that showed `was` planned, or says why not. A
+ * night already recorded as this counts as saved, so a double tap is fine.
+ */
+export function recordNight(
+  db: Db,
+  date: string,
+  was: string,
+  choice: RecordChoice,
+  today: string,
+): "saved" | "stale" | "gone" | "fixed" {
+  return db.transaction((tx) => {
+    const night = getNight(tx, date);
+    const there =
+      choice.kind !== "recipe" ||
+      getRecipe(tx, choice.recipeId)?.createdAt.getTime() === choice.made;
+    if (night?.actualKind) {
+      const same =
+        choice.kind === "recipe"
+          ? there && night.actualRecipeId === choice.recipeId
+          : night.actualKind === choice.kind &&
+            // A cooked recipe isn't the same as its name typed in.
+            night.actualMeal === null &&
+            night.actualTitle === (("title" in choice && choice.title) || null);
+      return same ? "saved" : "stale";
+    }
+    if (was !== planWas(tx, date)) return "stale";
+    if (!there) return "gone";
+    if (date > today) return "fixed";
+    if (choice.kind === "recipe") cookedIt(tx, date, choice.recipeId);
+    else recordActual(tx, date, choice);
+    return "saved";
+  });
+}
+
+type Recorded = Pick<Night, "actualKind" | "actualRecipeId" | "actualTitle">;
+
+/** What was recorded, as a form on its page showed it. */
+export function recordedWas(night: Recorded | undefined) {
+  return JSON.stringify([
+    night?.actualKind,
+    night?.actualRecipeId,
+    night?.actualTitle,
+  ]);
+}
+
+/**
+ * The same with the answers, which undoing takes too, and what became of a
+ * displaced dinner, which the page speaks of.
+ */
+export function undoWas(
+  night:
+    | (Recorded &
+        Pick<Night, "displaced" | "rating" | "ease" | "tookMinutes" | "notes">)
+    | undefined,
+) {
+  return JSON.stringify([
+    recordedWas(night),
+    night?.displaced,
+    night?.rating,
+    night?.ease,
+    night?.tookMinutes,
+    night?.notes,
+  ]);
+}
+
+/**
+ * Whether undoing would leave a night planned with a recipe that's gone, which
+ * nothing can move. `deleteRecipe` passed it over because it was recorded.
+ */
+export const opensOnUndo = (night: Night, today: string) =>
+  night.date >= today &&
+  night.plannedKind === "dinner" &&
+  night.plannedRecipeId === null;
+
+/**
+ * Takes back what was recorded, with its answers. The plan, the lock, the badge
+ * and a dinner already moved stay, except where `opensOnUndo`: then the night is
+ * left as deleting the recipe leaves one. A night that isn't recorded counts as
+ * done.
+ */
+export function undoRecord(
+  db: Db,
+  date: string,
+  was: string,
+  today: string,
+): "saved" | "stale" {
+  return db.transaction((tx) => {
+    const night = getNight(tx, date);
+    if (!night?.actualKind) return "saved";
+    if (was !== undoWas(night)) return "stale";
+    update(tx, date, {
+      actualKind: null,
+      actualRecipeId: null,
+      actualTitle: null,
+      actualSticker: null,
+      actualMeal: null,
+      displaced: null,
+      rating: null,
+      ease: null,
+      tookMinutes: null,
+      notes: null,
+    });
+    if (opensOnUndo(night, today)) {
+      update(tx, date, OPENED);
+      deleteLines(tx, date);
+    }
+    return "saved";
+  });
+}
+
+// How far ahead of today a displaced dinner is offered a night.
+const REACH = 14;
+
+/** Whether a night can take the dinner displaced from `from`. */
+function canTake(db: Db, from: string, to: string, today: string) {
+  if (!isPlanDay(to) || to <= from || to < today) return false;
+  if (to > addDays(today, REACH)) return false;
+  const night = getNight(db, to);
+  return !night?.plannedKind && !night?.locked && !night?.actualKind;
+}
+
+/** The first night after `from`, from today on, that a dinner could move to. */
+export function nextOpenNight(db: Db, from: string, today: string) {
+  for (let days = 0; days <= REACH; days++) {
+    const day = addDays(today, days);
+    if (canTake(db, from, day, today)) return day;
+  }
+}
+
+/**
+ * Moves a displaced dinner `to` a night, or drops it when that's null, for a
+ * page that showed `was` planned. The same answer twice counts as saved.
+ */
+export function answerDisplaced(
+  db: Db,
+  date: string,
+  was: string,
+  to: string | null,
+  today: string,
+): "saved" | "stale" | "taken" {
+  return db.transaction((tx) => {
+    const night = getNight(tx, date);
+    if (
+      !night?.plannedRecipeId ||
+      !night.actualKind ||
+      night.actualKind === "made-it" ||
+      was !== planWas(tx, date)
+    ) {
+      return "stale";
+    }
+    if (night.displaced) {
+      const same =
+        to === null
+          ? night.displaced === "dropped"
+          : night.displaced === "moved" && planWas(tx, to) === was;
+      return same ? "saved" : "stale";
+    }
+    if (to === null) dropDisplaced(tx, date);
+    else {
+      if (!canTake(tx, date, to, today)) return "taken";
+      moveDisplaced(tx, date, to);
+    }
+    return "saved";
+  });
+}
+
+/**
+ * Saves the answers changed on a page that showed `was` recorded. A null takes
+ * one back.
+ */
+export function saveAnswers(
+  db: Db,
+  date: string,
+  was: string,
+  answers: Parameters<typeof rateNight>[2],
+): "saved" | "stale" {
+  return db.transaction((tx) => {
+    const night = getNight(tx, date);
+    if (!night?.actualKind || was !== recordedWas(night)) return "stale";
+    rateNight(tx, date, answers);
+    return "saved";
   });
 }
 

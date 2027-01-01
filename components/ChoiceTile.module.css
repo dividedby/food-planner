@@ -8,8 +8,11 @@
   border: 0;
   border-radius: 14px;
   background: var(--color-block);
+  color: inherit;
   font-size: 12px;
   line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
 }
 
 .tile[aria-pressed="true"] {

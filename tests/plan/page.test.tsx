@@ -172,7 +172,7 @@ describe("the Week", () => {
     const [monday, , tonight, later] = cards(await week());
 
     expect(text(monday)).toContain("Nothing planned");
-    expect(monday).not.toContain("<a ");
+    expect(monday).toContain('href="/plan/2027-01-04"');
     expect(monday).not.toContain("<svg");
     expect(text(tonight)).toContain("Wed 6 Tonight Pick a dinner");
     expect(tonight).toContain('aria-current="date"');
@@ -289,7 +289,7 @@ describe("late in the evening, US Central", () => {
 
     expect(text(html)).toContain("Wednesday, January 6 Tonight");
     expect(html).toContain('value="leftovers"');
-    expect(html).not.toContain("This night has passed.");
+    expect(text(html)).toContain("Pick a dinner");
   });
 });
 
@@ -357,7 +357,7 @@ describe("a night's page", () => {
     const withAllergy = await night(PAST);
     const withAvoid = await night("2027-01-04");
 
-    expect(withAllergy).not.toContain("<button");
+    expect(withAllergy).not.toContain('name="recipe"');
     expect(classesOf(withAllergy, allergy)).toContain(warnings.allergy);
     expect(classesOf(withAvoid, avoid)).toContain(warnings.note);
     expect(classesOf(withAvoid, avoid)).not.toContain(warnings.allergy);
@@ -443,26 +443,17 @@ describe("a night's page", () => {
     expect(html).toContain('href="/recipes/new"');
   });
 
-  it.each([
-    ["passed", PAST, () => {}, "This night has passed."],
-    [
-      "recorded",
-      TODAY,
-      () => recordActual(db(), TODAY, { kind: "ate-out" }),
-      "This night is already recorded.",
-    ],
-  ])("has no forms once it's %s", async (_, date, fix, why) => {
+  it("offers no change of plan once the night has passed", async () => {
     const id = save("Moon Toast");
-    plan(date, id);
-    fix();
+    plan(PAST, id);
 
-    const html = await night(date);
+    const html = await night(PAST);
 
-    expect(pieces(html)).toContain(why);
     expect(text(html)).toContain("Moon Toast");
     expect(html).toContain(`href="/recipes/${id}"`);
-    expect(html).not.toContain("<form");
-    expect(html).not.toContain("<button");
+    expect(html).not.toMatch(/name="(recipe|to|badge|locked)"/);
+    expect(html).not.toContain("Clear this night");
+    expect(text(html)).not.toContain("Pick another dinner");
   });
 
   it("keeps the title of a deleted recipe, with no link", async () => {
@@ -512,7 +503,7 @@ describe("a night's page", () => {
 
     const html = (await week()) + (await night(TODAY));
 
-    expect(html).not.toMatch(/Cooked it|How did|Draft|Rate/);
+    expect(html).not.toMatch(/Cooked it|Draft|What did we change/);
   });
 });
 

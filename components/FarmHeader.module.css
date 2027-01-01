@@ -8,17 +8,19 @@
   );
 }
 
+/* Each scene grows when large text wraps its title */
 .scene {
   position: relative;
+  display: flow-root;
   background: var(--color-sky);
 }
 
 .full {
-  height: 126px;
+  min-height: 126px;
 }
 
 .hills {
-  height: 80px;
+  min-height: 80px;
 }
 
 .low {
@@ -57,13 +59,12 @@
 }
 
 .title {
-  position: absolute;
-  top: 6px;
-  left: 18px;
+  position: relative;
+  padding: 6px 18px 0;
 }
 
 .full .title {
-  top: 4px;
+  padding-top: 4px;
 }
 
 .animal {
