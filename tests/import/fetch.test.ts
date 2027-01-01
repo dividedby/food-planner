@@ -363,6 +363,16 @@ describe("redirects", () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("to a host the caller skips are never asked", async () => {
+    handle = to("http://skip.invalid/stew");
+    const resolve = resolver();
+    const skip = (hostname: string) => hostname === "skip.invalid";
+
+    expect(await get(undefined, { resolve, skip })).toEqual(failure("skipped"));
+    expect(requests).toHaveLength(1);
+    expect(names).toEqual(["pin.invalid"]);
+  });
+
   it("from https to http are refused", async () => {
     handle = to("http://pin.invalid/plain");
 

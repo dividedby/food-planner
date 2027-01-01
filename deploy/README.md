@@ -44,6 +44,18 @@ Needs Linux with systemd, Docker Engine with the compose plugin and the `local` 
 7. Create the GitHub environment `production` (deployment branch `main` only) with the secrets `VPS_HOST`, `VPS_USER` (`picnic`), `VPS_SSH_KEY` (the private key file) and `VPS_SSH_KNOWN_HOSTS` (`ssh-keyscan <host>`, fingerprint checked on the host). Run the `deploy` workflow; it ends with `done: running <sha>`.
 8. Finish Cloudflare.
 
+### Addresses pasted links can't reach
+
+Picnic fetches the link someone pastes, and refuses private and local addresses. The server's own public address is neither, and a request from the container to it arrives on `docker0`, where rules written for the public interface may not apply. So list it in `/etc/picnic/compose.env`, as IPs or CIDRs, comma-separated (the IPv4 address and the IPv6 prefix):
+
+```sh
+IMPORT_BLOCKED_ADDRESSES=<public IPv4>,<IPv6 prefix>/64
+```
+
+Deploy again to recreate the container. It's optional and empty by default. A value that can't be read blocks every link, and the log says `import: bad IMPORT_BLOCKED_ADDRESSES`. On the host, `ss -ltn` shows whether anything listens on port 80 or 443 off loopback.
+
+## Updating the installed files
+
 After a change to any installed file, copy it to `/root/picnic-install/` again and run `install-host.sh` with no argument. A deploy logs a warning while an installed copy lags `main`. Never run the installer from the clone.
 
 ## Cloudflare
@@ -111,6 +123,7 @@ Snapshots are for rollbacks, not backups. Backups are defined in a separate priv
 | `another apply holds the lock`       | A deploy waits 10 minutes for the one before it. Run it again.                                                                    |
 | SSH refused for `picnic`             | If sshd limits logins with `AllowUsers` or `AllowGroups`, add `picnic`.                                                           |
 | Every page says `Unavailable` (503)  | `ACCESS_TEAM` or `ACCESS_AUD` is malformed, or Access's keys can't be fetched. The log has `access: 503 …`.                       |
+| Every link: "can't open that kind"   | `IMPORT_BLOCKED_ADDRESSES` is malformed; the log has `import: bad IMPORT_BLOCKED_ADDRESSES`.                                      |
 | Every page says `Forbidden` (403)    | Wrong AUD or team (`ERR_JWT_CLAIM_VALIDATION_FAILED`), or the request didn't come through Access (`no token`).                    |
 | `cloudflared-picnic` not running     | `journalctl -u cloudflared-picnic`. It skips starting while the token file is missing. The health timer doesn't watch the tunnel. |
 

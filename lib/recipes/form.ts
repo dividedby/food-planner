@@ -31,6 +31,20 @@ export type FormState = {
   gone?: string;
 };
 
+/** What New recipe answers, whichever of its screens is up */
+export type AddState = FormState & {
+  /** Paste a link, check what it found, or the whole form */
+  view: "start" | "check" | "typed";
+  /** Set when a link was just tried, so the message takes focus, not a field */
+  read?: boolean;
+  /** What reading the link has to say */
+  notice?: { text: string; retry?: boolean };
+  /** Notes from the page, by field */
+  hints?: Record<string, string>;
+  /** What "Pick for me" would draw */
+  suggested?: StickerId;
+};
+
 type Source = Pick<typeof sources.$inferSelect, "kind" | "name">;
 const isKind = (value: string): value is Source["kind"] =>
   Object.hasOwn(SOURCE_KINDS, value);
@@ -60,7 +74,7 @@ const visible = (value: string) =>
   value.replace(UNSEEN, "") ? value.trim() : "";
 
 const oneLine = (value: string) => visible(value.replace(/[\r\n]+/g, " "));
-const linesOf = (value: string) =>
+export const linesOf = (value: string) =>
   value
     .split(/\r\n|\r|\n/)
     .map(visible)
@@ -94,6 +108,22 @@ function webAddress(value: string) {
   } catch {
     return null;
   }
+}
+
+/** The lines of a list, with an error for the field when there's too much. */
+export function readList(
+  errors: Errors,
+  name: "ingredients" | "steps",
+  typed: string,
+) {
+  const lines = linesOf(typed);
+  const max = MAX[name];
+  if (lines.length > max.lines) {
+    errors[name] = `Keep it to ${max.lines} lines.`;
+  } else if (lines.some((line) => line.length > max.length)) {
+    errors[name] = `Keep each line to ${max.length} characters.`;
+  }
+  return lines;
 }
 
 /** Where it's from. */
@@ -205,18 +235,8 @@ export function parseRecipeForm(
   const { source, sourceDetail, url } = readSource(errors, values, usedSources);
   const { title, ...facts } = readFacts(errors, values);
 
-  const list = (name: "ingredients" | "steps") => {
-    const lines = linesOf(values[name]);
-    const max = MAX[name];
-    if (lines.length > max.lines) {
-      errors[name] = `Keep it to ${max.lines} lines.`;
-    } else if (lines.some((line) => line.length > max.length)) {
-      errors[name] = `Keep each line to ${max.length} characters.`;
-    }
-    return lines;
-  };
-  const ingredients = list("ingredients");
-  const steps = list("steps");
+  const ingredients = readList(errors, "ingredients", values.ingredients);
+  const steps = readList(errors, "steps", values.steps);
   checkSticker(errors, values.sticker);
 
   if (Object.keys(errors).length) return { ok: false, errors };
