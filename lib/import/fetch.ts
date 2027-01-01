@@ -26,7 +26,8 @@ export type FetchFailure =
   | "busy"
   | "redirects"
   | "too-big"
-  | "not-a-page";
+  | "not-a-page"
+  | "skipped";
 
 export type Page =
   | { ok: true; html: string; finalUrl: string }
@@ -36,6 +37,8 @@ export type FetchDeps = {
   resolve: (hostname: string) => Promise<LookupAddress[]>;
   request: (url: URL, options: RequestOptions) => ClientRequest;
   timeoutMs: number;
+  /** Hosts never to ask, on any hop */
+  skip: (hostname: string) => boolean;
 };
 
 const DEFAULTS: FetchDeps = {
@@ -43,6 +46,7 @@ const DEFAULTS: FetchDeps = {
   request: (url, options) =>
     (url.protocol === "https:" ? httpsRequest : httpRequest)(url, options),
   timeoutMs: 10_000,
+  skip: () => false,
 };
 
 const MAX_REDIRECTS = 5;
@@ -80,7 +84,7 @@ export async function fetchPage(
   address: string,
   deps: Partial<FetchDeps> = {},
 ): Promise<Page> {
-  const { resolve, request, timeoutMs } = { ...DEFAULTS, ...deps };
+  const { resolve, request, timeoutMs, skip } = { ...DEFAULTS, ...deps };
   let host = hostOf(address);
   const fail = (reason: FetchFailure): Page => {
     console.warn("import:", reason, host);
@@ -104,6 +108,7 @@ export async function fetchPage(
       if (!checked.ok) throw new Stop(checked.reason);
       const { url } = checked;
       host = url.hostname;
+      if (skip(host)) throw new Stop("skipped");
 
       let answers: LookupAddress[] = [];
       // Node connects to an IP literal without a lookup; checkUrl has vetted it.

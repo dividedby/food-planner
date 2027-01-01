@@ -78,7 +78,7 @@ const WORDS: [FoodId | Tags, string][] = [
   [{ may: ["shellfish"] }, "muscles"],
   [{ has: ["tree-nut"] }, "pignoli, pignolia, chestnut, beechnut"],
   [{ has: ["peanut", "tree-nut"] }, "ground nut"],
-  [{ has: ["wheat"] }, "semolina, durum, farro, spelt, einkorn, emmer, kamut, khorasan, freekeh, triticale, farina, wholewheat, cream of wheat, wheat germ, wheat bran, wheatberry, vital wheat gluten, matzo, matzah, matzoh, udon, soba, somen, vermicelli, linguine, linguini, rigatoni, fusilli, farfalle, rotini, tagliatelle, pappardelle, angel hair, capellini, bucatini, orecchiette, cavatappi, cavatelli, campanelle, gemelli, paccheri, ziti, manicotti, cannelloni, ditalini, conchiglie, pasta shell, jumbo shell, stuffed shell, elbows, lasagna sheet, lasagne sheet, spaetzle"],
+  [{ has: ["wheat"] }, "semolina, durum, farro, spelt, einkorn, emmer, kamut, khorasan, freekeh, triticale, farina, wholewheat, cream of wheat, wheat germ, wheat bran, wheatberry, vital wheat gluten, matzo, matzah, matzoh, udon, soba, somen, vermicelli, linguine, linguini, rigatoni, fusilli, farfalle, rotini, tagliatelle, pappardelle, angel hair, capellini, bucatini, orecchiette, cavatappi, cavatelli, campanelle, gemelli, paccheri, ziti, manicotti, cannelloni, ditalini, conchiglie, pasta shell, jumbo shell, stuffed shell, bow tie, bowtie, elbows, lasagna sheet, lasagne sheet, spaetzle"],
   // On its own in a step, "soy" is soy sauce.
   [{ has: ["soy"], may: ["wheat"] }, "soy, soya"],
   [{ has: ["soy"] }, "soy bean, soya bean, soy protein, soy flour, soy lecithin, soy oil, soy nut, bean curd, natto, yuba, okara, tvp, textured vegetable protein"],
@@ -161,7 +161,7 @@ const DISHES: [Tags, string][] = [
   [{ has: ["egg", "wheat", "pork"] }, "scotch egg"],
   [{ has: ["egg", "wheat"], may: ["milk"] }, "ladyfinger, lady finger, swiss roll"],
   [{ has: ["wheat"], may: ["egg", "milk", "soy"] }, "french toast, pancake, waffle, crepe, flapjack, blintz, bisquick, donut, doughnut, churro"],
-  [{ may: ["egg", "fish", "milk", "wheat"] }, "caesar, ceasar, ceaser"],
+  [{ may: ["egg", "fish", "milk", "wheat"] }, "caesar, ceasar, ceaser, green goddess"],
 
   // Fish and shellfish
   [{ has: ["fish"] }, "nam pla, nuoc mam, nuoc cham, fumet, nicoise"],
@@ -185,6 +185,7 @@ const DISHES: [Tags, string][] = [
   [{ has: ["tree-nut"], may: ["egg"] }, "marzipan"],
   [{ has: ["tree-nut"], may: ["milk", "peanut"] }, "rocky road, turtle bar"],
   [{ has: ["tree-nut", "egg"], may: ["milk", "wheat"] }, "frangipane, macaron"],
+  [{ has: ["wheat"], may: ["tree-nut", "egg", "milk"] }, "biscotti, biscotto"],
   [{ has: ["tree-nut", "egg", "wheat"], may: ["milk"] }, "pecan pie"],
   [{ has: ["egg"], may: ["tree-nut", "peanut"] }, "nougat"],
   [{ has: ["egg"], may: ["tree-nut"] }, "macaroon"],
@@ -206,7 +207,7 @@ const DISHES: [Tags, string][] = [
 
   // Wheat, and so gluten
   [{ has: ["wheat"] }, "seitan, lo mein, chow mein, yakisoba, ciabatta, focaccia, sourdough, pretzel, phyllo, filo, graham, breading, breaded, samosa, lumpia, empanada, calzone, stromboli, oyster cracker, lavash, crostini, bruschetta, panzanella, panini, tabbouleh, tabouli, po boy, poboy, shake n bake, triscuit, wheat thin"],
-  [{ has: ["wheat"], may: ["milk", "egg", "soy", "sesame"] }, "toast, texas toast, slice toast, buttered toast, toast point, bun, bread roll, toasted roll, crusty roll, warm roll, soft roll, split roll, french roll, hawaiian roll, potato roll, onion roll, hero roll, dinner roll, sub sandwich, garlic knot, crescent roll, sandwich roll, hoagie, hoagie roll, sub roll, slider roll, slider bun, kaiser roll, flatbread, bagette"],
+  [{ has: ["wheat"], may: ["milk", "egg", "soy", "sesame"] }, "toast, texas toast, slice toast, buttered toast, toast point, bun, bread roll, toasted roll, crusty roll, warm roll, soft roll, split roll, french roll, hawaiian roll, potato roll, onion roll, hero roll, dinner roll, sub sandwich, garlic knot, crescent roll, sandwich roll, hoagie, hoagie roll, sub roll, slider roll, slider bun, crescents, kaiser roll, flatbread, bagette"],
   [{ has: ["wheat"], may: ["milk", "egg", "soy"] }, "pastry, puff pastry, tart shell, tart crust, pie shell, paratha, roti, chapati, chapatti, bao, biscuit, scone, croissant, croisant, gingerbread, shortbread, shortcake, breadstick, bread stick, strudel, cake mix, ice cream cone, sugar cone, waffle cone, apple pie, pumpkin pie, wellington"],
   [{ has: ["wheat", "milk"], may: ["soy", "peanut", "egg"] }, "kit kat, twix, cheez it"],
   [{ has: ["wheat"], may: ["milk", "soy"] }, "oreo, biscoff, speculoos, ritz, gingersnap, ginger snap"],

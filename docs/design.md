@@ -48,7 +48,7 @@ A FolderCard with two tabs, Our version and Original. Title, facts, where it's f
 
 ### New recipe
 
-Where it's from (website link, book, person or another site) with details such as the page number, and sources used before. Then photo or PDF, type it or tell Claude, and a sticker. Recipe photos stay with the recipe.
+Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first, then only what fits. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
 
 ### Kitchen
 
@@ -153,7 +153,7 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 
 ## Data sources and refresh
 
-- **Website import:** the TypeScript recipe-scrapers library, with Claude as the fallback for pages it can't read. If a site refuses, ask for a photo or pasted text
+- **Website import:** our own reader of a page's schema.org recipe data, one page per pasted link. Claude becomes the fallback for pages it can't read in step 10. A site that refuses isn't worked around: ask for a photo or pasted text. robots.txt isn't checked for a single page a person asked for. Delish links aren't fetched (ADR 0007)
 - **Photo, PDF, typing and chat import:** Claude turns it into the same recipe shape, shown for a quick check before saving
 - **Kitchen:** checked-off list items, photos of receipts or the fridge, and chat
 - **Ask Claude:** one button on every page, for adding a recipe from memory, finding one by criteria, updating the kitchen, and asking for a feature or a sticker. Requests go on a private list in the app

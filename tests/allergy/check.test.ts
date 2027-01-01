@@ -752,6 +752,8 @@ describe("dishes that name what is in them", () => {
     ["Serve each one on a roll.", "allergen:gluten", "check"],
     ["Divide it among the rolls.", "allergen:milk", "check"],
     ["Fill the subs.", "allergen:wheat", "check"],
+    ["Serve with biscotti.", "allergen:tree-nut", "check"],
+    ["Toss with green goddess dressing.", "allergen:fish", "check"],
     ["Add the apple pie spice.", "allergen:wheat", "ok"],
     ["Roll the filling, then roll it again.", "allergen:wheat", "ok"],
     ["Pass the garlic knots.", "allergen:wheat", "blocked"],

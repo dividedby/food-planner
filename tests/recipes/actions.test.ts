@@ -3,8 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addRecipe,
   addRecipeChange,
-  createRecipe,
   fixOriginal,
   removeRecipe,
   saveDetails,
@@ -17,14 +17,19 @@ import {
   getRecipe,
   listRecipes,
 } from "@/lib/db/recipes";
+import { fetchPage } from "@/lib/import/fetch";
+import type { AddState } from "@/lib/recipes/form";
 import { saveToast, testDb } from "../db/helpers";
 
 // Only works inside a request.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// No test here goes near a network.
+vi.mock("@/lib/import/fetch", () => ({ fetchPage: vi.fn() }));
 
 const db = testDb();
 beforeEach(() => {
   Object.assign(globalThis, { picnicDb: db() });
+  vi.mocked(fetchPage).mockReset();
 });
 
 const EMPTY = { errors: {}, values: {} };
@@ -53,8 +58,9 @@ const made = (id: number) => String(recipe(id).createdAt.getTime());
 const ours = (id: number) =>
   getOurVersion(db(), id).body.ingredients.map((line) => line.text);
 
+const TYPED: AddState = { view: "typed", errors: {}, values: {} };
 const create = (fields: Record<string, string>) =>
-  run(createRecipe(EMPTY, form(fields)));
+  run(addRecipe(TYPED, form(fields)));
 
 const change = (id: number, fields: Record<string, string>, from = made(id)) =>
   form({
@@ -98,7 +104,7 @@ const details = (id: number, typed: Record<string, string> = {}) =>
     ...typed,
   });
 
-describe("createRecipe", () => {
+describe("addRecipe, typed", () => {
   it("saves a form once however often it's sent, until it's edited", async () => {
     const fields = { token: randomUUID(), title: "Moon Toast" };
 
@@ -138,6 +144,244 @@ describe("createRecipe", () => {
 
     expect(again.to).not.toBe(first.to);
     expect(listRecipes(db())).toHaveLength(2);
+  });
+});
+
+const LINK = "https://moonkitchen.example/soup";
+
+/** The page at `finalUrl` holds this made-up recipe. */
+function serve(recipe: object, finalUrl = LINK) {
+  const json = JSON.stringify({ "@type": "Recipe", ...recipe });
+  vi.mocked(fetchPage).mockResolvedValue({
+    ok: true,
+    html: `<script type="application/ld+json">${json}</script>`,
+    finalUrl,
+  });
+}
+const SOUP = {
+  name: "Moon Soup",
+  recipeYield: "4-6 servings",
+  recipeIngredient: ["For the broth:", "2 cups moon water", "1 comet lime"],
+  recipeInstructions: ["Boil the water.", "Add the lime."],
+};
+
+const START: AddState = { view: "start", errors: {}, values: {} };
+const go = async (link: string) =>
+  (await addRecipe(START, form({ step: "read", link }))) as AddState;
+/** The form a screen shows, sent back with anything typed over it. */
+const send = (state: AddState, typed: Record<string, string> = {}) =>
+  run(addRecipe(state, form({ ...state.values, ...typed })));
+
+describe("addRecipe, from a link", () => {
+  it("saves what was read with nothing typed, once", async () => {
+    const final = "https://www.moonkitchen.example/moon-soup";
+    serve(SOUP, final);
+
+    const state = await go(`You have to make this ${LINK}`);
+
+    expect(state).toMatchObject({ view: "check", read: true, errors: {} });
+    expect(listRecipes(db())).toHaveLength(0);
+
+    const data = form({ ...state.values, token: randomUUID() });
+    const first = await run(addRecipe(state, data));
+    const again = await run(addRecipe(state, data));
+
+    expect(again.to).toBe(first.to);
+    expect(listRecipes(db())).toHaveLength(1);
+    expect(recipe(Number(first.to!.split("/")[2]))).toMatchObject({
+      title: "Moon Soup",
+      url: final,
+      source: { kind: "website", name: "moonkitchen.example" },
+      original: {
+        servings: 4,
+        ingredients: [
+          { text: "For the broth:" },
+          { text: "2 cups moon water" },
+          { text: "1 comet lime" },
+        ],
+      },
+    });
+  });
+
+  it("knows a saved address before fetching it", async () => {
+    const id = saveToast(db(), LINK);
+
+    const state = await go(LINK);
+
+    expect(state).toMatchObject({ view: "start", existingId: id });
+    expect(state.values.link).toBe(LINK);
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("knows a saved address that the link redirects to", async () => {
+    const id = saveToast(db(), "https://moonkitchen.example/moon-soup");
+    serve(SOUP, "https://moonkitchen.example/moon-soup");
+
+    expect(await go(LINK)).toMatchObject({ view: "start", existingId: id });
+  });
+
+  it("refuses the save when someone else got there first", async () => {
+    serve(SOUP);
+    const state = await go(LINK);
+    const id = saveToast(db(), LINK);
+
+    const saved = await send(state);
+
+    expect(saved.state).toMatchObject({ view: "check", existingId: id });
+    expect(listRecipes(db())).toHaveLength(1);
+  });
+
+  it("keeps every field when a save fails", async () => {
+    serve(SOUP);
+    const state = await go(LINK);
+
+    const { state: refused } = await send(state, { servings: "lots" });
+
+    expect(refused).toMatchObject({
+      view: "check",
+      values: { ...state.values, servings: "lots" },
+      suggested: "soup",
+    });
+    expect(refused!.errors).toHaveProperty("servings");
+  });
+
+  it("flags a list the caps won't take, before it's saved", async () => {
+    serve({ ...SOUP, recipeInstructions: Array(101).fill("Stir.") });
+
+    const state = await go(LINK);
+
+    expect(state.errors.steps).toBe("Keep it to 100 lines.");
+    expect(state.values.steps.split("\n")).toHaveLength(101);
+  });
+
+  describe("trying again", () => {
+    const failed = async () => {
+      vi.mocked(fetchPage).mockResolvedValue({ ok: false, reason: "timeout" });
+      return go(LINK);
+    };
+    const retry = (state: AddState, typed: Record<string, string>) =>
+      send(state, { step: "read", tried: state.tried!, ...typed });
+
+    it("keeps what was typed over what the page says", async () => {
+      const state = await failed();
+      serve(SOUP);
+
+      const { state: read } = await retry(state, { title: "Our Soup" });
+
+      expect(read).toMatchObject({
+        view: "check",
+        values: { title: "Our Soup", servings: "4", url: LINK },
+      });
+    });
+
+    it("keeps what was typed when it fails again", async () => {
+      const state = await failed();
+
+      const { state: still } = await retry(state, {
+        steps: "Boil it.",
+        sourceKind: "book",
+      });
+
+      expect(still).toMatchObject({
+        view: "typed",
+        notice: { retry: true },
+        values: { steps: "Boil it.", sourceKind: "book", url: LINK },
+      });
+    });
+
+    it.each([
+      ["no link", "moon soup"],
+      ["a saved one", "https://moonkitchen.example/toast"],
+    ])("stays on the form for %s", async (_, url) => {
+      saveToast(db(), "https://moonkitchen.example/toast");
+      const state = await failed();
+
+      const { state: wrong } = await retry(state, { url, steps: "Boil it." });
+
+      expect(wrong).toMatchObject({
+        view: "typed",
+        values: { url, steps: "Boil it." },
+      });
+      expect(wrong!.errors).toHaveProperty("url");
+      expect(wrong).toMatchObject({ tried: LINK, notice: { retry: true } });
+    });
+
+    it("stays offered after a refused save", async () => {
+      const state = await failed();
+
+      const { state: refused } = await send(state, {
+        tried: state.tried!,
+        servings: "lots",
+      });
+
+      expect(refused).toMatchObject({ tried: LINK, notice: { retry: true } });
+    });
+
+    const TRUSTED = "https://recipetineats.com/soup";
+
+    it.each([
+      ["drops the name we filled in", {}, "moonkitchen.example"],
+      ["keeps a name they typed", { sourceName: "Nan" }, "Nan"],
+    ])("%s for another address", async (_, typed, name) => {
+      vi.mocked(fetchPage).mockResolvedValue({ ok: false, reason: "timeout" });
+      const state = await go(TRUSTED);
+      expect(state.values.sourceName).toBe("RecipeTin Eats");
+      serve(SOUP);
+
+      const { state: read } = await retry(state, {
+        url: LINK,
+        ...typed,
+      });
+
+      expect(read!.values.sourceName).toBe(name);
+    });
+  });
+
+  it("keeps a too-long list's note until the list has text", async () => {
+    serve({ ...SOUP, recipeIngredient: ["x".repeat(600_000)] });
+    const note = "That list was too long to read. Paste it here.";
+    const state = await go(LINK);
+    expect(state.tooLong).toEqual(["ingredients"]);
+
+    // The list's name comes back from the form, and a made-up one is ignored.
+    const resend = async (typed: Record<string, string>) => {
+      const data = form({ ...state.values, servings: "lots", ...typed });
+      for (const list of [...state.tooLong!, "title"]) {
+        data.append("tooLong", list);
+      }
+      return (await run(addRecipe(state, data))).state!;
+    };
+
+    const empty = await resend({});
+    expect(empty.tooLong).toEqual(["ingredients"]);
+    expect(empty.hints).toEqual({ ingredients: note });
+
+    const filled = await resend({ ingredients: "1 comet lime" });
+    expect(filled.tooLong).toEqual([]);
+    expect(filled.hints).toEqual({});
+  });
+
+  describe("typing it in instead", () => {
+    const type = (link: string) =>
+      run(addRecipe(START, form({ step: "read", from: "type", link })));
+
+    it("keeps the link, and fetches nothing", async () => {
+      const { state } = await type("try recipetineats.com/soup");
+
+      expect(state).toMatchObject({
+        view: "typed",
+        values: {
+          sourceKind: "website",
+          sourceName: "RecipeTin Eats",
+          url: "https://recipetineats.com/soup",
+        },
+      });
+      expect(fetchPage).not.toHaveBeenCalled();
+    });
+
+    it("opens the blank form with no link", async () => {
+      expect((await type("soup")).to).toBe("/recipes/new?from=type");
+    });
   });
 });
 

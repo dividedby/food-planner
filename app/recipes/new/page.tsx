@@ -8,17 +8,25 @@ import { listSources } from "@/lib/db/recipes";
 import styles from "../recipes.module.css";
 import { NewRecipeForm } from "./NewRecipeForm";
 
-export const metadata: Metadata = { title: "New recipe" };
+export const metadata: Metadata = { title: "Add a recipe" };
 
-export default async function NewRecipe() {
+export default async function NewRecipe({
+  searchParams,
+}: PageProps<"/recipes/new">) {
   await connection();
   const sources = listSources(getDb()).map((source) => source.name);
+  const start = (await searchParams).from === "type" ? "typed" : "start";
 
   return (
     <>
-      <FarmHeader scene="hills" title="New recipe" animal="hen" />
+      <FarmHeader scene="hills" title="Add a recipe" animal="hen" />
       <main className={styles.page}>
-        <NewRecipeForm token={randomUUID()} sources={[...new Set(sources)]} />
+        <NewRecipeForm
+          key={start}
+          start={start}
+          token={randomUUID()}
+          sources={[...new Set(sources)]}
+        />
       </main>
       <BottomNav current="recipes" />
     </>

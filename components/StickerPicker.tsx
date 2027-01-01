@@ -22,6 +22,7 @@ export function StickerPicker({
   defaultValue = "",
   error,
   current,
+  suggested,
   autoFocus,
 }: {
   name: string;
@@ -30,6 +31,8 @@ export function StickerPicker({
   error?: string;
   /** The sticker a saved recipe has, offered as "keep" */
   current?: StickerId;
+  /** Drawn on "Pick for me" */
+  suggested?: StickerId;
   autoFocus?: boolean;
 }) {
   const errorId = `${name}-error`;
@@ -54,6 +57,7 @@ export function StickerPicker({
           name={name}
           value=""
           label="Pick for me"
+          stickerId={suggested}
           defaultChecked={!defaultValue}
           autoFocus={autoFocus}
         />

@@ -1,64 +1,304 @@
 "use client";
 
-import { useActionState } from "react";
+// New recipe in one form and one action, so every screen of it works before
+// JavaScript loads: paste a link, check what was found, save. A link that can't
+// be read leads to the whole form, which is also how to type one in.
+
+import Link from "next/link";
+import { useActionState, useEffect, useRef } from "react";
+import { useFormStatus } from "react-dom";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickerPicker } from "@/components/StickerPicker";
-import { FIELDS } from "@/lib/recipes/categories";
-import type { FormState } from "@/lib/recipes/form";
-import { createRecipe } from "../actions";
-import { FactFields, fieldsFor, SourceFields, useAttempt } from "../fields";
+import { FIELDS, NO_SOURCE } from "@/lib/recipes/categories";
+import type { AddState } from "@/lib/recipes/form";
+import { addRecipe } from "../actions";
+import {
+  FactFields,
+  FieldError,
+  fieldsFor,
+  Problem,
+  SourceFields,
+  useAttempt,
+} from "../fields";
 import styles from "../recipes.module.css";
 
-const EMPTY: FormState = { errors: {}, values: {} };
+const SOURCE_FIELDS = ["sourceKind", "sourceName", "sourceDetail", "url"];
 
 export function NewRecipeForm({
+  start,
   token,
   sources,
 }: {
+  /** The screen to open on */
+  start: "start" | "typed";
   /** Tells a second send of this form from a new one */
   token: string;
   /** Names of the sources used before */
   sources: string[];
 }) {
-  const [state, action, pending] = useActionState(createRecipe, EMPTY);
+  const [state, action, pending] = useActionState(addRecipe, {
+    view: start,
+    errors: {},
+    values: {},
+  });
   const attempt = useAttempt(state);
 
-  const { errors, values, existingId } = state;
-  const wrong = FIELDS.find((name) => errors[name]);
-  const fields = fieldsFor(errors, values, wrong);
-
   return (
-    <form action={action} className={styles.form}>
+    // On the check screen the browser's own checks could stop Save without a
+    // word, over a field in the closed section. The server shows the problem.
+    <form
+      action={action}
+      noValidate={state.view === "check"}
+      className={styles.form}
+    >
       <input type="hidden" name="token" defaultValue={token} />
       <div key={attempt} className={styles.form}>
-        {wrong && (
-          <p role="alert" className={`${styles.block} ${styles.error}`}>
-            Not saved yet. Check the marked fields.
-          </p>
+        {state.view === "start" ? (
+          <Start state={state} pending={pending} />
+        ) : (
+          <Recipe state={state} sources={sources} pending={pending} />
         )}
+      </div>
+    </form>
+  );
+}
 
-        <SourceFields
-          fields={fields}
-          sources={sources}
-          existingId={existingId}
-        />
-
-        <div className={styles.block}>
-          <FactFields fields={fields} />
-          {fields.area("ingredients", "Ingredients, one per line", 8)}
-          {fields.area("steps", "Steps, one per line", 8)}
+function Start({ state, pending }: { state: AddState; pending: boolean }) {
+  const { errors, values, existingId } = state;
+  return (
+    <>
+      <input type="hidden" name="step" value="read" />
+      {/* Typing now would be lost: the answer holds what was sent. Unlike
+          `disabled`, `inert` leaves the values in the form. */}
+      <div inert={pending} className={`${styles.block} ${styles.start}`}>
+        <h2>Got a link?</h2>
+        <div className={styles.field}>
+          <label className={styles.field}>
+            Paste it here
+            <input
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              name="link"
+              className={styles.input}
+              defaultValue={values.link}
+              autoFocus={Boolean(errors.link)}
+              aria-invalid={errors.link ? true : undefined}
+              aria-describedby={
+                errors.link ? "link-error link-help" : "link-help"
+              }
+            />
+          </label>
+          <FieldError name="link">{errors.link}</FieldError>
+          {existingId !== undefined && <SavedLink id={existingId} />}
         </div>
+        <small id="link-help">We’ll fetch the recipe. You check it.</small>
+      </div>
+      <GoButton />
+      {/* A button, so the link in the box comes along */}
+      <button
+        type="submit"
+        name="from"
+        value="type"
+        disabled={pending}
+        className={`${styles.link} ${styles.center} ${styles.plain}`}
+      >
+        Type or paste it in
+      </button>
+    </>
+  );
+}
 
+/** The check screen, and the whole form for when there's nothing to check. */
+function Recipe({
+  state,
+  sources,
+  pending,
+}: {
+  state: AddState;
+  sources: string[];
+  pending: boolean;
+}) {
+  const { view, errors, values, existingId, read, notice, hints } = state;
+  const check = view === "check";
+  const wrong = FIELDS.find((name) => errors[name]);
+  // Just after a link is tried, the message on top takes focus instead.
+  const fields = fieldsFor(errors, values, read ? undefined : wrong, hints);
+  const source = (
+    <SourceFields fields={fields} sources={sources} existingId={existingId} />
+  );
+  const lists = (
+    <>
+      {fields.area("ingredients", "Ingredients, one per line", 8)}
+      {fields.area("steps", "Steps, one per line", 8)}
+    </>
+  );
+
+  const said = notice && (
+    <>
+      <p>{notice.text}</p>
+      {notice.retry && <RetryButton />}
+    </>
+  );
+
+  return (
+    <>
+      {state.tried && <input type="hidden" name="tried" value={state.tried} />}
+      {state.tooLong?.map((list) => (
+        <input key={list} type="hidden" name="tooLong" value={list} />
+      ))}
+      {check && <Found focus={read} partial={notice?.text} />}
+      {!check && notice && (
+        <>
+          {/* Enter presses the first button in a form: keep that "Save". */}
+          {notice.retry && (
+            <button
+              type="submit"
+              className={styles.unseen}
+              tabIndex={-1}
+              aria-hidden="true"
+            >
+              Save recipe
+            </button>
+          )}
+          {read ? (
+            <Problem>{said}</Problem>
+          ) : (
+            // Still true after a refused save, which has its own alert.
+            <div className={`${styles.block} ${styles.problem}`}>{said}</div>
+          )}
+        </>
+      )}
+      {wrong && !read && (
+        <p role="alert" className={`${styles.block} ${styles.error}`}>
+          Not saved yet. Check the marked fields.
+        </p>
+      )}
+
+      <div inert={pending} className={styles.form}>
+        {!check && source}
+        <div className={styles.block}>
+          <FactFields fields={fields}>
+            {check && (
+              <div>
+                <From values={values} />
+                <details open={SOURCE_FIELDS.some((name) => errors[name])}>
+                  <summary className={styles.summary}>
+                    Change where it’s from
+                  </summary>
+                  <div className={styles.form}>{source}</div>
+                </details>
+              </div>
+            )}
+          </FactFields>
+          {lists}
+        </div>
         <StickerPicker
           name="sticker"
           defaultValue={values.sticker}
+          suggested={state.suggested}
           error={errors.sticker}
-          autoFocus={wrong === "sticker"}
+          autoFocus={!read && wrong === "sticker"}
         />
       </div>
-      <PrimaryButton type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Save recipe"}
-      </PrimaryButton>
-    </form>
+      <SaveButton />
+      {(check || notice || values.url) && (
+        // A full load, so the form starts over.
+        // eslint-disable-next-line @next/next/no-html-link-for-pages
+        <a href="/recipes/new" className={`${styles.link} ${styles.center}`}>
+          Start over
+        </a>
+      )}
+    </>
+  );
+}
+
+/** The top of the check screen, which takes focus when it first shows. */
+function Found({ focus, partial }: { focus?: boolean; partial?: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focus) ref.current?.focus();
+  }, [focus]);
+  return (
+    <div className={styles.block}>
+      <h2
+        ref={ref}
+        tabIndex={-1}
+        autoFocus={focus}
+        aria-describedby={partial ? "partial" : undefined}
+      >
+        Here’s what we found. Give it a look, then save.
+      </h2>
+      {partial && <p id="partial">{partial}</p>}
+    </div>
+  );
+}
+
+/** "From Moon Kitchen", going by the source fields as they were sent. */
+function From({ values }: { values: Record<string, string> }) {
+  const { sourceKind, sourceName, url = "" } = values;
+  const host = URL.canParse(url)
+    ? new URL(url).hostname.replace(/^www\./, "")
+    : "";
+  const name = sourceName?.trim() || host;
+  return (
+    name &&
+    sourceKind !== NO_SOURCE && (
+      <p>
+        From <b>{name}</b>
+      </p>
+    )
+  );
+}
+
+function SavedLink({ id }: { id: number }) {
+  return (
+    <Link href={`/recipes/${id}`} className={styles.link}>
+      See the saved recipe
+    </Link>
+  );
+}
+
+/** Whether the form is being sent, and if that's to read a link. */
+function useSending() {
+  const { pending, data } = useFormStatus();
+  const reading = data?.get("step") === "read" && !data.has("from");
+  return { pending, reading };
+}
+
+function GoButton() {
+  const { pending, reading } = useSending();
+  return (
+    <PrimaryButton type="submit" disabled={pending}>
+      {pending && reading ? "Fetching…" : "Go"}
+    </PrimaryButton>
+  );
+}
+
+function RetryButton() {
+  const { pending, reading } = useSending();
+  return (
+    <button
+      type="submit"
+      name="step"
+      value="read"
+      // Reading the page may be what fills the title in.
+      formNoValidate
+      disabled={pending}
+      className={styles.secondary}
+    >
+      {pending && reading ? "Fetching…" : "Try again"}
+    </button>
+  );
+}
+
+function SaveButton() {
+  const { pending, reading } = useSending();
+  return (
+    <PrimaryButton type="submit" disabled={pending}>
+      {pending && !reading ? "Saving…" : "Save recipe"}
+    </PrimaryButton>
   );
 }

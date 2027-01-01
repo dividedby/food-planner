@@ -22,19 +22,31 @@ import {
 import type { RecipeBody } from "@/lib/db/schema";
 import { CHANGE_VALUES, isVerdict } from "@/lib/recipes/categories";
 import {
+  findLink,
+  importLink,
+  NO_ANSWER,
+  prefilledName,
+  TOO_LONG,
+  websiteValues,
+} from "@/lib/import";
+import {
   fixDraft,
   formValues,
+  linesOf,
   parseChangeForm,
   parseDetailsForm,
   parseFixForm,
   parseRecipeForm,
+  readList,
+  type AddState,
   type FixDraft,
   type FormState,
 } from "@/lib/recipes/form";
+import { suggestSticker } from "@/lib/recipes/sticker";
 import { today } from "@/lib/today";
 
 // The recipe each form already saved to, so sending it twice saves once. Memory
-// is enough, as there is only ever one app container (ADR 0004). Nothing below
+// is enough, as there is only ever one app container (ADR 0004). No save below
 // waits, so no other request runs between a check and its save.
 const sent = new Map<string, number>();
 const REMEMBERED = 200;
@@ -83,24 +95,128 @@ function seen(was: string) {
   }
 }
 
-export async function createRecipe(
-  _prev: FormState,
-  data: FormData,
-): Promise<FormState> {
+/** What "Pick for me" would draw for the check screen's fields. */
+const suggested = (values: Record<string, string>) =>
+  suggestSticker(
+    values.title ?? "",
+    linesOf(values.ingredients ?? ""),
+    values.category,
+  ).sticker;
+
+const LISTS = ["ingredients", "steps"] as const;
+
+/** The lists named in `names` with nothing in them yet, and their note. */
+function stillTooLong(names: unknown[], values: Record<string, string>) {
+  const tooLong = LISTS.filter(
+    (list) => names.includes(list) && !linesOf(values[list] ?? "").length,
+  );
+  const hints = Object.fromEntries(tooLong.map((list) => [list, TOO_LONG]));
+  return { tooLong, hints };
+}
+
+/** Keeps "Try again" up: the page at `tried` still hasn't been read. */
+const unread = (tried: string) =>
+  tried ? { tried, notice: NO_ANSWER } : undefined;
+
+const triedOf = (data: FormData) => {
+  const tried = data.get("tried");
+  return typeof tried === "string" ? tried : "";
+};
+
+/** "Type or paste it in", keeping any link that was in the box. */
+function typeInstead(data: FormData): AddState {
+  const link = findLink(String(data.get("link") ?? ""));
+  if (!link) redirect("/recipes/new?from=type");
+  return { view: "typed", errors: {}, values: websiteValues(link) };
+}
+
+/** Reads the pasted link, or tries it again from the form that couldn't. */
+async function readLink(data: FormData): Promise<AddState> {
+  // "Try again" sends the whole form, and what's typed in it stays.
+  const retyped = data.has("link") ? undefined : formValues(data);
+  const text = String(data.get(retyped ? "url" : "link") ?? "");
+  const tried = triedOf(data);
+  const db = getDb();
+  const found = await importLink(text, (url) => findRecipeByUrl(db, url));
+
+  if (!found.ok) {
+    const existingId = found.problem === "saved" ? found.existingId : undefined;
+    const wrong =
+      existingId === undefined
+        ? "That doesn’t look like a web link."
+        : retyped
+          ? "You already saved a recipe with this address."
+          : "You already saved this one.";
+    return retyped
+      ? {
+          view: "typed",
+          values: retyped,
+          errors: { url: wrong },
+          existingId,
+          ...unread(tried),
+        }
+      : {
+          view: "start",
+          values: { link: text },
+          errors: { link: wrong },
+          existingId,
+        };
+  }
+
+  const values = { ...found.values };
+  const hints = { ...found.hints };
+  for (const [name, typed] of Object.entries(retyped ?? {})) {
+    // The address is the one thing reading it may improve, along with the name
+    // we filled in for the earlier one.
+    const ours = name === "sourceName" && typed === prefilledName(tried);
+    if (name !== "url" && typed.trim() && !ours) {
+      values[name] = typed;
+      delete hints[name];
+    }
+  }
+  const errors: Record<string, string> = {};
+  readList(errors, "ingredients", values.ingredients ?? "");
+  readList(errors, "steps", values.steps ?? "");
+  const { view, notice } = found;
+  return {
+    view,
+    read: true,
+    values,
+    errors,
+    notice,
+    hints,
+    tooLong: LISTS.filter((list) => hints[list] === TOO_LONG),
+    ...(notice?.retry && { tried: values.url }),
+    ...(view === "check" && { suggested: suggested(values) }),
+  };
+}
+
+/** Saves the form. Nothing in it waits: see `sent`. */
+function createRecipe(view: AddState["view"], data: FormData): AddState {
   const values = formValues(data);
+  const refuse = (errors: Record<string, string>, existingId?: number) => ({
+    view,
+    errors,
+    values,
+    existingId,
+    ...stillTooLong(data.getAll("tooLong"), values),
+    ...(view === "check"
+      ? { suggested: suggested(values) }
+      : unread(triedOf(data))),
+  });
   const key = sendKey(data, values);
 
   let id = key ? sent.get(key) : undefined;
   if (id === undefined) {
     const db = getDb();
     const parsed = parseRecipeForm(data, listSources(db));
-    if (!parsed.ok) return { errors: parsed.errors, values };
+    if (!parsed.ok) return refuse(parsed.errors);
 
     const { url } = parsed.recipe;
     const existingId = url ? findRecipeByUrl(db, url) : undefined;
     if (existingId !== undefined) {
-      const errors = { url: "You already saved a recipe with this address." };
-      return { errors, values, existingId };
+      const message = "You already saved a recipe with this address.";
+      return refuse({ url: message }, existingId);
     }
     id = saveRecipe(db, parsed.recipe, new Date());
     remember(key, id);
@@ -108,6 +224,19 @@ export async function createRecipe(
 
   revalidatePath("/recipes");
   redirect(`/recipes/${id}`);
+}
+
+/**
+ * New recipe: `step=read` tries a link, `from=type` turns to typing, and
+ * anything else saves.
+ */
+export async function addRecipe(
+  prev: AddState,
+  data: FormData,
+): Promise<AddState> {
+  if (data.get("from") === "type") return typeInstead(data);
+  if (data.get("step") === "read") return readLink(data);
+  return createRecipe(prev.view === "check" ? "check" : "typed", data);
 }
 
 export async function addRecipeChange(

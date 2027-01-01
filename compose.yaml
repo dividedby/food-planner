@@ -39,6 +39,8 @@ services:
       DATABASE_PATH: /data/picnic.db
       ACCESS_TEAM: ${ACCESS_TEAM:?ACCESS_TEAM is not set}
       ACCESS_AUD: ${ACCESS_AUD:?ACCESS_AUD is not set}
+      # Optional: this server's own public addresses, which links can't reach.
+      IMPORT_BLOCKED_ADDRESSES: ${IMPORT_BLOCKED_ADDRESSES:-}
     cpus: 1.0
     healthcheck:
       test:

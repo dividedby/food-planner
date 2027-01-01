@@ -62,11 +62,16 @@ export function fieldsFor(
   values: Record<string, string>,
   /** The first field with an error */
   wrong: string | undefined,
+  /** Notes that aren't errors, by field */
+  hints: Record<string, string> = {},
 ) {
   const invalid = (name: string) => ({
     autoFocus: name === wrong,
     "aria-invalid": errors[name] ? true : undefined,
-    "aria-describedby": errors[name] ? `${name}-error` : undefined,
+    "aria-describedby":
+      [errors[name] && `${name}-error`, hints[name] && `${name}-hint`]
+        .filter(Boolean)
+        .join(" ") || undefined,
   });
   const control = (name: string) => ({
     name,
@@ -74,8 +79,12 @@ export function fieldsFor(
     defaultValue: values[name],
     ...invalid(name),
   });
+  /** What goes under a field: its error and its note */
   const error = (name: string) => (
-    <FieldError name={name}>{errors[name]}</FieldError>
+    <>
+      <FieldError name={name}>{errors[name]}</FieldError>
+      {hints[name] && <small id={`${name}-hint`}>{hints[name]}</small>}
+    </>
   );
   const text = (name: string, label: string, props?: object) => (
     <div className={styles.field}>
@@ -116,6 +125,7 @@ export function fieldsFor(
   return {
     errors,
     values,
+    hints,
     wrong,
     invalid,
     control,
@@ -204,12 +214,24 @@ export function SourceFields({
 }
 
 /** The title and the facts under it. */
-export function FactFields({ fields }: { fields: Fields }) {
+export function FactFields({
+  fields,
+  children,
+}: {
+  fields: Fields;
+  /** Goes under the title */
+  children?: ReactNode;
+}) {
+  // A note needs the whole width, so then the numbers stack.
+  const noted = ["servings", "handsOnMinutes", "totalMinutes"].some(
+    (name) => fields.hints[name],
+  );
   return (
     <>
       {fields.text("title", "Title", { required: true })}
+      {children}
       {fields.category("category", "Category")}
-      <div className={styles.three}>
+      <div className={noted ? styles.form : styles.three}>
         {fields.number("servings", "Servings")}
         {fields.number("handsOnMinutes", "Hands-on minutes")}
         {fields.number("totalMinutes", "Total minutes")}

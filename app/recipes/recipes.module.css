@@ -24,6 +24,10 @@
   font-weight: 700;
 }
 
+.field small {
+  font-weight: 400;
+}
+
 .input {
   width: 100%;
   min-width: 0;
@@ -38,6 +42,9 @@
 }
 
 textarea.input {
+  /* Grows to show every line; browsers without it keep the rows height. */
+  field-sizing: content;
+  min-height: 8rem;
   resize: vertical;
 }
 
@@ -155,6 +162,28 @@ textarea.input {
 /* Room for a two-line label, so the three boxes stay level */
 .three label {
   grid-template-rows: minmax(2.7em, auto) auto;
+}
+
+/* Paste a link: the largest block on its screen */
+.start {
+  gap: 12px;
+  padding: 18px 14px;
+}
+
+.start h2 {
+  font-size: 28px;
+}
+
+.center {
+  justify-content: center;
+}
+
+/* A button that looks like the link it stands beside */
+.plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
 }
 
 /* A recipe */

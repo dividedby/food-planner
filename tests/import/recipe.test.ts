@@ -518,6 +518,31 @@ describe("microdata", () => {
       ["2 tbsp peanut butter", "milk & cream", "2 eggs, beaten"],
     ],
     [
+      "hidden content on its own line, though the list says the words",
+      `<ul itemprop="recipeIngredient">
+        <li itemprop="recipeIngredient">1 cup peanut oil</li>
+        <li itemprop="recipeIngredient">2 tbsp butter</li>
+        <li itemprop="recipeIngredient">2 cups
+          <meta itemprop="name" content="peanut butter"></li>
+        <li><meta itemprop="name" content="peanut oil">3 tbsp</li>
+        <li>salt</li></ul>`,
+      [
+        "1 cup peanut oil",
+        "2 tbsp butter",
+        "2 cups peanut butter",
+        "3 tbsp peanut oil",
+        "salt",
+      ],
+    ],
+    [
+      "hidden content ahead of the paragraph it belongs with",
+      `<ul itemprop="recipeIngredient">
+        <li><meta itemprop="name" content="moon milk"><p>2 cups</p></li>
+        <li><meta itemprop="name" content="egg"></li>
+        <li>2 eggs</li></ul>`,
+      ["2 cups moon milk", "egg", "2 eggs"],
+    ],
+    [
       "a recipe inside it as another recipe",
       `<li itemprop="recipeIngredient">egg</li><li itemprop="recipeIngredient">ham</li>
         <aside itemscope itemtype="https://schema.org/Recipe">
