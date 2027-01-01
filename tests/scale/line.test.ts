@@ -338,6 +338,87 @@ describe("scaling a line", () => {
     });
   });
 
+  // One amount in two units: both change, and the slash stays as typed.
+  it.each([
+    ["500g / 1 lb beef mince", "1/2", "250g / 1/2 lb beef mince"],
+    ["500g/1lb ground beef", "2", "1000g/2lb ground beef"],
+    // Spaced out when there's a fraction beside the slash
+    ["500g/1lb ground beef", "1/2", "250g / 1/2 lb ground beef"],
+    ["500 g / 1 lb ground beef", "3/2", "750 g / 1 1/2 lb ground beef"],
+    ["1 lb / 500g ground beef", "2", "2 lb / 1000g ground beef"],
+    ["500g | 1 lb ground beef", "2", "1000g | 2 lb ground beef"],
+    ["250ml / 1 cup milk", "2", "500ml / 2 cups milk"],
+    ["1 cup / 250 ml chicken stock", "1/2", "1/2 cup / 125 ml chicken stock"],
+    ["60g / 1/4 cup butter", "2", "120g / 1/2 cup butter"],
+    ["2 tbsp / 30g butter, melted", "2", "1/4 cup / 60g butter, melted"],
+    ["1 stick / 113g butter", "2", "2 sticks / about 225g butter"],
+    ["1 1/2 cups / 375 ml chicken broth", "2", "3 cups / 750 ml chicken broth"],
+    [
+      "600 - 800g / 1.2 - 1.6 lb baby potatoes",
+      "2",
+      "1200 - 1600g / about 2 1/3 - 3 1/4 lb baby potatoes",
+    ],
+    ["about 500g / 1 lb beef mince", "1/2", "about 250g / 1/2 lb beef mince"],
+    ["500g / about 1 lb beef mince", "2", "1000g / about 2 lb beef mince"],
+    ["▢ 500g / 1 lb beef mince", "2", "▢ 1000g / 2 lb beef mince"],
+    [
+      "500g / 1lb ground beef or ground pork, divided",
+      "2",
+      "1000g / 2lb ground beef or ground pork, divided",
+    ],
+  ])("writes %s at %s as %s", (line, factor, expected) => {
+    expect(scale(line, factor)).toEqual({
+      text: expected,
+      status: "scaled",
+      halfEgg: false,
+    });
+    expect(ids(expected)).toEqual(ids(line));
+    expect(parseIngredient(expected).size).not.toBeNull();
+  });
+
+  it.each([
+    // The size of a can doesn't change, and how many cans isn't said.
+    ["400g / 14oz can diced tomatoes", "2"],
+    ["400g/14 oz cans diced tomatoes", "1/2"],
+    // Not the same amount.
+    ["500g / 2 lb beef mince", "2"],
+    ["1 cup/2 cups milk", "2"],
+    ["500g / 2 onions", "2"],
+    ["250ml / 1 cup plus 2 tbsp milk", "2"],
+    // "1 1/2 cups" would become "2/3 cup plus 6 1/2 tbsp".
+    ["500g / 1 1/2 cups milk", "5/7"],
+    // Too far apart to be sure of.
+    ["550g / 1 lb beef mince", "2"],
+    // "2 tbsp plus 2 tsp / 40 ml" wouldn't read as one amount again.
+    ["1/3 cup / 80 ml sugar", "1/2"],
+    ["1 tbsp / 3 tsp olive oil", "1/2"],
+    ["1/4 tsp / 1.25 ml cayenne", "1/4"],
+    // "600 - 800g chicken thighs" could be a count and a size, slash or not.
+    ["600 - 800g / 1.2 - 1.6 lb chicken thighs", "2"],
+  ])("leaves %s alone at %s and says so", (line, factor) => {
+    expect(scale(line, factor)).toEqual({
+      text: line,
+      status: "not-changed",
+      halfEgg: false,
+    });
+  });
+
+  it("returns two amounts untouched for the same number of servings", () => {
+    const line = "500g/1lb beef mince";
+    expect(scaleLine(line, 4, 4)).toEqual({
+      text: line,
+      status: "same",
+      halfEgg: false,
+    });
+  });
+
+  it.each(["constructor", "toString", "__proto__"])(
+    "takes %s for a word like any other",
+    (word) => {
+      expect(scale(`2 cups ${word} milk`, "2").text).toContain(word);
+    },
+  );
+
   it("returns the line untouched for the same number of servings", () => {
     const line = "a handful of basil leaves";
     expect(scaleLine(line, 4, 4)).toEqual({

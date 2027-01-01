@@ -12,6 +12,7 @@ import {
   type Unit,
 } from "@/lib/ingredients";
 import { LIMIT, normalise } from "@/lib/ingredients/match";
+import { twoAmounts, type TwoAmounts } from "@/lib/ingredients/two-amounts";
 import { CONTAINERS, MEASURES, readUnit } from "@/lib/ingredients/units";
 import {
   add,
@@ -142,23 +143,25 @@ const NUMBERED_NAMES = [
 ];
 
 const DIGITS = /[0-9¼-¾⅐-⅞]/;
-const VULGAR: Record<string, [number, number]> = {
-  "¼": [1, 4],
-  "½": [1, 2],
-  "¾": [3, 4],
-  "⅓": [1, 3],
-  "⅔": [2, 3],
-  "⅕": [1, 5],
-  "⅖": [2, 5],
-  "⅗": [3, 5],
-  "⅘": [4, 5],
-  "⅙": [1, 6],
-  "⅚": [5, 6],
-  "⅛": [1, 8],
-  "⅜": [3, 8],
-  "⅝": [5, 8],
-  "⅞": [7, 8],
-};
+const VULGAR = new Map<string, [number, number]>(
+  Object.entries({
+    "¼": [1, 4],
+    "½": [1, 2],
+    "¾": [3, 4],
+    "⅓": [1, 3],
+    "⅔": [2, 3],
+    "⅕": [1, 5],
+    "⅖": [2, 5],
+    "⅗": [3, 5],
+    "⅘": [4, 5],
+    "⅙": [1, 6],
+    "⅚": [5, 6],
+    "⅛": [1, 8],
+    "⅜": [3, 8],
+    "⅝": [5, 8],
+    "⅞": [7, 8],
+  }),
+);
 const TOKEN =
   /\d+(?:,\d{3})*(?:\.\d+)?|\.\d+|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*|\S/gu;
 // Numerals that aren't read here, and characters nobody can see.
@@ -167,15 +170,14 @@ const UNREADABLE = /(?![0-9¼½¾⅐-⅞])\p{N}|\p{Cf}/u;
 function tokenise(text: string): Token[] {
   return Array.from(text.matchAll(TOKEN), (match) => {
     const [raw] = match;
-    const word =
-      VULGAR[raw] !== undefined
-        ? raw
-        : raw
-            .normalize("NFKD")
-            .replace(/\p{M}/gu, "")
-            .replace(/^[\p{Pd}−]$/u, "-")
-            .replace(/^⁄$/, "/")
-            .toLowerCase();
+    const word = VULGAR.has(raw)
+      ? raw
+      : raw
+          .normalize("NFKD")
+          .replace(/\p{M}/gu, "")
+          .replace(/^[\p{Pd}−]$/u, "-")
+          .replace(/^⁄$/, "/")
+          .toLowerCase();
     return { at: match.index, end: match.index + raw.length, word };
   });
 }
@@ -252,7 +254,7 @@ class Line {
   }
 
   private fraction(at: number) {
-    const vulgar = VULGAR[this.word(at)];
+    const vulgar = VULGAR.get(this.word(at));
     if (vulgar) return { value: rat(...vulgar), next: at + 1 };
     const [top, bottom] = [this.word(at), this.word(at + 2)];
     return this.word(at + 1) === "/" &&
@@ -1131,6 +1133,34 @@ function apply(text: string, edits: Edit[]) {
 const isFactor = (value: number) =>
   Number.isInteger(value) && value >= 1 && value <= 100;
 
+/**
+ * "500g / 1 lb" is scaled as "500g (1 lb)", which changes both or neither, and
+ * written back with its own separator.
+ */
+function scaleTwoAmounts(
+  two: TwoAmounts,
+  to: number,
+  from: number,
+): Scaled | null {
+  const { before, first, separator, second, rest } = two;
+  const result = scaleLine(`${before}${first} (${second})${rest}`, to, from);
+  if (result.status !== "scaled") return null;
+  // Neither amount has a bracket in it, so these are the ones put there.
+  const open = result.text.indexOf(" (");
+  const close = result.text.indexOf(")", open);
+  const amounts = [
+    result.text.slice(0, open),
+    result.text.slice(open + 2, close),
+  ];
+  // "250g/1/2 lb" is hard to read.
+  const apart = amounts.some((amount) => amount.includes("/"));
+  const text =
+    amounts.join(apart ? ` ${separator.trim()} ` : separator) +
+    result.text.slice(close + 1);
+  // "2 tbsp plus 2 tsp / 40 ml" wouldn't read as one amount again.
+  return twoAmounts(text) ? { ...result, text } : null;
+}
+
 /** The line for `to` servings of a recipe written for `from`. */
 export function scaleLine(text: string, to: number, from: number): Scaled {
   const unchanged = (status: Scaled["status"]): Scaled => ({
@@ -1144,6 +1174,13 @@ export function scaleLine(text: string, to: number, from: number): Scaled {
   if (to === from) return unchanged("same");
   if (text.length > LIMIT || UNREADABLE.test(text)) {
     return unchanged("not-changed");
+  }
+
+  const two = twoAmounts(text);
+  if (two) {
+    // "400g / 14oz can" says the size of the can, which doesn't change.
+    const scaled = two.container ? null : scaleTwoAmounts(two, to, from);
+    return scaled ?? unchanged("not-changed");
   }
 
   // "2 9-inch pie crust" is read, and written, as "2 (9-inch) pie crust".

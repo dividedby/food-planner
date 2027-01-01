@@ -49,4 +49,6 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
+- Ingredient lines that give one amount in two units, such as "500g / 1 lb beef mince", are now read, and a new size changes both amounts or neither. "400g / 14oz can tomatoes" is read as a can of that size, and its line isn't resized. Two amounts that don't agree are still marked to check. "Beef mince", and pork, chicken, turkey and lamb mince, now count as ground meat.
+- Showing a recipe for another number of servings no longer fails on a line with a word such as "constructor".
 - Deploys no longer stop when GitHub's image registry takes a few seconds to list a new image: the platform check tries six times before it fails.

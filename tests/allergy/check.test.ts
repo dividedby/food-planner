@@ -129,6 +129,21 @@ describe("ingredient lines", () => {
     expect(summary(check({ lines: [line] }, "allergen:milk"))).toEqual([hit]);
   });
 
+  it("checks a line with its amount in two units", () => {
+    const known = check({ lines: ["250ml / 1 cup milk"] }, "allergen:milk");
+
+    expect(summary(known)).toEqual(["allergen:milk has i1"]);
+    expect(known.unknownLines).toEqual([]);
+
+    const unknown = check(
+      { lines: ["500g / 1 lb moon mince"] },
+      "allergen:milk",
+    );
+
+    expect(unknown.unknownLines).toEqual(["i1"]);
+    expect(draftStatus(unknown, true)).toBe("check");
+  });
+
   it.each([
     "2 tbsp moon sauce",
     "1 tsp salt, plus a glug of something",
