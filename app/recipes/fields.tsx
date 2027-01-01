@@ -334,10 +334,13 @@ export function FactFields({
   /** Goes under the title */
   children?: ReactNode;
 }) {
-  // A note needs the whole width, so then the numbers stack.
-  const noted = ["servings", "handsOnMinutes", "totalMinutes"].some(
-    (name) => fields.hints[name],
-  );
+  // A note or what's wrong with Servings needs the whole width, so then the
+  // numbers stack.
+  const noted =
+    Boolean(fields.errors.servings) ||
+    ["servings", "handsOnMinutes", "totalMinutes"].some(
+      (name) => fields.hints[name],
+    );
   return (
     <>
       {fields.text("title", "Title", { required: true })}

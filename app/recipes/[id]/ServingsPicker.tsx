@@ -4,19 +4,24 @@ import { MOST, sizeQuery, TIMES, type Size } from "@/lib/recipes/size";
 import styles from "../recipes.module.css";
 
 /**
- * How many we're cooking for today: links and a GET form, so the size is only in
- * the address and it works before JavaScript loads.
+ * How many we're cooking for today: links and a GET form, so a pick is only in
+ * the address and it works before JavaScript loads. The bare address is the size
+ * kept for our version, or else as written.
  */
 export function ServingsPicker({
   href,
   servings,
   size,
+  ours,
 }: {
   /** The recipe's page */
   href: string;
   /** What our version says it makes */
   servings?: number;
+  /** The size shown */
   size?: Size;
+  /** How many we make it for, when our version says */
+  ours?: number;
 }) {
   const choice = (label: string | number, to?: Size, current?: boolean) => (
     <li key={label}>
@@ -50,18 +55,23 @@ export function ServingsPicker({
 
   const people = size && "for" in size ? size.for : servings;
   // What the recipe makes is the "As written" choice, so it isn't listed twice.
-  const numbers = [...new Set([2, 3, 4, people])]
+  const numbers = [...new Set([2, 3, 4, ours ?? servings, people])]
     .filter((number) => number !== servings)
     .sort((a, b) => a - b);
+
+  const numbered = (label: string | number, number: number) =>
+    choice(
+      number === ours ? `${label}, ours` : label,
+      number === (ours ?? servings) ? undefined : { for: number },
+      number === people,
+    );
 
   return (
     <div role="group" aria-labelledby="sizes" className={styles.sizes}>
       <p id="sizes">Cooking for</p>
       <ul>
-        {numbers.map((number) =>
-          choice(number, { for: number }, number === people),
-        )}
-        {choice(`As written (${servings})`, undefined, people === servings)}
+        {numbers.map((number) => numbered(number, number))}
+        {numbered(`As written (${servings})`, servings)}
       </ul>
       <Form action={href} replace scroll={false} className={styles.another}>
         <label>

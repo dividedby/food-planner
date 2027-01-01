@@ -322,6 +322,13 @@ export async function addRecipeChange(
         return { errors: { line: problem }, values: { ...values, line: "" } };
       }
     }
+    if (edit?.op === "scale" && !getOurVersion(db, recipe.id).body.servings) {
+      const errors = {
+        value:
+          "This recipe doesn’t say how many it serves. Add “Servings the recipe makes” first.",
+      };
+      return { errors, values };
+    }
     // A line only records its size when that isn't what the recipe makes.
     if (edit && "at" in edit) {
       const { servings } = getOurVersion(db, recipe.id).body;

@@ -16,14 +16,12 @@ export function OurChanges({
     <section className={styles.block}>
       <h2>Our changes</h2>
       <ul className={styles.changes}>
-        {changes.map(({ id, words, note, verdict, stale }) => (
+        {changes.map(({ id, words, note, verdict, idle }) => (
           <li key={id}>
             <div id={`change-${id}`}>
               {words && <p>{words}</p>}
               {note && <p className={styles.note}>{note}</p>}
-              {stale && (
-                <small>This change no longer fits: its line is gone.</small>
-              )}
+              {idle && <small>{idle}</small>}
             </div>
             <form action={setChangeVerdict.bind(null, recipeId, id)}>
               <input type="hidden" name="made" value={made} />

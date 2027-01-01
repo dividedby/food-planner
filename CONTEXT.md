@@ -14,7 +14,8 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version.
 - **Original**: the recipe as its source has it. Only a Correction changes it.
 - **Correction**: a fix to an import mistake, made in the Original. It isn't a Change.
-- **As written**: a recipe's amounts as they are, with no other size picked for the day.
+- **As written**: a recipe's amounts as they are, worked out for no other size.
+- **Our size**: how many we make a recipe for, kept as a change. Our version opens at that size, and the recipe still says what it makes.
 - **Change**: something we did differently, marked Keep it or Not again.
 - **Our version**: the original plus the changes marked Keep it. It's what we see next time.
 - **Source**: where a recipe is from: a website link, book, person or other site.

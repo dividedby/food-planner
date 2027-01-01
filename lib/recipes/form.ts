@@ -11,6 +11,7 @@ import {
   isCategory,
   isChangeKind,
   isVerdict,
+  MAKE_FOR,
   MAX,
   NO_SOURCE,
   NONE_FIT,
@@ -20,6 +21,7 @@ import {
   type ChangeKind,
   type Verdict,
 } from "./categories";
+import { MOST } from "./size";
 import { suggestSticker } from "./sticker";
 
 export type FormState = {
@@ -283,6 +285,25 @@ function chooseSticker(
   };
 }
 
+/** The size to make our version for, when it isn't as written. */
+function readMakeFor(
+  errors: Errors,
+  typed: string,
+  /** What the recipe makes */
+  servings: number | undefined,
+) {
+  if (!typed) return undefined;
+  if (!MAKE_FOR.includes(typed)) {
+    errors.makeFor = "Pick one of these.";
+    return undefined;
+  }
+  if (servings === undefined) {
+    errors.servings = `Say how many it serves, so Picnic can work out the amounts for ${typed}. Or pick As written.`;
+  }
+  const size = Number(typed);
+  return size === servings ? undefined : size;
+}
+
 export function parseRecipeForm(
   data: FormData,
   usedSources: Source[] = [],
@@ -296,6 +317,7 @@ export function parseRecipeForm(
     ? readAnswer(errors, values)
     : readSource(errors, values, usedSources);
   const { title, ...facts } = readFacts(errors, values);
+  const makeFor = readMakeFor(errors, values.makeFor, facts.servings);
 
   const ingredients = readList(errors, "ingredients", values.ingredients);
   const steps = readList(errors, "steps", values.steps);
@@ -316,6 +338,7 @@ export function parseRecipeForm(
         ingredients: ingredients.map((text) => ({ text })),
         steps: steps.map((text) => ({ text })),
       },
+      ...(makeFor && { makeFor }),
     },
   };
 }
@@ -505,6 +528,12 @@ function readEdit(
         whole(errors, "value", values.value, MAX.servings),
         "How many?",
       );
+    case "scale": {
+      // No more than a recipe's page can be asked to show.
+      const servings = whole(errors, "value", values.value, MOST);
+      if (!servings && !errors.value) errors.value = "How many?";
+      return { op: what, servings: servings! };
+    }
     default:
       return set(
         whole(errors, "value", values.value, MAX.minutes),

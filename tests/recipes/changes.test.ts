@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEdit } from "@/lib/db/schema";
 import { describeChanges } from "@/lib/recipes/changes";
-import { ourVersion, staleChanges } from "@/lib/recipes/our-version";
+import { ourSize, ourVersion, staleChanges } from "@/lib/recipes/our-version";
 
 const original = {
   title: "Moon Toast",
@@ -86,5 +86,41 @@ describe("describeChanges", () => {
       "Swapped “bread” for “rye”",
       "Left out “rye”",
     ]);
+  });
+});
+
+const scale = (id: number, servings: number, verdict?: "keep" | "not-again") =>
+  change(id, { op: "scale", servings }, verdict);
+
+describe("our size", () => {
+  it.each([
+    ["the latest kept one", [scale(2, 3), scale(1, 4)], 3],
+    ["the one before a Not again", [scale(1, 4), scale(2, 3, "not-again")], 4],
+    ["none when it's Not again", [scale(1, 4, "not-again")], undefined],
+  ])("is %s", (_, changes, size) => {
+    expect(ourSize(changes)?.servings).toBe(size);
+  });
+
+  it("rewrites nothing", () => {
+    expect(ourVersion(original, [scale(1, 4)])).toEqual(original);
+  });
+
+  const replaced = "A newer size replaces this.";
+  const unknown =
+    "Does nothing now: the recipe doesn’t say how many it serves.";
+  const serves = change(3, { op: "set", field: "servings", value: 6 });
+
+  it.each([
+    ["no servings number", [scale(1, 4), scale(2, 3)], [replaced, unknown]],
+    [
+      "a number given since",
+      [scale(1, 4), scale(2, 3), serves],
+      [replaced, undefined, undefined],
+    ],
+  ])("says which sizes do nothing, with %s", (_, changes, idle) => {
+    const described = describeChanges(original, changes);
+
+    expect(described[0].words).toBe("Make it for 4");
+    expect(described.map((item) => item.idle)).toEqual(idle);
   });
 });

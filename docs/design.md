@@ -44,7 +44,9 @@ One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts)
 
 A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has "Fix a mistake", for where the import doesn't match the source.
 
-Under the facts, Our version asks who we're "Cooking for" today: 2, 3, 4, as written, or another number up to 24. A recipe that doesn't say how many it serves offers Half, As written, 1 1/2 and Double instead. Only the ingredient amounts change, and the page says so above them and marks a step that names an amount. An amount that can't be worked out is shown as written and marked. The pick is saved nowhere: both tabs and "Change it" carry it, there and back, and leaving the recipe resets it. The Original is never resized.
+Under the facts, Our version asks who we're "Cooking for" today: 2, 3, 4, as written, or another number up to 24. When our version has a size of its own, the recipe opens at it and that choice says "ours". A recipe that doesn't say how many it serves offers Half, As written, 1 1/2 and Double instead. Only the ingredient amounts change, and the page says so above them and marks a step that names an amount. An amount that can't be worked out is shown as written and marked. The pick is saved nowhere: both tabs and "Change it" carry it, there and back, and leaving the recipe resets it. The Original is never resized.
+
+Our size is kept with "Make it a different size" in "Change it", offered when the recipe says how many it serves, or when the recipe is added. It is listed with our changes, and Not again brings back the written amounts. An ingredient added or swapped while a size is showing is typed for that size, and the form says so.
 
 With allergies or foods to avoid on the list, the recipe says what the check found: a summary above the ingredients, allergies first, and a note on each affected line. Each row of the Recipes list shows only the worst result. It's always in words, never color alone, and nothing is ever called safe. While allergies are not set, the recipe links to where they're entered.
 
@@ -52,7 +54,7 @@ With allergies or foods to avoid on the list, the recipe says what the check fou
 
 ### New recipe
 
-Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first (a book, a person, our own or a website), then only what fits. Our own, or no answer, saves no source, and a website is named from its address. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
+Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first (a book, a person, our own or a website), then only what fits. Our own, or no answer, saves no source, and a website is named from its address. Both the check screen and the typed form ask "Make our version for" under the servings: As written (already picked), 2, 3 or 4. A size needs a servings number, and the recipe is saved as written either way. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
 
 ### Kitchen
 

@@ -86,6 +86,21 @@ export function applyChanges(base: Version, changes: Change[]): Version {
   return { title, body };
 }
 
+/**
+ * The kept change that says how many we make it for. The latest wins. Folding
+ * skips it: the lines stay as written, and it only sets the size shown.
+ */
+export function ourSize(changes: Verdicted[]) {
+  const [latest] = changes
+    .flatMap(({ id, edit, verdict }) =>
+      edit?.op === "scale" && verdict === "keep"
+        ? [{ id, servings: edit.servings }]
+        : [],
+    )
+    .sort((a, b) => b.id - a.id);
+  return latest;
+}
+
 /** The Original plus the changes marked Keep it (ADR 0009). */
 export function ourVersion(original: Version, changes: Verdicted[]): Version {
   return applyChanges(

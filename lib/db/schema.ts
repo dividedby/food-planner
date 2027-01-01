@@ -27,6 +27,8 @@ export type ChangeEdit =
   | { op: "add-step"; text: string }
   | { op: "replace-step"; step: string; text: string }
   | { op: "remove-step"; step: string }
+  /** We make it for this many. It sets the size shown, never a line. */
+  | { op: "scale"; servings: number }
   | {
       op: "set";
       field:
