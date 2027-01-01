@@ -39,3 +39,7 @@ All notable changes to this project are documented in this file. The format is b
 - The five sticker files and the app icon in `public/`.
 - Repo docs: CLAUDE.md, CONTEXT.md, ADRs 0001-0009, the design and branding docs, and the v1 plan.
 - Design for the remaining v1 screens: Recipes, List, First-time setup, Settings, and a Kitchen with doors that open. Food shows in its own packaging, a basket, a tub or an ice cube.
+
+### Fixed
+
+- Deploys no longer stop when GitHub's image registry takes a few seconds to list a new image: the platform check tries six times before it fails.
