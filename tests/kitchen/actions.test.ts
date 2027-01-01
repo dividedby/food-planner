@@ -15,6 +15,7 @@ import {
   usedItAll,
 } from "@/app/kitchen/actions";
 import {
+  changeFrozen,
   freezeNew,
   getFrozen,
   getItem,
@@ -466,6 +467,18 @@ describe("Freeze something", () => {
     const second = await send(fields);
 
     expect(second.message).toBe(first.message);
+    expect(listFrozen(db())).toHaveLength(1);
+  });
+
+  it("gives the amount there is now when resent after a change", async () => {
+    const fields = typed({ food: "soup" });
+    await send(fields);
+    const [row] = listFrozen(db());
+    changeFrozen(db(), row.id, row, { ...row, quantity: 1 }, today());
+
+    expect((await send(fields)).message).toMatch(
+      /^Soup is in the freezer, 1\./,
+    );
     expect(listFrozen(db())).toHaveLength(1);
   });
 

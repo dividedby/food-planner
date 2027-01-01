@@ -51,7 +51,7 @@ describe("a typed amount", () => {
     ["12,500.5", /999 or less/],
     ["1,5", /Type a number/],
     ["0.009", /0\.01 or more/],
-    ["1/999", /0\.01 or more/],
+    ["1/1000", /0\.01 or more/],
     ["0.0000001", /0\.01 or more/],
   ])("refuses %j", (typed, problem) => {
     expect(readQuantity(typed)).toEqual({

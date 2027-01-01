@@ -30,7 +30,7 @@ const TOO_BIG = `Keep it to ${MOST} or less.`;
 // "1,000", which can only be over the most.
 const THOUSANDS = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
 // "7/4" too, which the ingredient reader leaves, as "80/20" isn't a number there.
-const FRACTION = /^(\d{1,3})\/(\d{1,3})$/;
+const FRACTION = /^(\d{1,6})\/(\d{1,6})$/;
 // Never broken across two lines
 const ONE_AND_A_HALF = "1\u00a01/2";
 

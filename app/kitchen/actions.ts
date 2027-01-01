@@ -41,12 +41,14 @@ import { ALREADY_FROZEN, frozeWords, whatHappened } from "./said";
 // Only freezing needs a token, since it adds a row each time. Adding a food
 // restocks it, and a repeated save changes nothing. No freezing waits.
 const froze = sendOnce<Made>();
-const added = sendOnce<Made & { message: string }>();
+const added = sendOnce<Made>();
 
 /** The row a form added. Its id can be another food's when it's sent again. */
 type Made = { id: number; name: string };
-const stillThere = ({ id, name }: Made) =>
-  getFrozen(getDb(), id)?.name === name;
+function stillThere({ id, name }: Made) {
+  const row = getFrozen(getDb(), id);
+  return row?.name === name ? row : undefined;
+}
 
 /** To a page that says what happened, in place of this one in the history. */
 function go(path: string, query: Record<string, string | number> = {}): never {
@@ -267,9 +269,8 @@ export async function freezeSomething(
 ): Promise<FreezeState> {
   const values = formValues(data, ["food", ...FROZEN]);
   const key = added.key(data, values);
-  const made = added.get(key);
-  let message = made && (stillThere(made) ? made.message : ALREADY_FROZEN);
-  if (!message) {
+  let made = added.get(key);
+  if (!made) {
     const { name, problem } = readFood(values.food);
     const { errors, frozen } = readFrozen(values);
     if (problem) errors.food = problem;
@@ -277,11 +278,13 @@ export async function freezeSomething(
       // Still the token it came with: an earlier one may be spent.
       return { errors, values, token: String(data.get("token")) };
     }
-    const id = freezeNew(getDb(), { name, ...frozen }, today());
-    message = frozeWords({ name, ...frozen });
-    if (!matchFood(name)) message += UNKNOWN;
-    added.remember(key, { id, name, message });
+    made = { id: freezeNew(getDb(), { name, ...frozen }, today()), name };
+    added.remember(key, made);
   }
+  // From the row, whose amount may have changed since it was first sent.
+  const row = stillThere(made);
+  let message = row ? frozeWords(row) : ALREADY_FROZEN;
+  if (row && !matchFood(row.name)) message += UNKNOWN;
 
   revalidatePath("/kitchen", "layout");
   // The form stays open, and the same food again is another freezing.
