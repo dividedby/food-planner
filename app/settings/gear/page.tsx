@@ -46,8 +46,14 @@ export default async function KitchenGear({
           pan, and asks first about the rest.
         </p>
         {/* Made anew after a save, or the radios and what the form says it
-            showed could part ways. */}
-        <form key={`${told} ${was}`} action={saveGear} className={styles.form}>
+            showed could part ways. Without autoComplete="off", Back does the
+            same: Chrome puts old answers back beside a new `was`. */}
+        <form
+          key={`${told} ${was}`}
+          action={saveGear}
+          autoComplete="off"
+          className={styles.form}
+        >
           <input type="hidden" name="was" value={was} />
           {GEAR_KEYS.map((key) => (
             <fieldset key={key} className={styles.piece}>
