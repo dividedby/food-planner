@@ -2,17 +2,29 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: 100%;
   min-height: 66px;
   padding: 4px 7px;
-  border: 0;
   border-radius: 12px;
   background: var(--color-block);
+  color: inherit;
   text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* The sun ring DayTile uses */
+.tonight {
+  box-shadow: inset 0 0 0 3px var(--color-sun);
 }
 
 .day {
   color: var(--color-quiet-ink);
   font-size: 13px;
+}
+
+.word {
+  color: var(--color-ink);
 }
 
 .meal {
@@ -21,7 +33,25 @@
   gap: 5px;
 }
 
+.what {
+  display: grid;
+  min-width: 0;
+}
+
 .name {
   font-size: 13px;
   line-height: 1.15;
+}
+
+.open {
+  color: var(--color-quiet-ink);
+}
+
+.warning {
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.allergy {
+  font-weight: 700;
 }

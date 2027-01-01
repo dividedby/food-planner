@@ -6,16 +6,23 @@ export function ChoiceTile({
   stickerId,
   label,
   selected,
+  name,
+  value,
   onClick,
 }: {
   stickerId: StickerId;
   label: string;
   selected: boolean;
+  /** With `value`, the tile submits its form, sending the two */
+  name?: string;
+  value?: string;
   onClick?: () => void;
 }) {
   return (
     <button
-      type="button"
+      type={name ? "submit" : "button"}
+      name={name}
+      value={value}
       className={styles.tile}
       aria-pressed={selected}
       onClick={onClick}

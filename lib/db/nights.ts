@@ -1,8 +1,8 @@
-import { eq, inArray } from "drizzle-orm";
+import { asc, between, eq, inArray } from "drizzle-orm";
 import { applyChanges } from "../recipes/our-version";
 import { STICKERS, type StickerId } from "../stickers";
 import type { Db } from "./client";
-import { getChanges, getOurVersion, requireRecipe } from "./recipes";
+import { getChanges, getOurVersion, getRecipe, requireRecipe } from "./recipes";
 import { listLines, nights } from "./schema";
 
 type Night = typeof nights.$inferSelect;
@@ -11,6 +11,15 @@ type Plan =
 
 export function getNight(db: Db, date: string) {
   return db.select().from(nights).where(eq(nights.date, date)).get();
+}
+
+export function listNights(db: Db, from: string, to: string) {
+  return db
+    .select()
+    .from(nights)
+    .where(between(nights.date, from, to))
+    .orderBy(asc(nights.date))
+    .all();
 }
 
 // Callers are in a transaction, so a refusal also removes a row added here.
@@ -138,6 +147,53 @@ export function dropDinner(db: Db, date: string) {
     refuseFixed(ensureNight(tx, date));
     update(tx, date, NO_PLAN);
     deleteLines(tx, date);
+  });
+}
+
+/**
+ * A night's plan as a form on its page showed it. A recipe's createdAt goes
+ * with its id, since a deleted recipe's id can be given out again.
+ */
+export function planWas(db: Db, date: string) {
+  const night = getNight(db, date);
+  const id = night?.plannedRecipeId;
+  if (!id) return night?.plannedKind ?? "open";
+  return `dinner ${id} ${requireRecipe(db, id).createdAt.getTime()}`;
+}
+
+/** What a night's page asks for. `made` is the recipe's createdAt, in ms. */
+export type PlanChoice =
+  | { kind: "dinner"; recipeId: number; made: number }
+  | { kind: "leftovers" | "eating-out" }
+  | { kind: null };
+
+/**
+ * Plans or clears a night for a form that showed `was`, or says why not. A
+ * night that already is what's asked counts as saved, so a double tap is fine.
+ */
+export function changePlan(
+  db: Db,
+  date: string,
+  was: string,
+  choice: PlanChoice,
+  today: string,
+): "saved" | "stale" | "gone" | "fixed" {
+  return db.transaction((tx) => {
+    const night = getNight(tx, date);
+    const there =
+      choice.kind !== "dinner" ||
+      getRecipe(tx, choice.recipeId)?.createdAt.getTime() === choice.made;
+    const already =
+      (night?.plannedKind ?? null) === choice.kind &&
+      (choice.kind !== "dinner" ||
+        (there && night?.plannedRecipeId === choice.recipeId));
+    if (already) return "saved";
+    if (was !== planWas(tx, date)) return "stale";
+    if (!there) return "gone";
+    if (date < today || night?.locked || night?.actualKind) return "fixed";
+    if (choice.kind === null) dropDinner(tx, date);
+    else planNight(tx, date, choice);
+    return "saved";
   });
 }
 

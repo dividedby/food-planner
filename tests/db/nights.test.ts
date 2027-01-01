@@ -1,19 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { checkOff, clearDinner, getLines } from "@/lib/db/list";
 import {
+  changePlan,
   cookedIt,
   dropDinner,
   dropDisplaced,
   getNight,
+  listNights,
   moveDisplaced,
   planNight,
+  planWas,
   rateNight,
   recordActual,
   setBadge,
   setLocked,
   swapNights,
 } from "@/lib/db/nights";
-import { addChange, correctOriginal, deleteRecipe } from "@/lib/db/recipes";
+import {
+  addChange,
+  correctOriginal,
+  deleteRecipe,
+  getRecipe,
+} from "@/lib/db/recipes";
 import { NOW, saveToast, TODAY, testDb } from "./helpers";
 
 const db = testDb();
@@ -263,5 +271,144 @@ describe("nights", () => {
     expect(getNight(db(), TODAY)).toEqual(before);
     expect(getLines(db())).toEqual([]);
     expect(getNight(db(), NEXT)).toBeUndefined();
+  });
+});
+
+describe("changing a night's plan from its page", () => {
+  const dinner = (recipeId: number) => ({
+    kind: "dinner" as const,
+    recipeId,
+    made: getRecipe(db(), recipeId)!.createdAt.getTime(),
+  });
+  const leftovers = { kind: "leftovers" as const };
+  const clear = { kind: null };
+  /** As a form filled in right now would send it. */
+  const change = (
+    to: Parameters<typeof changePlan>[3],
+    date = NEXT,
+    was = planWas(db(), date),
+  ) => changePlan(db(), date, was, to, TODAY);
+
+  it("plans a dinner, then replaces and clears it with its List lines", () => {
+    const first = saveToast(db());
+    const second = saveToast(db());
+
+    expect(change(dinner(first))).toBe("saved");
+    expect(getNight(db(), NEXT)).toMatchObject({
+      plannedRecipeId: first,
+      plannedTitle: "Moon Toast",
+    });
+
+    buy(NEXT, "bread");
+    expect(change(dinner(second))).toBe("saved");
+    expect(getLines(db())).toEqual([]);
+
+    buy(NEXT, "limes");
+    expect(change(leftovers)).toBe("saved");
+    expect(getNight(db(), NEXT)!.plannedKind).toBe("leftovers");
+    expect(getLines(db())).toEqual([]);
+
+    expect(change(dinner(first))).toBe("saved");
+    buy(NEXT, "bread");
+    expect(change(clear)).toBe("saved");
+    expect(getNight(db(), NEXT)!.plannedKind).toBeNull();
+    expect(getLines(db())).toEqual([]);
+  });
+
+  it("can plan today", () => {
+    expect(change({ kind: "eating-out" }, TODAY)).toBe("saved");
+    expect(getNight(db(), TODAY)!.plannedKind).toBe("eating-out");
+  });
+
+  it.each([
+    ["a dinner", () => dinner(1)],
+    ["leftovers", () => leftovers],
+    ["clearing", () => clear],
+  ])("takes %s tapped twice as saved", (_, choice) => {
+    saveToast(db());
+    planNight(db(), NEXT, { kind: "eating-out" });
+    const was = planWas(db(), NEXT);
+    expect(change(choice(), NEXT, was)).toBe("saved");
+    const after = getNight(db(), NEXT);
+
+    expect(change(choice(), NEXT, was)).toBe("saved");
+    expect(getNight(db(), NEXT)).toEqual(after);
+  });
+
+  it("refuses a form from before the night changed", () => {
+    const id = saveToast(db());
+    const was = planWas(db(), NEXT);
+    planNight(db(), NEXT, { kind: "eating-out" });
+
+    expect(change(dinner(id), NEXT, was)).toBe("stale");
+    expect(change(clear, NEXT, was)).toBe("stale");
+    expect(getNight(db(), NEXT)!.plannedKind).toBe("eating-out");
+  });
+
+  it("refuses a recipe that has been deleted", () => {
+    const id = saveToast(db());
+    const choice = dinner(id);
+    deleteRecipe(db(), id, TODAY);
+
+    expect(change(choice)).toBe("gone");
+    expect(getNight(db(), NEXT)).toBeUndefined();
+  });
+
+  it("refuses an id that now belongs to another recipe", () => {
+    const id = saveToast(db());
+    const old = { ...dinner(id), made: 1 };
+
+    expect(change(old)).toBe("gone");
+    expect(getNight(db(), NEXT)).toBeUndefined();
+
+    // Also when that other recipe is what's planned now.
+    planNight(db(), NEXT, { kind: "dinner", recipeId: id });
+    expect(change(old)).toBe("gone");
+  });
+
+  it("calls a form stale when the planned recipe's id was reused", () => {
+    const id = saveToast(db());
+    planNight(db(), NEXT, { kind: "dinner", recipeId: id });
+    const [kind, shownId, made] = planWas(db(), NEXT).split(" ");
+
+    const was = [kind, shownId, Number(made) - 1].join(" ");
+
+    expect(change(leftovers, NEXT, was)).toBe("stale");
+    expect(getNight(db(), NEXT)!.plannedKind).toBe("dinner");
+  });
+
+  it.each([
+    ["locked", () => setLocked(db(), NEXT, true)],
+    ["recorded", () => recordActual(db(), NEXT, { kind: "ate-out" })],
+  ])("leaves a %s night as it is", (_, fix) => {
+    const id = saveToast(db());
+    fix();
+    const before = getNight(db(), NEXT);
+
+    for (const choice of [dinner(id), leftovers]) {
+      expect(change(choice)).toBe("fixed");
+    }
+
+    expect(getNight(db(), NEXT)).toEqual(before);
+  });
+
+  it("leaves a past night as it is, and adds no row for it", () => {
+    expect(change(leftovers, PAST)).toBe("fixed");
+    expect(getNight(db(), PAST)).toBeUndefined();
+
+    planToast(PAST);
+    expect(change(clear, PAST)).toBe("fixed");
+    expect(getNight(db(), PAST)!.plannedKind).toBe("dinner");
+  });
+
+  it("lists the nights from one day to another, in order", () => {
+    for (const date of [LATER, PAST, TODAY, "2027-01-03"]) {
+      planNight(db(), date, { kind: "leftovers" });
+    }
+
+    expect(listNights(db(), TODAY, LATER).map((night) => night.date)).toEqual([
+      TODAY,
+      LATER,
+    ]);
   });
 });

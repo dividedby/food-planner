@@ -8,6 +8,8 @@ import { shownCategories, type Category } from "./categories";
 /** A recipe as the Recipes list shows it. */
 export type RecipeRow = {
   id: number;
+  /** Its createdAt in ms, as a deleted recipe's id can be given out again */
+  made: number;
   title: string;
   /** Every id, main first, including any that aren't shown */
   categories: string[];

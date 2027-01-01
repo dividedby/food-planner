@@ -50,3 +50,20 @@ export function gearUse(
 ): GearUse {
   return stored[key] ?? (ASSUMED.includes(key) ? "a-lot" : "ask-first");
 }
+
+/**
+ * "Air fryer: Ask first" for each category that's a piece of gear we'd be asked
+ * about or don't have. Nothing until someone has answered the gear page.
+ */
+export function gearNotes(
+  stored: Record<string, GearUse>,
+  categories: readonly string[],
+) {
+  if (!Object.keys(stored).length) return [];
+  return GEAR_KEYS.filter((key) => categories.includes(key)).flatMap((key) => {
+    const use = gearUse(stored, key);
+    return use === "ask-first" || use === "dont-have"
+      ? [`${GEAR[key]}: ${USES[use]}`]
+      : [];
+  });
+}
