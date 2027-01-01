@@ -22,6 +22,51 @@ describe("screen", () => {
     ["poultry", "schmaltz, quail, goose, cornish hen"],
     ["meat", "venison, bison, rabbit, meatballs, mutton"],
     ["alcohol", "rum, vodka, bourbon, marsala, sake, liqueur, stout, brandy"],
+    [
+      "milk",
+      "buttered, milkfat, butterfat, romano, skyr, chevre, grilled cheese",
+    ],
+    [
+      "milk",
+      "nachos, scalloped potatoes, mac n cheese, beurre blanc, kraft singles",
+    ],
+    [
+      "milk",
+      "creamcheese, cream chese, icecream, chedder, cheder, yogert, yougurt",
+    ],
+    ["milk", "parmesian, mozzarela, ricota, buter, fetta, provalone"],
+    [
+      "egg",
+      "eggwash, shakshuka, huevos, strata, hellmann's, mayonise, holandaise",
+    ],
+    [
+      "fish",
+      "codfish, saltfish, swai, basa, anchovie, anchovey, samon, nicoise",
+    ],
+    ["fish", "worstershire, worcester sauce, worchester sauce, lea & perrins"],
+    ["shellfish", "shirmp, shimp, scollops, scalops, mussles, crab rangoon"],
+    ["tree-nut", "amonds, allmonds, cashues, pistachos, pistacios, wallnuts"],
+    ["tree-nut", "hazlenuts, pecons, macademia, almondy, rocky road"],
+    ["peanut", "penuts, peanutts, reese's, reeses, snickers, nutter butters"],
+    [
+      "wheat",
+      "floured, toast, wholewheat, shortcake, lavash, crostini, bruschetta",
+    ],
+    ["wheat", "panini, shake 'n bake, kit kats, twix, cheez-its, tabbouleh"],
+    ["wheat", "cous cous, spagetti, fettucine, breadcrums, croisant, gnochi"],
+    ["soy", "soysauce, beancurd, toufu, kikkoman, general tso"],
+    ["sesame", "houmous, seasame, bibimbap, tahinni"],
+    [
+      "gluten",
+      "cornflakes, corn flakes, rice krispies, guinness, marmite, ipa",
+    ],
+    [
+      "milk",
+      "mac 'n' cheese, jalape\u00f1o poppers, enchiladas, doritos, cheetos",
+    ],
+    ["wheat", "mac n cheese, crusty loaf, the crust, sliders, pb&j"],
+    ["egg", "ceaser dressing"],
+    ["milk", "mexican blend"],
   ])("knows other names for %s", (tag, names) => {
     for (const name of names.split(", ")) {
       expect([name, [...found(name)]]).toEqual([
@@ -44,6 +89,9 @@ describe("screen", () => {
     "Check with a meat thermometer and lift with a fish spatula",
     "Spread on a cookie sheet with a butter knife",
     "sushi rice and swiss chard",
+    "corn nuts, cream of rice, milk thistle, sunflower butter",
+    "hen of the woods, chicken of the woods, beef tomatoes",
+    "egg plant, nut meg",
   ])("finds nothing in %j", (text) => {
     expect([...found(text)]).toEqual([]);
   });
@@ -68,6 +116,18 @@ describe("screen", () => {
     ["potato salad", "egg"],
   ])("reads %j", (text, tag) => {
     expect(found(text)).toContain(tag);
+  });
+
+  it.each([
+    ["one long word", "a".repeat(50_000)],
+    ["spaces", `and${" ".repeat(50_000)}x`],
+    ["hyphens", "a-".repeat(25_000)],
+  ])("returns quickly for a lot of %s", (_, text) => {
+    const started = performance.now();
+
+    screen(text);
+
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it("takes the longest name, not the words inside it", () => {

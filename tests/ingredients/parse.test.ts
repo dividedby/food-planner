@@ -512,6 +512,92 @@ describe("common lines", () => {
   });
 });
 
+describe("everyday lines", () => {
+  it.each([
+    ["2 cups jasmine rice", "jasmine-rice"],
+    ["1 cup low-fat milk", "low-fat-milk"],
+    ["1 (14 oz) can full-fat coconut milk", "coconut-milk"],
+    ["1/2 cup dry white wine", "white-wine"],
+    ["1/2 cup slivered almonds", "almond"],
+    ["1 cup roasted peanuts", "peanut"],
+    ["1 cup salted roasted cashews", "cashew"],
+    ["1/2 cup unsalted peanuts", "peanut"],
+    ["1 lb raw shrimp", "shrimp"],
+    ["1 lb baby potatoes", "baby-potato"],
+    ["1 cup red lentils", "red-lentil"],
+    ["1 cup dry breadcrumbs", "breadcrumbs"],
+    ["1 cup Italian breadcrumbs", "italian-breadcrumbs"],
+    ["1 cup bean sprouts", "bean-sprout"],
+    ["4 English muffins", "english-muffin"],
+    ["1 lb extra lean ground beef", "ground-beef"],
+    ["1 lb sweet Italian sausage", "italian-sausage"],
+    ["1 lb pork sausage", "pork-sausage"],
+    ["1 cup unsweetened almond milk", "almond-milk"],
+    ["1 white onion", "white-onion"],
+    ["1 sweet onion", "sweet-onion"],
+    ["1 yellow bell pepper", "yellow-bell-pepper"],
+    ["1/4 cup dark brown sugar", "brown-sugar"],
+    ["2 tbsp neutral oil", "oil"],
+    ["1 can cannellini beans", "white-beans"],
+    ["1 cup arborio rice", "arborio-rice"],
+    ["1 cup quick oats", "rolled-oats"],
+    ["French bread, sliced", "bread"],
+    ["1 baguette", "baguette"],
+    ["1 English cucumber", "cucumber"],
+    ["1 lb red potatoes", "red-potato"],
+    ["8 oz sugar snap peas", "snap-pea"],
+    ["8 oz shiitake mushrooms", "shiitake-mushroom"],
+    ["2 portobello mushrooms", "portobello-mushroom"],
+    ["2 poblano peppers", "poblano-pepper"],
+    ["1 serrano pepper", "serrano-pepper"],
+    ["1 head napa cabbage", "napa-cabbage"],
+    ["1 lb baby bok choy", "bok-choy"],
+    ["1 spaghetti squash", "spaghetti-squash"],
+    ["8 whole wheat tortillas", "whole-wheat-tortilla"],
+    ["4 oz pepper jack cheese", "pepper-jack"],
+    ["4 slices Swiss cheese", "swiss-cheese"],
+    ["2 oz blue cheese", "blue-cheese"],
+    ["1/2 cup walnut halves", "walnut"],
+    ["1 tbsp black sesame seeds", "sesame-seed"],
+    ["1/4 cup golden raisins", "raisin"],
+    ["1/2 cup dried cranberries", "dried-cranberry"],
+    ["1 cup boiling water", "water"],
+    ["1 tbsp chia seeds", "chia-seed"],
+    ["1 cup mini chocolate chips", "chocolate-chips"],
+    ["1 can fire-roasted diced tomatoes", "diced-tomatoes"],
+    ["1 cup tomato puree", "tomato-puree"],
+    ["1 lb large tail-on shrimp", "shrimp"],
+    ["1 lime, cut into wedges", "lime"],
+    ["1 lb 80/20 ground beef", "ground-beef"],
+    ["8 oz sharp white cheddar, shredded", "sharp-cheddar"],
+    ["1/4 cup sweet chili sauce", "sweet-chili-sauce"],
+    ["1 tbsp chili crisp", "chili-crisp"],
+    ["1 cup frozen broccoli", "frozen-broccoli"],
+    ["1 can no salt added black beans", "black-beans"],
+    ["1 cup brown lentils", "lentil"],
+    ["1/2 cup queso fresco", "queso-fresco"],
+    ["1/2 cup cotija cheese", "cotija"],
+    ["1 large zucchini, sliced into half moons", "zucchini"],
+    ["14 oz extra-firm tofu, pressed", "extra-firm-tofu"],
+  ])("reads %s as %s", (line, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(ids(parsed)).toEqual([food]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  // A bought roast may be seasoned with anything, and raw sugar is its own.
+  it.each([
+    "2 cups roasted chicken",
+    "1 lb roasted turkey",
+    "1 cup dry roasted peanuts",
+    "1 cup raw sugar",
+    "1 cup reduced fat sour cream",
+  ])("still does not claim to know %s", (line) => {
+    expect(parseIngredient(line).recognised).toBe(false);
+  });
+});
+
 describe("long and hostile lines", () => {
   it.each([
     ["words", "flour ".repeat(2000)],

@@ -29,6 +29,9 @@ const EITHER_END = [
   ..."deveined shelled stemmed washed torn zested juiced".split(" "),
   ..."shaved flaked cooked uncooked optional organic warmed".split(" "),
   "undrained",
+  ..."slivered salted unsalted".split(" "),
+  "full fat",
+  "no salt added",
   ..."large small medium jumbo big".split(" "),
   "extra large",
 ];
@@ -68,6 +71,7 @@ const BACK = new Set([
   "pounded",
   "separated",
   "patted dry",
+  "pressed",
   "room temperature",
   "at room temperature",
   "juice only",
@@ -76,8 +80,11 @@ const BACK = new Set([
   "juice and zest",
 ]);
 // Set aside only for these groups: "fresh" pasta and "seeded" bread are
-// different foods.
+// different foods, and a bought roast or "raw" sugar isn't the plain one.
 const LIMITED = new Map<string, Group[]>([
+  ["roasted", ["produce", "spices", "other"]],
+  ["raw", ["produce", "herbs", "meat", "seafood"]],
+  ["tail on", ["seafood"]],
   ["fresh", ["produce", "herbs", "meat", "seafood"]],
   ["ripe", ["produce"]],
   ["seeded", ["produce"]],
@@ -93,7 +100,7 @@ const LIMITED = new Map<string, Group[]>([
 const LONGEST_PHRASE = 6;
 const CUT_VERBS = new Set(["cut", "sliced", "chopped", "diced", "torn"]);
 const CUT =
-  /^(?:cut|sliced|chopped|diced|torn) (?:into|in) (?:(?:\d+ \d+\/\d+|\d+\/\d+|\d+) inch |thin |thick |small |large |bite sized )*(?:pieces|cubes|chunks|strips|slices|rounds|wedges|florets|half|halves|quarters)$/;
+  /^(?:cut|sliced|chopped|diced|torn) (?:into|in) (?:(?:\d+ \d+\/\d+|\d+\/\d+|\d+) inch |thin |thick |small |large |bite sized )*(?:pieces|cubes|chunks|strips|slices|rounds|wedges|florets|half moons|half|halves|quarters)$/;
 
 const LEAD_INS = [
   "juice and zest of",

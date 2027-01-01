@@ -4,7 +4,7 @@
 import type { RecipeBody } from "../db/schema";
 import { getFood, parseIngredient } from "../ingredients";
 import type { FoodId } from "../ingredients/foods";
-import { ALLERGEN_FOODS, covers } from "./families";
+import { ALLERGEN_FOODS, covers, mayHold } from "./families";
 import { screen, wordsOf, type Find } from "./screen";
 import {
   ALLERGENS,
@@ -74,8 +74,12 @@ function contains(rule: Rule, { food, tags }: Find): Strength {
   if (food && rule.food && covers(rule.food, food)) return "has";
   if (rule.tag && tags.may.has(rule.tag)) return "may";
   if (!rule.food || rule.kind !== "allergy") return;
-  // A made food could hold anything, and "onion" may be the red one.
-  return tags.made || (food && covers(food, rule.food)) ? "may" : undefined;
+  // A made food could hold anything, "onion" may be the red one, and "oil" may
+  // be olive oil.
+  const could =
+    tags.made ||
+    (food && (covers(food, rule.food) || mayHold(rule.food, food)));
+  return could ? "may" : undefined;
 }
 
 function strongest(rule: Rule, finds: Find[]): Strength {
@@ -84,7 +88,14 @@ function strongest(rule: Rule, finds: Find[]): Strength {
   return found.includes("may") ? "may" : undefined;
 }
 
-const OPTIONAL = /\b(optional|if desired|if you like)\b/i;
+// Only when the whole line is: "butter, plus more if desired" isn't.
+const OPTIONAL = [
+  /^\s*optional\b/i,
+  /^[^,(]*\boptional\s*$/i,
+  /[,(]\s*(optional|if desired|if you like)\s*(\)\s*)?$/i,
+];
+const isOptional = (text: string) =>
+  !/\bplus\b/i.test(text) && OPTIONAL.some((pattern) => pattern.test(text));
 
 function readLine({ id, text }: { id: string; text: string }) {
   const { foods, join, recognised } = parseIngredient(text);
@@ -95,11 +106,12 @@ function readLine({ id, text }: { id: string; text: string }) {
   );
   return {
     where: { type: "ingredient", id } as Where,
-    // The reader vouches for a recognised line. Any other is searched whole.
-    finds: recognised ? known : [...known, ...screen(text)],
+    known,
+    // Searched whole as well: "coconut and milk" reads as coconut milk.
+    finds: [...known, ...screen(text)],
     recognised,
     choice: recognised && join === "or",
-    optional: OPTIONAL.test(text),
+    optional: isOptional(text),
   };
 }
 
@@ -109,7 +121,7 @@ function lineHit(rule: Rule, line: Line): Hit[] {
   const found = strongest(rule, line.finds);
   if (!found) return [];
   const some =
-    line.choice && line.finds.some((find) => contains(rule, find) !== found);
+    line.choice && line.known.some((find) => contains(rule, find) !== found);
   return [
     {
       rule: rule.key,
@@ -204,8 +216,10 @@ export function checkRecipe(
 
   const hits = rules.flatMap((rule) => {
     const listed = lines.flatMap((line) => lineHit(rule, line));
-    // A mention adds nothing unless it is surer than the ingredient lines.
-    const surest = Math.max(0, ...listed.map((hit) => RANK[hit.level]));
+    // A mention adds nothing unless it is surer than the ingredient lines that
+    // are sure to be used.
+    const used = listed.filter((hit) => !hit.optional && !hit.choiceOnly);
+    const surest = Math.max(0, ...used.map((hit) => RANK[hit.level]));
     const mentioned = prose.flatMap(({ where, finds }): Hit[] => {
       const [level] = finds
         .flatMap((find) => mention(rule, find, short))

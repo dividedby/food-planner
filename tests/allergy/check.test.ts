@@ -264,7 +264,9 @@ describe("titles, steps and notes", () => {
     (line, step, rule) => {
       const parts = { lines: [line], steps: [step] };
 
-      expect(check(parts, rule).hits).toEqual([]);
+      const { hits } = check(parts, rule);
+
+      expect(hits.filter((hit) => hit.where.type === "step")).toEqual([]);
     },
   );
 
@@ -441,4 +443,263 @@ describe("draftStatus", () => {
       }
     },
   );
+});
+
+describe("names stop at punctuation", () => {
+  it.each([
+    ["Combine the potato, flour, and salt.", "allergen:wheat"],
+    ["Add the rice, milk and sugar to a pan.", "allergen:milk"],
+    ["Melt the cocoa, butter and sugar.", "allergen:milk"],
+    ["Stir in the apple; butter the top.", "allergen:milk"],
+    ["Mix the corn, flour and water.", "allergen:wheat"],
+    ["Pour in the ginger, beer and broth.", "allergen:gluten"],
+    ["Add the red wine, vinegar and sugar.", "group:alcohol"],
+    ["Layer turkey, bacon and tomato.", "group:pork"],
+    ["Add the butter. Lettuce goes on last.", "allergen:milk"],
+    ["Rinse the rice! Milk comes later.", "allergen:milk"],
+    ["Warm the coconut (milk goes in after)", "allergen:milk"],
+    ["Soak the coconut/milk mixture.", "allergen:milk"],
+    ["Potato - flour the board.", "allergen:wheat"],
+    ["Potato\u2014flour, then water.", "allergen:wheat"],
+    ["Potato\nflour", "allergen:wheat"],
+    ["Top with half/half.", "allergen:milk"],
+  ] as const)("in %j", (step, rule) => {
+    expect(status({ lines: ["1 cup rice"], steps: [step] }, rule)).toBe(
+      "blocked",
+    );
+  });
+
+  it.each([
+    ["1 cup coconut and milk", "allergen:milk"],
+    ["2 tbsp almond and butter", "allergen:milk"],
+    ["1 cup oat and milk", "allergen:milk"],
+    ["1 cup rice and flour", "allergen:wheat"],
+  ] as const)("and doesn't join the words in %j", (line, rule) => {
+    expect(check({ lines: [line] }, rule).hits[0]?.level).toBe("has");
+  });
+});
+
+describe("an allergy to one food, in words the catalog doesn't have", () => {
+  it.each([
+    ["food:shrimp", "Added mixed seafood"],
+    ["food:cashew", "Stirred in some korma"],
+    ["food:almond", "Topped with marzipan"],
+    ["food:garlic", "Served with aioli"],
+    ["food:beef", "We added more meat"],
+    ["food:cashew", "Used nut butter"],
+  ] as const)("%s may be in %j", (rule, note) => {
+    const parts = { lines: ["1 cup rice"], notes: [note] };
+
+    expect(summary(check(parts, rule))).toEqual([`${rule} maybe n1`]);
+  });
+
+  it.each([
+    ["food:shrimp", "Added a trout."],
+    ["food:shrimp", "Served with a rice cake."],
+    ["food:garlic", "Fish out the bay leaf."],
+  ] as const)("%s isn't in %j", (rule, step) => {
+    const parts = { lines: ["1 cup rice"], steps: [step] };
+
+    expect(check(parts, rule).hits).toEqual([]);
+  });
+});
+
+describe("a mention beside an unsure ingredient line", () => {
+  it.each([
+    ["1/4 cup parmesan (optional)", "Stir in the cream and cheddar."],
+    ["1 tbsp butter or olive oil", "Stir in the cream cheese."],
+  ])("is kept beside %j", (line, step) => {
+    const result = check({ lines: [line], steps: [step] }, "allergen:milk");
+
+    expect(result.hits.map((hit) => hit.level)).toEqual(["has", "mention"]);
+  });
+});
+
+describe("optional", () => {
+  it.each([
+    "1/2 cup walnuts (optional)",
+    "1/2 cup walnuts, optional",
+    "1/2 cup walnuts optional",
+    "Optional: chopped walnuts",
+    "walnuts, if you like",
+  ])("is the whole of %j", (line) => {
+    expect(
+      check({ lines: [line] }, "allergen:tree-nut").hits[0]?.optional,
+    ).toBe(true);
+  });
+
+  it.each([
+    ["2 tbsp butter, plus more if desired", "allergen:milk"],
+    ["1 cup milk, plus extra if you like", "allergen:milk"],
+    ["1 cup milk, plus extra, if desired", "allergen:milk"],
+    ["1 cup peanuts, salted if desired", "allergen:peanut"],
+    ["1 cup milk, chives optional", "allergen:milk"],
+    ["1 cup flour (optional: 1 tbsp sesame seeds)", "allergen:wheat"],
+  ] as const)("is only part of %j", (line, rule) => {
+    expect(check({ lines: [line] }, rule).hits[0]?.optional).toBeUndefined();
+  });
+});
+
+describe("words that aren't food here", () => {
+  it.each([
+    "Form into walnut-sized balls.",
+    "Cut into pea-size pieces.",
+    "Shape into egg sized patties.",
+    "Mash to the size of a walnut.",
+    "Fish out the bay leaves.",
+    "Cream together until fluffy.",
+    "Toast the cumin seeds.",
+    "Toast until golden, then cool.",
+    "Add the spices and toast briefly.",
+    "Use an ice cream scoop.",
+    "Use a cheese grater and a waffle iron.",
+    "Knead in a bread machine, then use a bread knife.",
+    "Boil water in the pasta pot and set an egg timer.",
+    "Spread with a butter knife.",
+    "Strain through a nut milk bag.",
+    "Add a speck of salt.",
+    "Chuck it all in the pot.",
+    "Cook until golden, not chocolate brown.",
+  ])("%j", (step) => {
+    const result = checkRecipe(
+      recipe({ lines: ["1 cup rice"], steps: [step] }),
+      allergic(
+        "allergen:milk",
+        "allergen:egg",
+        "allergen:fish",
+        "allergen:tree-nut",
+        "allergen:wheat",
+      ),
+    );
+
+    expect(result.hits).toEqual([]);
+  });
+
+  it.each([
+    ["Cream the butter and sugar.", "allergen:milk"],
+    ["Toast the bread.", "allergen:wheat"],
+    ["Serve the French toast the next day.", "allergen:wheat"],
+    ["Fish out the shrimp.", "allergen:shellfish"],
+  ] as const)("but %j still counts", (step, rule) => {
+    expect(status({ lines: ["1 cup rice"], steps: [step] }, rule)).toBe(
+      "blocked",
+    );
+  });
+});
+
+describe("what is in the food", () => {
+  it.each([
+    ["8 corn tortillas", "allergen:wheat", "maybe"],
+    ["1 tbsp vinegar", "allergen:gluten", "maybe"],
+    ["1 cup mixed nuts", "allergen:peanut", "has"],
+    ["1 tbsp fish sauce", "allergen:wheat", "maybe"],
+    ["1 cup orzo", "allergen:egg", "maybe"],
+    ["1 can canned tuna", "allergen:milk", "maybe"],
+    ["6 chicken nuggets", "allergen:sesame", "maybe"],
+    ["6 fish sticks", "allergen:sesame", "maybe"],
+    ["8 oz imitation crab", "allergen:egg", "has"],
+    ["2 tbsp hazelnut spread", "allergen:soy", "has"],
+    ["2 tbsp hoisin sauce", "allergen:sesame", "has"],
+    ["1 can chicken noodle soup", "allergen:egg", "has"],
+    ["1 cup yogurt", "group:pork", "maybe"],
+    ["1 cup yogurt", "group:beef", "maybe"],
+    ["2 english muffins", "allergen:wheat", "has"],
+    ["4 soft buns", "allergen:sesame", "maybe"],
+  ] as const)("%j, for %s: %s", (line, rule, level) => {
+    expect(check({ lines: [line] }, rule).hits[0]?.level).toBe(level);
+  });
+
+  it.each([
+    ["cooking spray", "allergen:wheat"],
+    ["cooking spray", "allergen:milk"],
+    ["1 tbsp mustard", "allergen:wheat"],
+    ["1 cup frozen vegetables", "allergen:soy"],
+    ["2 oz blue cheese", "allergen:gluten"],
+  ] as const)("%j is clear for %s", (line, rule) => {
+    expect(check({ lines: [line] }, rule).hits).toEqual([]);
+  });
+});
+
+describe("food families", () => {
+  it.each([
+    ["grape", "1/4 cup raisins"],
+    ["grape", "1 cup red wine"],
+    ["grape", "1 cup white wine"],
+    ["grape", "2 tbsp sherry"],
+    ["grape", "2 tbsp red wine vinegar"],
+    ["grape", "2 tbsp balsamic vinegar"],
+    ["grape", "2 tbsp jelly"],
+    ["grape", "2 tbsp jam"],
+    ["corn", "1 cup powdered sugar"],
+    ["corn", "1 tsp baking powder"],
+    ["corn", "2 tbsp cornstarch"],
+    ["corn", "1/2 cup grits"],
+    ["corn", "1 cup polenta"],
+    ["barley", "1 bottle beer"],
+    ["cilantro", "1 tsp ground coriander"],
+    ["coriander", "1/4 cup cilantro"],
+    ["bell-pepper", "1 tsp paprika"],
+    ["bell-pepper", "1 tsp smoked paprika"],
+    ["chickpea", "1 cup hummus"],
+    ["avocado", "1 cup guacamole"],
+    ["cucumber", "2 pickles"],
+    ["cucumber", "1 tbsp pickle relish"],
+    ["anchovy", "1 tbsp fish sauce"],
+    ["gelatin", "1 cup marshmallows"],
+    ["bean", "1 can chickpeas"],
+    ["bean", "1 cup red lentils"],
+  ])("avoiding %s covers %j", (food, line) => {
+    const rule = `food:${food}` as RuleKey;
+
+    const result = checkRecipe(recipe({ lines: [line] }), avoiding(rule));
+
+    expect(summary(result)).toEqual([`${rule} has i1`]);
+  });
+
+  it.each([
+    ["food:olive", "2 tbsp olive oil"],
+    ["food:corn", "2 tbsp vegetable oil"],
+    ["food:cheddar", "1 cup shredded cheese"],
+    ["food:sunflower-seed", "2 tbsp vegetable oil"],
+    ["food:chili-powder", "1 tsp cayenne"],
+  ] as const)("an allergy to %s asks about %j", (rule, line) => {
+    expect(summary(check({ lines: [line] }, rule))).toEqual([
+      `${rule} maybe i1`,
+    ]);
+    expect(checkRecipe(recipe({ lines: [line] }), avoiding(rule)).hits).toEqual(
+      [],
+    );
+  });
+});
+
+describe("a food allergy and made foods", () => {
+  it.each([
+    "2 tbsp butter",
+    "1 cup milk",
+    "1/2 cup heavy cream",
+    "8 oz mozzarella",
+    "2 tbsp olive oil",
+    "1 tbsp white vinegar",
+    "1 tsp vanilla",
+    "8 oz spaghetti",
+    "1 block firm tofu",
+    "1 tbsp lard",
+    "1 can diced tomatoes",
+    "1 can canned corn",
+  ])("doesn't guess at %j", (line) => {
+    expect(check({ lines: [line] }, "food:garlic").hits).toEqual([]);
+  });
+
+  it.each([
+    "1 jar pasta sauce",
+    "1 can tomato soup",
+    "1 packet taco seasoning",
+    "1 lb sausage",
+    "4 hamburger buns",
+    "1 frozen pizza",
+  ])("does guess at %j", (line) => {
+    expect(summary(check({ lines: [line] }, "food:garlic"))).toEqual([
+      "food:garlic maybe i1",
+    ]);
+  });
 });
