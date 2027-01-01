@@ -5,6 +5,7 @@ import { rowWarning } from "../allergy/words";
 import { recipeStock } from "../kitchen/stock";
 import type { RecipeRow } from "../recipes/browse";
 import { categoryIds, withCategories } from "../recipes/categories";
+import { describeChanges } from "../recipes/changes";
 import {
   applyChanges,
   fits,
@@ -14,6 +15,7 @@ import {
 } from "../recipes/our-version";
 import { shownSize, sizedLine } from "../recipes/size";
 import { addressKey } from "../recipes/url";
+import { listCategories } from "./categories";
 import type { Db } from "./client";
 import { getAllergies, getFoodsToAvoid } from "./household";
 import { getKitchen } from "./kitchen";
@@ -128,6 +130,24 @@ export function requireRecipe(db: Db, id: number) {
 
 export function getChanges(db: Db, recipeId: number) {
   return db.select().from(changes).where(eq(changes.recipeId, recipeId)).all();
+}
+
+/** The changes noted for a night with the recipe cooked then, in words. */
+export function nightChanges(
+  db: Db,
+  { date, actualRecipeId }: { date: string; actualRecipeId: number | null },
+) {
+  if (!actualRecipeId) return [];
+  const { title, original } = requireRecipe(db, actualRecipeId);
+  const all = getChanges(db, actualRecipeId);
+  const noted = new Set(
+    all.filter((one) => one.nightDate === date).map((one) => one.id),
+  );
+  return describeChanges(
+    { title, body: original },
+    all,
+    listCategories(db),
+  ).filter((one) => noted.has(one.id));
 }
 
 export function getOurVersion(db: Db, id: number) {

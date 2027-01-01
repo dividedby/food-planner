@@ -3,18 +3,21 @@
 
 import Link from "next/link";
 import kitchen from "@/app/kitchen/kitchen.module.css";
+import { OurChanges } from "@/app/recipes/[id]/OurChanges";
 import list from "@/app/recipes/recipes.module.css";
 import { Hearts } from "@/components/Hearts";
 import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickyNote } from "@/components/StickyNote";
 import { getDb } from "@/lib/db/client";
+import { getLeft } from "@/lib/db/left";
 import {
   nextOpenNight,
   opensOnUndo,
   undoWas,
   type getNight,
 } from "@/lib/db/nights";
+import { getRecipe, nightChanges } from "@/lib/db/recipes";
 import { RATINGS } from "@/lib/rating";
 import type { RecipeRow } from "@/lib/recipes/browse";
 import { duration } from "@/lib/recipes/categories";
@@ -54,6 +57,10 @@ export function Recorded({
     missed && !night.displaced
       ? nextOpenNight(getDb(), date, today)
       : undefined;
+  // One of our recipes that was cooked, while it's still saved.
+  const cooked = night.actualMeal && night.actualRecipeId;
+  const recipe = cooked ? getRecipe(getDb(), cooked) : undefined;
+  const toAsk = Boolean(getLeft(getDb(), date, {}, today)?.rows.length);
 
   return (
     <>
@@ -68,6 +75,11 @@ export function Recorded({
               className={list.link}
             >
               See the recipe
+            </Link>
+          )}
+          {toAsk && (
+            <Link href={`/plan/${date}/left`} className={list.link}>
+              Update the kitchen
             </Link>
           )}
         </div>
@@ -93,6 +105,22 @@ export function Recorded({
       <PrimaryButton href={`/plan/${date}/rate`}>
         {answered ? "Change the rating" : "Rate it"}
       </PrimaryButton>
+
+      {recipe && (
+        <OurChanges
+          recipeId={recipe.id}
+          made={recipe.createdAt.getTime()}
+          changes={nightChanges(getDb(), night)}
+          heading="What did we change?"
+        >
+          <Link
+            href={`/recipes/${recipe.id}/change?night=${date}`}
+            className={list.link}
+          >
+            Add a change
+          </Link>
+        </OurChanges>
+      )}
 
       {missed && !night.displaced && (
         <section className={list.block} aria-labelledby="missed">
@@ -139,6 +167,7 @@ export function Recorded({
           <p>
             This takes back what we said happened
             {answered ? ", and our answers about it go too." : "."}
+            {night.actualMeal && " The kitchen stays as it is."}
             {missed &&
               night.displaced === "moved" &&
               ` ${missed.title} stays on the night you moved it to.`}

@@ -19,6 +19,9 @@ type Amount = { quantity: number; unit: string | null };
 type Held = { levels: Set<Level>; frozen: Amount[] };
 export type Kitchen = ReadonlyMap<FoodId, Held>;
 
+/** Where a food is had: the shelf rows of `foods` at a level, or their freezings. */
+export type From = { at: "have" | "low" | "freezer"; foods: FoodId[] };
+
 /** One food a line asks for, and how the kitchen has it. */
 export type Food = {
   food: FoodId;
@@ -29,12 +32,23 @@ export type Food = {
   frozen?: Amount[];
   /** What's frozen, when that isn't as much as the line needs. */
   short?: Amount[];
+  /** Left out when no row of the kitchen is what it's had as. */
+  from?: From;
 };
 export type Line =
   /** A line Picnic can't fully read, with a short form of it. */
   | { state: "check"; optional: boolean; words: string }
-  /** `foods` is the one taken of a choice, or all of a pair. */
-  | { state: State; optional: boolean; and: boolean; foods: Food[] };
+  /**
+   * `foods` is the one taken of a choice, or all of a pair. `need` is what the
+   * line asks for, when it's one amount.
+   */
+  | {
+      state: State;
+      optional: boolean;
+      and: boolean;
+      foods: Food[];
+      need?: Need;
+    };
 
 export type RecipeStock = { group: Group; get: FoodId[]; check: string[] };
 
@@ -75,14 +89,21 @@ const METRIC_SLACK = 0.9;
 /** What a line asks for, when it's one amount. A range needs its low end. */
 type Need = { quantity: number; unit: string | null };
 
+/** An amount in another unit, when the two add up. */
+export function inUnit({ quantity, unit }: Amount, to: string | null) {
+  if (unit === to) return quantity;
+  if (unit && to && OUNCES[unit] && OUNCES[to]) {
+    return (quantity * OUNCES[unit]) / OUNCES[to];
+  }
+}
+
 /** False when any freezing can't be compared with what's needed. */
 function isShort(frozen: Amount[], need: Need) {
   let total = 0;
-  for (const { quantity, unit } of frozen) {
-    if (unit === need.unit) total += quantity;
-    else if (unit && need.unit && OUNCES[unit] && OUNCES[need.unit]) {
-      total += (quantity * OUNCES[unit]) / OUNCES[need.unit];
-    } else return false;
+  for (const row of frozen) {
+    const quantity = inUnit(row, need.unit);
+    if (quantity === undefined) return false;
+    total += quantity;
   }
   const slack = need.unit === "g" || need.unit === "kg" ? METRIC_SLACK : 1;
   return total < need.quantity * slack - 1e-9;
@@ -113,9 +134,13 @@ function stockOfFood(kitchen: Kitchen, food: FoodId, need?: Need): Food {
   const all = [food, ...others];
   const at = (id: FoodId, level: Level) => kitchen.get(id)?.levels.has(level);
 
-  if (at(food, "have")) return had("have");
+  if (at(food, "have")) {
+    return had("have", { from: { at: "have", foods: [food] } });
+  }
   const stoodIn = others.filter((id) => at(id, "have"));
-  if (stoodIn.length) return had("have", { stoodIn });
+  if (stoodIn.length) {
+    return had("have", { stoodIn, from: { at: "have", foods: stoodIn } });
+  }
 
   const iced = all.filter((id) => kitchen.get(id)?.frozen.length);
   let short: Amount[] | undefined;
@@ -125,17 +150,25 @@ function stockOfFood(kitchen: Kitchen, food: FoodId, need?: Need): Food {
       return had("have", {
         stoodIn: iced.includes(food) ? [] : iced,
         frozen: addUp(rows),
+        from: { at: "freezer", foods: iced },
       });
     }
     short = addUp(rows);
   }
 
-  if (all.some((id) => at(id, "low"))) return had("low", { short });
+  const low = all.filter((id) => at(id, "low"));
+  if (low.length) {
+    const foods = low.includes(food) ? [food] : low;
+    return had("low", { short, from: { at: "low", foods } });
+  }
   // A staple with a row of its own, or its group's, goes by that.
   if (STAPLES.has(food) && !groupOf(food).some((id) => kitchen.has(id))) {
     return had("have");
   }
-  return had("buy", { short });
+  return had("buy", {
+    short,
+    from: short && { at: "freezer", foods: iced },
+  });
 }
 
 // Reading a line is most of the cost of the Recipes list, which reads every
@@ -202,7 +235,7 @@ export function lineStock(kitchen: Kitchen, text: string): Line | undefined {
     (worst, one) => (RANK[one.state] > RANK[worst] ? one.state : worst),
     "have",
   );
-  return { state, optional, and: join === "and", foods: taken };
+  return { state, optional, and: join === "and", foods: taken, need };
 }
 
 /** "limes", "milk" */

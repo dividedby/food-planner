@@ -5,10 +5,19 @@ import { redirect, RedirectType } from "next/navigation";
 import { isBadge } from "@/lib/badges";
 import { getDb } from "@/lib/db/client";
 import {
+  getLeft,
+  offering,
+  offerLeft,
+  saveLeft,
+  type LeftAnswer,
+} from "@/lib/db/left";
+import {
   answerDisplaced,
   changePlan,
   getNight,
+  leftOut,
   moveNight,
+  recordedWas,
   recordNight,
   saveAnswers,
   setBadge,
@@ -17,11 +26,14 @@ import {
   type PlanChoice,
   type RecordChoice,
 } from "@/lib/db/nights";
+import { frozenDayProblem, isQuantity, isUnit } from "@/lib/kitchen/freezer";
+import { LEVELS } from "@/lib/kitchen/items";
 import { RATINGS } from "@/lib/rating";
 import { MAX } from "@/lib/recipes/categories";
 import { visible, whole, type FormState } from "@/lib/recipes/form";
 import { today } from "@/lib/today";
-import { isPlanDay } from "@/lib/week";
+import { addDays, isPlanDay } from "@/lib/week";
+import { readWas, readWasFrozen } from "../kitchen/was";
 import { asks, EASE } from "./said";
 
 // The shapes `planWas` and a recipe's button send.
@@ -152,7 +164,9 @@ function toNight(date: string, did: string): never {
   redirect(`/plan/${date}?did=${did}&at=${Date.now()}`, RedirectType.replace);
 }
 
-function readRecipe(value: unknown): RecordChoice | undefined {
+function readRecipe(
+  value: unknown,
+): Extract<RecordChoice, { kind: "recipe" }> | undefined {
   const found = RECIPE.exec(String(value));
   if (!found) return;
   const [, recipeId, made] = found.map(Number);
@@ -182,18 +196,126 @@ export async function recordMeal(date: string, data: FormData) {
   }
   if (!WAS.test(was) || !choice) redirect("/plan", RedirectType.replace);
 
+  const fresh = !getNight(getDb(), date)?.actualKind;
   const result = recordNight(getDb(), date, was, choice, today());
   revalidateNights();
   if (result === "saved") {
-    // "Made it" goes on to Rate a meal.
-    if (data.has("made")) {
-      redirect(`/plan/${date}/rate`, RedirectType.replace);
-    }
+    if (choice.kind === "recipe") afterCooking(date, fresh);
     toNight(date, "recorded");
   }
   // A night still to come says nothing of how it went.
   if (result === "fixed") redirect(`/plan/${date}`, RedirectType.replace);
   toNight(date, result);
+}
+
+/**
+ * On from recording one of our recipes: What’s left when there's something to
+ * ask, then Rate a meal. `fresh` says the night wasn't recorded before this, and
+ * `picked` is the size picked on the recipe.
+ */
+function afterCooking(date: string, fresh: boolean, picked = ""): never {
+  const db = getDb();
+  const night = getNight(db, date)!;
+  if (fresh) offerLeft(db, night);
+  const asked = Object.fromEntries(new URLSearchParams(picked));
+  const left = getLeft(db, date, asked, today());
+  const out = leftOut(db, date).join(",");
+  const said = out && `out=${out}`;
+  if (left?.rows.length && offering(db, night)) {
+    const query = ["new=1", left.picked, said].filter(Boolean).join("&");
+    redirect(`/plan/${date}/left?${query}`, RedirectType.replace);
+  }
+  redirect(`/plan/${date}/rate${said && `?${said}`}`, RedirectType.replace);
+}
+
+/**
+ * "Cooked it" on a recipe's page. It sends the day the page was shown, so a page
+ * left open past midnight still records that evening.
+ */
+export async function cookTonight(data: FormData) {
+  const date = String(data.get("date"));
+  const was = String(data.get("was"));
+  const choice = readRecipe(data.get("recipe"));
+  if (!isPlanDay(date) || !WAS.test(was) || !choice) {
+    redirect("/recipes", RedirectType.replace);
+  }
+  const page = `/recipes/${choice.recipeId}`;
+  const now = today();
+  if (date > now) redirect(page, RedirectType.replace);
+  if (date < addDays(now, -1)) {
+    redirect(`${page}?did=old&at=${Date.now()}`, RedirectType.replace);
+  }
+
+  const fresh = !getNight(getDb(), date)?.actualKind;
+  const result = recordNight(getDb(), date, was, choice, now);
+  revalidateNights();
+  if (result !== "saved") toNight(date, result);
+  afterCooking(date, fresh, String(data.get("picked") ?? ""));
+}
+
+/** One row of What’s left as it was sent, if it's all there. */
+function readAnswer(data: FormData, id: number): LeftAnswer | undefined {
+  const picked = data.get(`row-${id}`);
+  if (data.has(`was-${id}`)) {
+    const was = readWas(data.get(`was-${id}`));
+    const level = LEVELS.find((one) => one === picked);
+    return was && level && { id, was, level };
+  }
+  const frozen = readWasFrozen(data.get(`frozen-${id}`));
+  if (
+    !frozen ||
+    !isQuantity(frozen.quantity) ||
+    (frozen.unit !== null && !isUnit(frozen.unit)) ||
+    frozenDayProblem(frozen.frozenOn, today())
+  ) {
+    return;
+  }
+  if (picked === "used" || picked === "leave") {
+    return { id, frozen, left: picked };
+  }
+  const left = Number(picked);
+  return isQuantity(left) ? { id, frozen, left } : undefined;
+}
+
+/** "Save" on What’s left. */
+export async function saveWhatsLeft(date: string, data: FormData) {
+  if (typeof date !== "string" || !isPlanDay(date)) {
+    redirect("/plan", RedirectType.replace);
+  }
+  const answers = [...data.keys()].flatMap((name) => {
+    const found = /^(?:was|frozen)-(\d{1,9})$/.exec(name);
+    return found ? [readAnswer(data, Number(found[1]))] : [];
+  });
+  if (!answers.every((answer) => answer !== undefined)) {
+    redirect("/plan", RedirectType.replace);
+  }
+
+  const db = getDb();
+  const picked = new URLSearchParams(String(data.get("picked") ?? ""));
+  const left = getLeft(db, date, Object.fromEntries(picked), today());
+  // Undone, recorded as something else, or too long ago by now.
+  if (!left || data.get("record") !== recordedWas(left.night)) {
+    toNight(date, "stale");
+  }
+  const { saved, kept } = saveLeft(
+    db,
+    left.night,
+    answers,
+    { lines: left.lines, guessed: data.get("guess") === "1" },
+    today(),
+  );
+  revalidateNights();
+  revalidatePath("/kitchen", "layout");
+
+  const said = new URLSearchParams(saved ? { kitchen: "updated" } : {});
+  for (const name of kept) said.append("kept", name);
+  // On the way from recording the night, Rate a meal is next.
+  if (data.get("new") === "1") {
+    const query = said.size ? `?${said}` : "";
+    redirect(`/plan/${date}/rate${query}`, RedirectType.replace);
+  }
+  said.set("at", String(Date.now()));
+  redirect(`/plan/${date}?${said}`, RedirectType.replace);
 }
 
 /** "Undo it". It sends what was recorded as the page showed it. */

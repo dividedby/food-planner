@@ -17,8 +17,6 @@ import {
   stockItem,
   // Not a hook, whatever its name says.
   useAllFrozen as takeOut,
-  type Was,
-  type WasFrozen,
 } from "@/lib/db/kitchen";
 import { matchFood } from "@/lib/ingredients";
 import { frozenDayProblem, isUnit, readQuantity } from "@/lib/kitchen/freezer";
@@ -37,6 +35,7 @@ import { formValues, linesOf, type FormState } from "@/lib/recipes/form";
 import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
 import { ALREADY_FROZEN, frozeWords, whatHappened } from "./said";
+import { readWas, readWasFrozen } from "./was";
 
 // Only freezing needs a token, since it adds a row each time. Adding a food
 // restocks it, and a repeated save changes nothing. No freezing waits.
@@ -74,29 +73,9 @@ function readFood(typed: string) {
   };
 }
 
-/** What the form showed, if it came back in one piece. */
-function readWas(data: FormData): Was | undefined {
-  try {
-    const was = JSON.parse(String(data.get("was")));
-    const level = LEVELS.find((one) => one === was.level);
-    const { place, name, useBy, useBySetByHand } = was;
-    if (
-      isPlace(place) &&
-      level &&
-      typeof name === "string" &&
-      (useBy === null || typeof useBy === "string") &&
-      typeof useBySetByHand === "boolean"
-    ) {
-      return { place, name, level, useBy, useBySetByHand };
-    }
-  } catch {
-    // Not what any of our forms send.
-  }
-}
-
 // A bound argument comes back from the browser, so it's checked like any field.
 function sent(id: number, data: FormData) {
-  const was = readWas(data);
+  const was = readWas(data.get("was"));
   if (!was || !Number.isSafeInteger(id) || id < 1) go("/kitchen");
   return was;
 }
@@ -291,27 +270,8 @@ export async function freezeSomething(
   return { errors: {}, values: {}, message, token: randomUUID() };
 }
 
-/** What a frozen food's form showed, if it came back in one piece. */
-function readWasFrozen(data: FormData): WasFrozen | undefined {
-  try {
-    const { name, quantity, unit, frozenOn } = JSON.parse(
-      String(data.get("was")),
-    );
-    if (
-      typeof name === "string" &&
-      typeof quantity === "number" &&
-      (unit === null || typeof unit === "string") &&
-      typeof frozenOn === "string"
-    ) {
-      return { name, quantity, unit, frozenOn };
-    }
-  } catch {
-    // Not what any of our forms send.
-  }
-}
-
 function sentFrozen(id: number, data: FormData) {
-  const was = readWasFrozen(data);
+  const was = readWasFrozen(data.get("was"));
   if (!was || !Number.isSafeInteger(id) || id < 1) go("/kitchen/freezer");
   return was;
 }

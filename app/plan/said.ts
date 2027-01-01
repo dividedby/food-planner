@@ -1,7 +1,10 @@
 // The words for a night, on the Week, the Month and its own page.
 
+import { capital } from "@/lib/allergy/choices";
 import { badgeName } from "@/lib/badges";
 import type { getNight, rateNight } from "@/lib/db/nights";
+import type { nightChanges } from "@/lib/db/recipes";
+import { matchFood } from "@/lib/ingredients";
 import type { RecipeRow } from "@/lib/recipes/browse";
 import { isLong } from "@/lib/start-by";
 import type { StickerId } from "@/lib/stickers";
@@ -200,7 +203,7 @@ function recordWords(
   if (did === "recorded") {
     return `${weekdayName(night.date)}: ${happened.name}.`;
   }
-  if (did === "rated") return "Saved.";
+  if (did === "rated" || did === "noted") return "Saved.";
   const dinner = plannedMeal(night, recipe)?.name;
   if (did === "dropped" && night.displaced === "dropped") {
     return `Dropped ${dinner}.`;
@@ -217,4 +220,49 @@ function refusedWords(did: string | string[] | undefined) {
     return "This night changed since this page was opened, so nothing was saved. This is the latest.";
   }
   if (did === "gone") return "That recipe was deleted, so nothing was saved.";
+}
+
+type Param = string | string[] | undefined;
+
+/**
+ * What saving What’s left came to, from the address. Only foods Picnic knows are
+ * named, as every row it asks about is one.
+ */
+export function kitchenWords(done: Param, kept: Param) {
+  const names = [
+    ...new Set(
+      [kept ?? []]
+        .flat()
+        .filter((name) => matchFood(name))
+        .map(capital),
+    ),
+  ];
+  const many = names.length > 1 || /s$/i.test(names[0] ?? "");
+  return [
+    done === "updated" && "Kitchen updated.",
+    names.length > 0 &&
+      `${new Intl.ListFormat("en").format(names)} changed since, so ${
+        many ? "they were left as they are" : "it was left as it is"
+      }.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/**
+ * The changes noted for a night that its meal had to leave out, by the ids in
+ * the address. `noted` is that night's changes, so no other id counts.
+ */
+export function leftOutWords(
+  out: Param,
+  noted: ReturnType<typeof nightChanges>,
+) {
+  if (typeof out !== "string") return "";
+  const ids = out.split(",").map(Number);
+  const names = noted
+    .filter((change) => ids.includes(change.id))
+    .map((change) => change.words ?? `“${change.note}”`);
+  return names.length
+    ? `Left out, because the recipe changed since: ${names.join("; ")}.`
+    : "";
 }

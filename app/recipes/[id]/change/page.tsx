@@ -5,6 +5,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
+import { cookedOn } from "@/lib/db/nights";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import {
   categoryIds,
@@ -12,11 +13,14 @@ import {
   CHANGES,
   duration,
   isChangeKind,
+  isNightChange,
   pickerValues,
   type ChangeKind,
 } from "@/lib/recipes/categories";
 import { ourSize } from "@/lib/recipes/our-version";
 import { readSize, shownSize, sizedLine, sizeQuery } from "@/lib/recipes/size";
+import { today } from "@/lib/today";
+import { isPlanDay, longDay } from "@/lib/week";
 import { addRecipeChange } from "../../actions";
 import styles from "../../recipes.module.css";
 import { findRecipe } from "../find";
@@ -29,14 +33,38 @@ export default async function Change({
   searchParams,
 }: PageProps<"/recipes/[id]/change">) {
   const recipe = await findRecipe(params);
-  const { title, body } = getOurVersion(getDb(), recipe.id);
   const query = await searchParams;
+  const href = `/recipes/${recipe.id}`;
+  // A change for one night is made to that night's own meal.
+  const night = query.night;
+  const cooked =
+    night === undefined ? undefined : cookedOn(getDb(), night, recipe.id);
+  if (night !== undefined && !cooked) {
+    const to = typeof night === "string" && isPlanDay(night) ? night : "";
+    return (
+      <>
+        <FarmHeader scene="hills" title="Change it" animal="hen" />
+        <main className={styles.page}>
+          <p className={styles.block}>
+            That night isn’t recorded with this recipe any more, so nothing can
+            be added to it.
+          </p>
+          <Link href={to ? `/plan/${to}` : href} className={styles.link}>
+            {to ? "Back to the night" : "Back to the recipe"}
+          </Link>
+        </main>
+        <BottomNav current="plan" />
+      </>
+    );
+  }
+  const { title, body } = cooked ?? getOurVersion(getDb(), recipe.id);
   const what =
-    typeof query.what === "string" && isChangeKind(query.what)
+    typeof query.what === "string" &&
+    isChangeKind(query.what) &&
+    (!cooked || isNightChange(query.what))
       ? query.what
       : undefined;
 
-  const href = `/recipes/${recipe.id}`;
   // The size picked on the recipe comes along, to every screen here.
   const asked = readSize(query, body);
   const picked = sizeQuery(asked);
@@ -70,7 +98,19 @@ export default async function Change({
     handsOnMinutes: minutes(body.handsOnMinutes),
     totalMinutes: minutes(body.totalMinutes),
   };
+  // Where this page is, for one kind of change or for the list of them.
+  const here = (kind?: ChangeKind) => {
+    const asks = [
+      kind && `what=${kind}`,
+      cooked && `night=${cooked.date}`,
+      picked,
+    ]
+      .filter(Boolean)
+      .join("&");
+    return `${href}/change${asks && `?${asks}`}`;
+  };
   const offered = (Object.keys(CHANGES) as ChangeKind[]).filter((kind) => {
+    if (cooked && !isNightChange(kind)) return false;
     // A size is worked out from how many the recipe makes.
     if (kind === "scale") return Boolean(body.servings);
     return (
@@ -84,7 +124,9 @@ export default async function Change({
       <FarmHeader scene="hills" title="Change it" animal="hen" />
       <main className={styles.page}>
         <p>
-          <b>{title}</b>. The Original stays as it is.
+          <b>{title}</b>
+          {cooked && `, ${longDay(cooked.date, today())}`}. The Original stays
+          as it is.
         </p>
         {what ? (
           <>
@@ -94,6 +136,7 @@ export default async function Change({
               key={what}
               save={addRecipeChange.bind(null, recipe.id)}
               made={recipe.createdAt.getTime()}
+              night={cooked?.date}
               token={randomUUID()}
               what={what}
               lines={lines}
@@ -107,10 +150,7 @@ export default async function Change({
                 wasCategories: ids.join(","),
               })}
             />
-            <Link
-              href={`${href}/change${picked && `?${picked}`}`}
-              className={styles.link}
-            >
+            <Link href={here()} className={styles.link}>
               Change something else
             </Link>
           </>
@@ -120,24 +160,26 @@ export default async function Change({
             <ul className={styles.choices}>
               {offered.map((kind) => (
                 <li key={kind}>
-                  <Link
-                    href={`${href}/change?what=${kind}${picked && `&${picked}`}`}
-                  >
-                    {CHANGES[kind]}
-                  </Link>
+                  <Link href={here(kind)}>{CHANGES[kind]}</Link>
                 </li>
               ))}
             </ul>
           </>
         )}
-        <Link
-          href={picked ? `${href}?${picked}` : href}
-          className={styles.link}
-        >
-          Back to the recipe
-        </Link>
+        {cooked ? (
+          <Link href={`/plan/${cooked.date}`} className={styles.link}>
+            Back to the night
+          </Link>
+        ) : (
+          <Link
+            href={picked ? `${href}?${picked}` : href}
+            className={styles.link}
+          >
+            Back to the recipe
+          </Link>
+        )}
       </main>
-      <BottomNav current="recipes" />
+      <BottomNav current={cooked ? "plan" : "recipes"} />
     </>
   );
 }

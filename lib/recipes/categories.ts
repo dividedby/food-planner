@@ -183,6 +183,10 @@ export type ChangeKind = keyof typeof CHANGES;
 export const isChangeKind = (value: string): value is ChangeKind =>
   Object.hasOwn(CHANGES, value);
 
+/** False for a change about the recipe, which no one night's meal has. */
+export const isNightChange = (kind: string) =>
+  !["title", "category", "servings", "scale"].includes(kind);
+
 /** The Change it form's fields, in the order they're on the page. */
 export const CHANGE_VALUES = [
   "line",

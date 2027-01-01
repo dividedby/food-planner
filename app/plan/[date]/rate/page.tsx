@@ -3,23 +3,28 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import list from "@/app/recipes/recipes.module.css";
+import { Done } from "@/app/settings/food-rules/Done";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { MealSticker } from "@/components/MealSticker";
 import { TapeLabel } from "@/components/TapeLabel";
 import { getDb } from "@/lib/db/client";
 import { getNight, recordedWas } from "@/lib/db/nights";
+import { nightChanges } from "@/lib/db/recipes";
 import { duration } from "@/lib/recipes/categories";
 import { today } from "@/lib/today";
 import { isPlanDay, tapeDay } from "@/lib/week";
 import { saveRating } from "../../actions";
 import styles from "../../plan.module.css";
-import { asks, recordedMeal } from "../../said";
+import { asks, kitchenWords, leftOutWords, recordedMeal } from "../../said";
 import { RateForm } from "./RateForm";
 
 export const metadata: Metadata = { title: "Rate a meal" };
 
-export default async function Rate({ params }: PageProps<"/plan/[date]/rate">) {
+export default async function Rate({
+  params,
+  searchParams,
+}: PageProps<"/plan/[date]/rate">) {
   await connection();
   const { date } = await params;
   if (!isPlanDay(date)) notFound();
@@ -36,11 +41,22 @@ export default async function Rate({ params }: PageProps<"/plan/[date]/rate">) {
     notes: night.notes ?? "",
   };
   const record = recordedWas(night);
+  // What the way here has to say.
+  const query = await searchParams;
+  const news = [
+    kitchenWords(query.kitchen, query.kept),
+    leftOutWords(query.out, nightChanges(getDb(), night)),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <>
       <FarmHeader scene="hills" />
-      <main className={list.page}>
+      <main className={`${list.page} ${styles.rate}`}>
+        <Done of={news} className={styles.news}>
+          {news}
+        </Done>
         <div className={styles.rateTop}>
           <MealSticker id={meal.stickerId} size={96} />
           <TapeLabel tone="pink">{tapeDay(date, today())}</TapeLabel>
