@@ -8,6 +8,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- An ingredient reader (`lib/ingredients`) and a typed food catalog. It reads amounts, can sizes, preparation and choices such as "butter or margarine". A food is only recognised by its whole name or a listed alias, and anything it can't account for is reported, never guessed. No page uses it yet.
 - Security headers on every page: HTTPS only, no embedding in other sites, no content-type guessing, and a short referrer.
 - Deploy to the server: a multi-platform image, `compose.yaml`, a workflow that re-runs CI, then snapshots the database, migrates and goes back to the previous image if the health check fails, a health alert, a tunnel service and a `picnic-restore` command that swaps in a snapshot or backup and keeps the old database (`deploy/README.md`). CI builds and smoke-tests the image and checks the shell scripts, and Dependabot follows the base image.
 - `/api/health`, which fails on a database that isn't migrated.
