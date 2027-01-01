@@ -124,27 +124,27 @@ describe("scaled amounts", () => {
     expect(scaled / tried).toBeGreaterThan(0.95);
   });
 
-  it("stay right for every amount and factor from 1 to 12", () => {
-    for (const unit of UNITS) {
-      for (const amount of [...AMOUNTS, "1/8", "2/3", "2 1/3", "250"]) {
-        for (let to = 1; to <= 12; to += 1) {
-          for (let from = 1; from <= 12; from += 1) {
-            if (to !== from) check(`${amount} ${unit} flour`, to, from);
-          }
+  // One test for each unit or factor, so none nears the time limit in CI.
+  it.each(UNITS)("stay right in %s for every factor from 1 to 12", (unit) => {
+    for (const amount of [...AMOUNTS, "1/8", "2/3", "2 1/3", "250"]) {
+      for (let to = 1; to <= 12; to += 1) {
+        for (let from = 1; from <= 12; from += 1) {
+          if (to !== from) check(`${amount} ${unit} flour`, to, from);
         }
       }
     }
   });
 
-  it("stay right for counted food, ranges and sums", () => {
-    for (const food of FOODS) {
-      for (const [to, from] of FACTORS) {
+  it.each(FACTORS)(
+    "stay right for counted food, ranges and sums at %i/%i",
+    (to, from) => {
+      for (const food of FOODS) {
         check(`3 ${food.plural ?? food.name}`, to, from);
         check(`1 ${food.name}, chopped`, to, from);
         check(`2 to 3 tbsp ${food.name}`, to, from);
         check(`1 cup plus 2 tbsp ${food.name}`, to, from);
         check(`4 cloves ${food.name}`, to, from);
       }
-    }
-  });
+    },
+  );
 });
