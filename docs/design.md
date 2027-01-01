@@ -87,6 +87,17 @@ A DinnerPlate for each dinner that needs something, all open, with the next dinn
 - Things added by hand go on their own plate, Extras
 - BasketCount sits beside the PrimaryButton, "Add something"
 
+### Ask Claude
+
+Opens with a short menu: Find a dinner, Add a recipe, Update the kitchen, Ask for a sticker or feature, and Just chat.
+
+- The first four ask a few questions to tap through, such as how long we have and what we feel like. This part is written ahead and run by code, so it's quick, costs nothing and works while Claude is paused. Claude gets the answers only when it's needed.
+- Every question can be skipped, and typing instead is always there.
+- Find a dinner looks through saved recipes with code first, then offers to have Claude look further.
+- A sticker or feature request is saved as written. It doesn't need Claude.
+- Just chat goes straight to typing.
+- Claude's voice follows [branding.md](branding.md#claudes-voice).
+
 ### First-time setup
 
 One page with every step on it, done in any order: who's eating (household and servings) and dinner time, allergies and foods to avoid, kitchen gear, recipe sites, pantry and fridge, first recipes, and what we like. Nothing is required, and all of it can be changed later in Settings. PrimaryButton: "Start planning".
