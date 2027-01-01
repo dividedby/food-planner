@@ -193,6 +193,7 @@ export function listRecipes(
         id: recipe.id,
         made: recipe.createdAt.getTime(),
         title,
+        totalMinutes: body.totalMinutes,
         categories: categoryIds(body),
         sticker: recipe.sticker,
         source,

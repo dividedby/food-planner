@@ -14,6 +14,8 @@ export type RecipeRow = {
   /** Every id, main first, including any that aren't shown */
   categories: string[];
   sticker: StickerId | null;
+  /** Start to finish, including waiting */
+  totalMinutes?: number;
   /** The worst of what the allergy check found */
   warning?: Note;
   /** How the kitchen stands for it. Left out while the kitchen is empty. */

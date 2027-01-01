@@ -30,11 +30,19 @@ DayTiles for the whole month. Past days are colored by rating, with a heart for 
 
 A NightCard for each night, Monday to Sunday, plus a StickyNote for thaw notes. The page shows this week, with the week before and after a tap away, and "Back to this week" on any other. It is where the app opens.
 
-A dinner is planned by hand on the night's own page. Tap a night, then a saved recipe (searched and grouped as in Recipes), "Leftovers" or "Eating out". "Clear this night" doesn't ask first, since it can be planned again. A card shows the recipe's current title, or the saved one once the recipe is deleted, with the same allergy or avoid warning as its row in Recipes. The night's page also says what the planned dinner still needs, unless the night has passed, and names any food on our list that Picnic can't check for. A recipe or planned dinner whose category is gear marked Ask first or Don't have says so, and picking it anyway is the asking. Nothing is said about gear until someone has answered that page. A past, locked or recorded night can't be changed, and its page says why. A past night with nothing planned isn't a link. A save from an out-of-date page is refused.
+A dinner is planned by hand on the night's own page. Tap a night, then a saved recipe (searched and grouped as in Recipes), "Leftovers" or "Eating out". "Clear this night" doesn't ask first, since it can be planned again. A card shows the recipe's current title, or the saved one once the recipe is deleted, with the same allergy or avoid warning as its row in Recipes. The night's page also says what the planned dinner still needs, unless the night has passed, and names any food on our list that Picnic can't check for. A recipe or planned dinner whose category is gear marked Ask first or Don't have says so, and picking it anyway is the asking. Nothing is said about gear until someone has answered that page. The plan of a past, locked or recorded night can't be changed, and its page says why. A past night with nothing planned isn't a link. A save from an out-of-date page is refused.
 
-Pick up a NightCard and a DropSlot shows where it lands. Dropping on a planned night swaps the two; a locked night has to be unlocked first. "Move to" does the same without dragging.
+**Move to.** A planned night's page has "Move to another night", closed until tapped. It moves dinners, leftovers and eating out. It lists the nights from today on in that night's week and the next, leaving out locked and recorded ones, each as "Open" or "Swap with" what's there. An open night takes the plan and the old one opens; a planned one swaps. Badges and locks stay with their date. The Week then says what is on both nights. If either night changed since the page was opened, nothing is moved, and a form sent twice never swaps back.
 
-"Draft our week" asks Claude for a draft, which fills only open, unlocked nights and becomes the plan once accepted. If there aren't enough saved recipes that fit, nights stay open. A long recipe shows "Start by 3:00", counted back from the household's dinner time.
+**Dragging.** On the Week, a planned night from today on that isn't locked or recorded can be picked up and dropped on any other night shown that can be changed. With a mouse the whole card picks up. By touch only the grip does, the small dots in the card's top right corner, so the rest of the page still scrolls. It starts after a few pixels of movement, and a tap still opens the night. The card tilts and follows the pointer, and the night under it becomes a DropSlot, "Drop on Friday" or "Swap with Friday". With reduced motion it doesn't tilt. Letting go anywhere else or Escape puts it back. A drop does what "Move to" does, and if it doesn't get through, the card goes back and the page says so. The grip is for pointers only, and is hidden without JavaScript: "Move to" is the way by keyboard and screen reader. Dragging doesn't reach another week or scroll the page.
+
+**Lock.** "Lock this night" keeps a night as it is, open or planned, until "Unlock this night". Its card shows a padlock, and a locked open night reads "Nothing planned". Past and recorded nights can't be locked or unlocked.
+
+**Special nights.** "Special night" on a night's page picks one badge from a list: Date night, Birthday, Game day, Cookout, Guests coming, Away, Sick day or From the freezer. "Not special" takes it off. A locked night can be marked too. The card and the page show the badge, and past nights keep theirs. A badge changes nothing else, and no recipe is filtered by it.
+
+**Start by.** A long recipe takes more than an hour, by our version's total time. Once the household's dinner time is set, a planned long dinner from today on says when to start on its card and its page: counted back from dinner time on the clock face and rounded down to five minutes, as "Start by 3:00", "Start by 10:30 am", or with the day when it falls earlier, "Start by 9:00 am Sunday". With no dinner time set, the night's page links to it. No time is assumed.
+
+"Draft our week" asks Claude for a draft, which fills only open, unlocked nights and becomes the plan once accepted. If there aren't enough saved recipes that fit, nights stay open.
 
 "How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers. Made it is the same action as "Cooked it" on a recipe: it opens Rate a meal and suggests what's now low or out. If we cooked something other than the plan, the displaced dinner is offered the next open night, or dropped.
 
@@ -89,6 +97,10 @@ An amount is a number from 0.01 to 999, typed as 2, 1.5, 1/2 or 1 1/2, with a un
 - **Freeze something:** food, amount, unit and day. It stays open for the next one, and takes a food Picnic doesn't know
 - **Freeze some:** amount, unit, day and "What's left in the fridge?" (or pantry): Have some (already picked), A little or None, which set have, low or out. The use-by day stays. Then the Freezer says what went in
 - **A frozen food's page:** amount, unit and day with Save, and "Used it all", which doesn't ask first
+
+### Dinner time
+
+In setup and settings. Until Settings exists it has its own page, linked from the bottom of the Week as "Dinner is at 6:30" or "Set a dinner time". One time, with Save, and "No set time" once there is one. Nothing waits on it. The last save wins.
 
 ### Kitchen gear
 

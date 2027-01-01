@@ -1,7 +1,10 @@
 .slot {
   display: grid;
   place-items: center;
+  height: 100%;
   min-height: 66px;
+  padding: 4px 7px;
+  text-align: center;
   border: 2.5px dashed var(--color-far-hill);
   border-radius: 12px;
   color: var(--color-quiet-ink);

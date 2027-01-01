@@ -294,6 +294,36 @@ export default function Components() {
             href="#NightCard"
           />
           <NightCard day="Thu 7" name="Nothing planned" />
+          <NightCard
+            day="Fri 8"
+            stickerId="soup"
+            name="Chicken tortilla soup"
+            badge="date-night"
+            startBy="Start by 3:00"
+            href="#NightCard"
+            grip
+          />
+          <NightCard
+            day="Sat 9"
+            name="Nothing planned"
+            href="#NightCard"
+            locked
+          />
+          <NightCard
+            day="Wed 13"
+            stickerId="burgers"
+            name="Skillet burgers"
+            badge="from-the-freezer"
+            locked
+            tonight
+          />
+          <NightCard
+            day="Thu 14"
+            stickerId="pasta"
+            name="Noodle bake"
+            grip
+            lifted
+          />
         </div>
       </Example>
 
@@ -301,6 +331,7 @@ export default function Components() {
         <div className={styles.two}>
           <NightCard day="Thu" stickerId="soup" name="Chicken tortilla soup" />
           <DropSlot day="Friday" />
+          <DropSlot day="Saturday" swap />
         </div>
       </Example>
 
