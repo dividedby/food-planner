@@ -9,6 +9,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { arrived, headingTo, isPlain, setOff } from "@/lib/kitchen/arriving";
 import { KitchenInside, type KitchenPlace } from "./KitchenInside";
 import { MealSticker } from "./MealSticker";
 import styles from "./KitchenDoor.module.css";
@@ -17,15 +18,6 @@ const NAMES = { fridge: "Fridge", freezer: "Freezer", pantry: "Pantry" };
 
 // The .42s swing in the stylesheet, plus a beat
 const SWING_MS = 460;
-
-let opened: KitchenPlace | undefined;
-
-/** True once, on the page a door has just led to. */
-export function justOpened(place: KitchenPlace) {
-  const was = opened === place;
-  opened = undefined;
-  return was;
-}
 
 type Props = { place: KitchenPlace } & (
   | { href: string; onOpen?: never; soon?: never; children: ReactNode }
@@ -42,10 +34,17 @@ export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
   const router = useRouter();
   const [swinging, setSwinging] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const link = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    // Close brought us back: focus its door.
+    if (place !== "freezer" && arrived(`shut ${place}`)) link.current?.focus();
+  }, [place]);
   useEffect(() => {
     // Back can bring a page back just as it was left, door open.
     const shut = (event: PageTransitionEvent) => {
-      if (event.persisted) setSwinging(false);
+      if (!event.persisted) return;
+      clearTimeout(timer.current);
+      setSwinging(false);
     };
     addEventListener("pageshow", shut);
     return () => {
@@ -72,18 +71,20 @@ export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
   }
 
   function follow(event: MouseEvent) {
-    // A new tab or window is the browser's to open.
-    const { button, metaKey, ctrlKey, shiftKey, altKey } = event;
-    if (button !== 0 || metaKey || ctrlKey || shiftKey || altKey) return;
+    // A new tab or window is the browser's to open, and the freezer has no page.
+    if (!isPlain(event) || place === "freezer") return;
+    const spot = `open ${place}` as const;
     if (still()) {
-      opened = place;
+      setOff(spot, event.currentTarget);
       return;
     }
     event.preventDefault();
     if (swinging) return;
+    setOff(spot, event.currentTarget);
     swing(() => {
-      opened = place;
-      router.push(href!);
+      // Something else was tapped while it swung: that wins.
+      if (headingTo(spot)) router.push(href!);
+      else setSwinging(false);
     });
   }
 
@@ -134,6 +135,7 @@ export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
           </div>
           {href ? (
             <Link
+              ref={link}
               href={href}
               className={styles.button}
               aria-label={`Open the ${place}`}

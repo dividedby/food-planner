@@ -10,13 +10,12 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { capital } from "@/lib/allergy/choices";
 import { getDb } from "@/lib/db/client";
 import { listItems, type ShelfItem } from "@/lib/db/kitchen";
-import { isPlace, PLACES, type Place } from "@/lib/kitchen/items";
+import { PLACES, type Place } from "@/lib/kitchen/items";
 import { shelfOrder } from "@/lib/kitchen/shelf-picture";
 import { START } from "@/lib/kitchen/start";
 // Not a hook, whatever its name says.
 import { dayLabel, useSoon as dueSoon } from "@/lib/kitchen/use-soon";
 import { today } from "@/lib/today";
-import { FocusDoor } from "./focus";
 import styles from "./kitchen.module.css";
 import { Picture } from "./Picture";
 
@@ -29,7 +28,7 @@ export default async function Kitchen({ searchParams }: PageProps<"/kitchen">) {
   await connection();
   const db = getDb();
   const day = today();
-  const { from, added } = await searchParams;
+  const { added } = await searchParams;
   const items = PLACES.flatMap((place) => listItems(db, place));
   const shelved = (place: Place) =>
     shelfOrder(
@@ -87,7 +86,6 @@ export default async function Kitchen({ searchParams }: PageProps<"/kitchen">) {
         <PrimaryButton href="/kitchen/add">Add food</PrimaryButton>
         {!empty && fill("Tick off what you have")}
       </main>
-      {isPlace(from) && <FocusDoor from={from} />}
       <BottomNav current="kitchen" />
     </>
   );

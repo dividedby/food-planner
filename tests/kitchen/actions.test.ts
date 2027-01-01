@@ -176,7 +176,23 @@ describe("the use-by day", () => {
     expect(now(item)).toMatchObject({ useBy: null, useBySetByHand: true });
   });
 
-  it.each(["", "2031-02-30", "soon"])("refuses %j", async (typed) => {
+  it.each(["2000-01-01", "2100-12-31"])("takes %j", async (typed) => {
+    const item = stocked();
+
+    await day(item, typed);
+
+    expect(now(item)!.useBy).toBe(typed);
+  });
+
+  it.each([
+    "",
+    "2031-02-30",
+    "soon",
+    "0001-01-01",
+    "1999-12-31",
+    "2101-01-01",
+    "9999-12-31",
+  ])("refuses %j", async (typed) => {
     const item = stocked();
 
     expect(await day(item, typed)).toBe(`/kitchen/item/${item.id}?did=badday`);
@@ -204,11 +220,17 @@ describe("a form that's out of date", () => {
     expect(await level(old, "low")).toBe(gone);
     expect(await day(old, "2031-02-03")).toBe(gone);
     expect(await day(old, "")).toBe(gone);
-    expect(await sentTo(remove(old.id, form({ was: was(old) })))).toBe(
-      `${gone}&id=${old.id}`,
-    );
     expect(listItems(db(), "fridge")).toEqual([]);
   });
+});
+
+it("says a food is removed when Remove is sent twice", async () => {
+  const item = stocked();
+  const tap = () => sentTo(remove(item.id, form({ was: was(item) })));
+  const removed = `/kitchen/fridge?did=removed&id=${item.id}`;
+
+  expect(await tap()).toBe(removed);
+  expect(await tap()).toBe(removed);
 });
 
 it("removes a food", async () => {

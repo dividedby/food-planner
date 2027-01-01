@@ -137,6 +137,23 @@ details.block {
   padding: 4px 0;
 }
 
+/* The name wraps; "Got more" keeps its shape */
+.ranOut a {
+  flex: 1;
+  min-width: 0;
+}
+
+.ranOut form {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ranOut a,
+.ranOut button {
+  /* Clear of the buttons stuck above the BottomNav, as shelf foods are */
+  scroll-margin-bottom: 60px;
+}
+
 /* Close and Add food stay in reach however many shelves there are */
 .bar {
   position: sticky;

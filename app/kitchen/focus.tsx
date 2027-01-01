@@ -1,14 +1,14 @@
 "use client";
 
-// Keeps the keyboard's place between the closed kitchen and an open one.
-// Without JavaScript these are plain links.
-
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { justOpened } from "@/components/KitchenDoor";
+import { arrived, isPlain, setOff } from "@/lib/kitchen/arriving";
 import type { Place } from "@/lib/kitchen/items";
 
-/** Takes focus when a door led here. */
+/**
+ * Takes focus when a door led here, and sends it back to that door. Without
+ * JavaScript it's a plain link.
+ */
 export function CloseLink({
   place,
   className,
@@ -19,20 +19,18 @@ export function CloseLink({
   const ref = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     // It's stuck in view, so there's nothing to scroll to.
-    if (justOpened(place)) ref.current?.focus({ preventScroll: true });
+    if (arrived(`open ${place}`)) ref.current?.focus({ preventScroll: true });
   }, [place]);
   return (
-    <Link ref={ref} href={`/kitchen?from=${place}`} className={className}>
+    <Link
+      ref={ref}
+      href="/kitchen"
+      className={className}
+      onClick={(event) => {
+        if (isPlain(event)) setOff(`shut ${place}`, event.currentTarget);
+      }}
+    >
       Close
     </Link>
   );
-}
-
-/** After Close: focus that door, then drop the query so a reload doesn't. */
-export function FocusDoor({ from }: { from: Place }) {
-  useEffect(() => {
-    document.querySelector<HTMLElement>(`[data-door="${from}"]`)?.focus();
-    history.replaceState(null, "", "/kitchen");
-  }, [from]);
-  return null;
 }

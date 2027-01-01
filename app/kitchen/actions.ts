@@ -88,7 +88,8 @@ export async function setDay(id: number, data: FormData) {
   const db = getDb();
   const clear = data.get("do") === "clear";
   const useBy = clear ? null : String(data.get("day"));
-  if (useBy !== null && !isDay(useBy)) {
+  // A year far off is a slip of the fingers.
+  if (useBy !== null && !(isDay(useBy) && /^(20\d\d|2100)-/.test(useBy))) {
     if (!getItem(db, id)) go(placePage(was.place), { did: "gone" });
     go(itemPage(id), { did: "badday" });
   }
@@ -109,8 +110,8 @@ export async function remove(id: number, data: FormData) {
   const was = sent(id, data);
   const result = removeItem(getDb(), id, was);
   if (result === "stale") go(itemPage(id), { did: "stale" });
-  const did = result === "saved" ? "removed" : "gone";
-  go(placePage(was.place), { did, id });
+  // Already gone is what was asked for, as when Remove is tapped twice.
+  go(placePage(was.place), { did: "removed", id });
 }
 
 export async function addFood(
