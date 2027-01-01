@@ -136,6 +136,8 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 - **Allergies and foods to avoid:** one household list. An allergy blocks a recipe from every draft and warns if it's added by hand. A food to avoid is only left out of drafts. A food is on the list once: adding it as an allergy upgrades a food to avoid, and adding it to avoid never downgrades an allergy. Ingredients the code doesn't recognize say "check the label"; when the household has allergies, those recipes stay out of the draft and are offered beside it
 - **Harder than it looked:** compares the recipe's stated time with our real times, plus the "Harder" answers
 - **Loved, but it's been a while:** Loved it, and not made recently. How long counts as a while is a setting
+- **Categories:** a recipe can have more than one. When none fits, Claude suggests a new one, and it's added once we approve it
+- **Servings:** code changes the amounts for the day, or for our version. The Original never changes, and an amount it can't fully read is marked and left as written
 - **Kitchen gear:** "A lot" is favored, "Sometimes" shows up less, "Ask first" is never put in the week without asking, and "Don't have" only appears if there's another way to cook it
 - **Another way to cook it:** the ask-first choices are use it, make it with gear we like, or pick another recipe. Claude suggests the new time and temperature, and keeps the same safe internal temperature for meat
 - **Busy nights (v1.1):** only quick or slow cooker meals
@@ -166,7 +168,7 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 
 - Next.js + TypeScript on the VPS with docker compose, at picnic.dvdby.cc behind a Cloudflare Tunnel and Cloudflare Access
 - SQLite for storage. Recipe photos are kept; receipt and fridge photos are deleted once confirmed
-- **Claude's jobs:** reading recipes and photos, estimating hands-on time, suggesting what cooking used up, drafting the week, finding recipes when asked, noting feature and sticker requests, suggesting a sticker, noticing missing ones, and suggesting another way to cook something. A cheaper model for imports, a stronger one for planning
+- **Claude's jobs:** reading recipes and photos, estimating hands-on time, suggesting what cooking used up, drafting the week, finding recipes when asked, noting feature and sticker requests, suggesting a sticker and categories, noticing missing ones, and suggesting another way to cook something. A cheaper model for imports, a stronger one for planning
 - Ordinary code, not Claude, matches ingredients, counts what to buy, works out stats, and checks every plan against allergies and foods to avoid
 - An API key, with spend tracked per call: warn at $60, pause Claude's jobs at $80 a month, and a matching limit on the API account. The owner's plan includes $100 of API credits a month, which pay for it. Everything else keeps working
 - **Backup:** one-tap export of recipes and history in an open format. Also a nightly encrypted copy off the VPS, photos included
