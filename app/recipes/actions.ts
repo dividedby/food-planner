@@ -20,12 +20,16 @@ import {
   type RecipeDraft,
 } from "@/lib/db/recipes";
 import type { RecipeBody } from "@/lib/db/schema";
-import { CHANGE_VALUES, isVerdict } from "@/lib/recipes/categories";
+import {
+  CHANGE_VALUES,
+  isVerdict,
+  NO_SOURCE,
+  OURS,
+} from "@/lib/recipes/categories";
 import {
   findLink,
   importLink,
   NO_ANSWER,
-  prefilledName,
   TOO_LONG,
   websiteValues,
 } from "@/lib/import";
@@ -127,7 +131,29 @@ const triedOf = (data: FormData) => {
 function typeInstead(data: FormData): AddState {
   const link = findLink(String(data.get("link") ?? ""));
   if (!link) redirect("/recipes/new?from=type");
-  return { view: "typed", errors: {}, values: websiteValues(link) };
+  return {
+    view: "typed",
+    asked: true,
+    errors: {},
+    values: websiteValues(link),
+  };
+}
+
+/**
+ * The typed form's answer, moved into the check screen's one set of source
+ * fields. A website, or no answer, is credited to the page just read.
+ */
+function checkSource(typed: Record<string, string>): Record<string, string> {
+  const { sourceKind, bookName, personName, sourceDetail } = typed;
+  if (sourceKind === "book") {
+    return { sourceKind, sourceName: bookName, sourceDetail };
+  }
+  // Only a book has a page.
+  const none = { sourceDetail: "" };
+  if (sourceKind === "person") {
+    return { ...none, sourceKind, sourceName: personName };
+  }
+  return sourceKind === OURS ? { ...none, sourceKind: NO_SOURCE } : none;
 }
 
 /** Reads the pasted link, or tries it again from the form that couldn't. */
@@ -150,7 +176,8 @@ async function readLink(data: FormData): Promise<AddState> {
     return retyped
       ? {
           view: "typed",
-          values: retyped,
+          // The error is on the address, so its answer has to be showing.
+          values: { ...retyped, sourceKind: "website" },
           errors: { url: wrong },
           existingId,
           ...unread(tried),
@@ -166,13 +193,14 @@ async function readLink(data: FormData): Promise<AddState> {
   const values = { ...found.values };
   const hints = { ...found.hints };
   for (const [name, typed] of Object.entries(retyped ?? {})) {
-    // The address is the one thing reading it may improve, along with the name
-    // we filled in for the earlier one.
-    const ours = name === "sourceName" && typed === prefilledName(tried);
-    if (name !== "url" && typed.trim() && !ours) {
+    // The address is the one thing reading it may improve.
+    if (name !== "url" && typed.trim()) {
       values[name] = typed;
       delete hints[name];
     }
+  }
+  if (retyped && found.view === "check") {
+    Object.assign(values, checkSource(retyped));
   }
   const errors: Record<string, string> = {};
   readList(errors, "ingredients", values.ingredients ?? "");
@@ -209,7 +237,8 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
   let id = key ? sent.get(key) : undefined;
   if (id === undefined) {
     const db = getDb();
-    const parsed = parseRecipeForm(data, listSources(db));
+    const typed = view === "typed";
+    const parsed = parseRecipeForm(data, listSources(db), typed);
     if (!parsed.ok) return refuse(parsed.errors);
 
     const { url } = parsed.recipe;

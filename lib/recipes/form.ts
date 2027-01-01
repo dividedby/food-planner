@@ -2,6 +2,7 @@
 // field is checked and capped here.
 
 import type { RecipeDraft, saveRecipe } from "../db/recipes";
+import { siteName } from "../import";
 import type { ChangeEdit, sources } from "../db/schema";
 import { STICKERS, type StickerId } from "../stickers";
 import {
@@ -13,6 +14,7 @@ import {
   MAX,
   NO_SOURCE,
   NONE_FIT,
+  OURS,
   SAME_STICKER,
   SOURCE_KINDS,
   type ChangeKind,
@@ -37,6 +39,8 @@ export type AddState = FormState & {
   view: "start" | "check" | "typed";
   /** Set when a link was just tried, so the message takes focus, not a field */
   read?: boolean;
+  /** Set when typing was just chosen, so the first question takes focus */
+  asked?: boolean;
   /** What reading the link has to say */
   notice?: { text: string; retry?: boolean };
   /** Notes from the page, by field */
@@ -130,7 +134,61 @@ export function readList(
   return lines;
 }
 
-/** Where it's from. */
+function readAddress(errors: Errors, typed: string) {
+  const address = typed.trim();
+  const url = address ? webAddress(address) : null;
+  if (address && (!url || url.href.length > MAX.url)) {
+    errors.url =
+      address.length > MAX.url
+        ? `Keep it to ${MAX.url} characters.`
+        : "Use a web address that starts with https:// or http://";
+  }
+  return url?.href;
+}
+
+/**
+ * Where a typed recipe is from, going by the answer to "Where’s it from?".
+ * The other answers' fields are hidden on the form, so they're never read.
+ */
+function readAnswer(errors: Errors, values: Record<string, string>) {
+  const kind = values.sourceKind;
+  const name = (field: "bookName" | "personName", missing: string) => {
+    const value = short(errors, field, values[field], MAX.sourceName);
+    if (!value) errors[field] = missing;
+    return value;
+  };
+
+  if (!kind || kind === OURS) return {};
+  if (kind === "book") {
+    const source = {
+      kind,
+      name: name("bookName", "Add the book’s name, or pick Our own."),
+    } as const;
+    const detail = short(
+      errors,
+      "sourceDetail",
+      values.sourceDetail,
+      MAX.sourceDetail,
+    );
+    return { source, sourceDetail: detail || undefined };
+  }
+  if (kind === "person") {
+    const missing = "Add their name, or pick Our own.";
+    return { source: { kind, name: name("personName", missing) } as const };
+  }
+  if (kind === "website") {
+    const url = readAddress(errors, values.url);
+    if (!url) {
+      errors.url ??= "Add the web address, or pick Our own.";
+      return {};
+    }
+    return { source: { kind, name: siteName(url) } as const, url };
+  }
+  errors.sourceKind = "Pick one of these.";
+  return {};
+}
+
+/** Where it's from, as Edit details and the check screen ask it. */
 function readSource(
   errors: Errors,
   values: Record<string, string>,
@@ -152,19 +210,14 @@ function readSource(
     MAX.sourceDetail,
   );
 
-  const address = values.url.trim();
-  const url = address ? webAddress(address) : null;
-  if (address && (!url || url.href.length > MAX.url)) {
-    errors.url =
-      address.length > MAX.url
-        ? `Keep it to ${MAX.url} characters.`
-        : "Use a web address that starts with https:// or http://";
-  }
+  const url = readAddress(errors, values.url);
 
   // A website needs no name of its own.
   const name =
     sourceName ||
-    (kind === "website" && url ? url.hostname.replace(/^www\./, "") : "");
+    (kind === "website" && url
+      ? new URL(url).hostname.replace(/^www\./, "")
+      : "");
   const known = isKind(kind)
     ? kind
     : (usedSources.find((used) => used.name === name)?.kind ??
@@ -179,7 +232,7 @@ function readSource(
   return {
     source: name && known && !none ? { kind: known, name } : undefined,
     sourceDetail: sourceDetail || undefined,
-    url: url?.href,
+    url,
   };
 }
 
@@ -232,11 +285,15 @@ function chooseSticker(
 export function parseRecipeForm(
   data: FormData,
   usedSources: Source[] = [],
+  /** The typed form, which asks where it's from before anything else */
+  typed = false,
 ): { ok: true; recipe: Parameters<typeof saveRecipe>[1] } | Refused {
   const values = formValues(data);
   const errors: Errors = {};
 
-  const { source, sourceDetail, url } = readSource(errors, values, usedSources);
+  const { source, sourceDetail, url } = typed
+    ? readAnswer(errors, values)
+    : readSource(errors, values, usedSources);
   const { title, ...facts } = readFacts(errors, values);
 
   const ingredients = readList(errors, "ingredients", values.ingredients);
