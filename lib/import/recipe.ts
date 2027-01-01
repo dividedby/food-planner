@@ -104,19 +104,22 @@ function words(value: unknown, list: List, depth: number): string {
   if (!isNode(value)) return "";
 
   const { minValue, maxValue, ...node } = value;
-  if (node.unitText) delete node.unitCode;
   const keys = [
     ...ORDER.filter((key) => key in node),
     ...Object.keys(node).filter((k) => !ORDER.includes(k) && !META.test(k)),
   ];
   let line = each([minValue, maxValue]).join("-");
+  let unit = false;
   for (const key of keys) {
+    // A unit's code only says again what its text said.
+    if (key === "unitCode" && unit) continue;
     const part = words(node[key], list, depth + 1);
-    const have = line.toLowerCase();
-    const next = part.toLowerCase();
-    // Past a line or so, say it all rather than search it.
-    const short = have.length < 1000;
     if (!part) continue;
+    unit ||= key === "unitText";
+    // Past a line or so, say it all rather than read it again to compare.
+    const short = line.length < 1000 && part.length < 1000;
+    const have = short ? line.toLowerCase() : "";
+    const next = short ? part.toLowerCase() : "";
     // A text that starts with the amount already says it.
     if (short && next.startsWith(`${have} `)) line = part;
     else if (
@@ -146,7 +149,9 @@ function addIngredients(value: unknown, list: List, alone: boolean, depth = 0) {
   } else if (typeof value === "string" || typeof value === "number") {
     const text = String(value);
     for (const line of lines(alone ? text.replace(OVER_LIST, ":$1") : text)) {
-      addLine(list, line.replace(CHECKBOX, ""));
+      const shown = line.replace(CHECKBOX, "");
+      // A colon alone says nothing.
+      if (dropEnd(shown, " :")) addLine(list, shown);
     }
   } else if (isNode(value)) {
     const { item, itemListElement, ...own } = value;
@@ -158,26 +163,34 @@ function addIngredients(value: unknown, list: List, alone: boolean, depth = 0) {
 }
 
 /**
- * A line ending ":" is a heading, and the allergy check passes over headings.
- * So a line only stays one when it names no food and no amount.
+ * A line ending ":" is a heading, which isn't something to buy. So a line only
+ * stays one when it is short, near the top, and the ingredient reader finds in
+ * it no amount, no food it knows and nothing it can't read. "For the chicken:"
+ * is still a heading; the allergy check searches headings too.
  */
 function guard(line: string, index: number) {
   if (!line.endsWith(":")) return line;
   const name = dropEnd(line, " :");
+  if (index >= 500 || name.length > 100) return name;
+  const read = parseIngredient(name);
   const heading =
-    // Real headings are short and near the top.
-    index < 500 &&
-    name.length <= 100 &&
-    !/\d/.test(name) &&
-    !parseIngredient(name).foods.some((food) => food.foodId);
-  return heading && name ? `${name}:` : name;
+    !/\p{N}/u.test(name) &&
+    !read.quantity &&
+    !read.size &&
+    !read.extra.length &&
+    !read.unread.length &&
+    !read.foods.some((food) => food.foodId);
+  return heading ? `${name}:` : name;
 }
 
 /** Whether a step's name only says again how its text starts. */
 function repeats(text: string, name: string) {
   const start = dropEnd(name, " .…!:").toLowerCase();
+  if (/^(?:step\s*\d+)?$/.test(start)) return true;
+  // The same words, not the start of a longer one: "Egg" isn't "Eggplant".
+  const head = text.slice(0, start.length + 1).toLowerCase();
   return (
-    /^(?:step\s*\d+)?$/.test(start) || text.toLowerCase().startsWith(start)
+    head.startsWith(start) && !/[\p{L}\p{N}]/u.test(head.slice(start.length))
   );
 }
 
@@ -202,8 +215,11 @@ function addSteps(value: unknown, list: List, depth = 0) {
       if (!META.test(key)) addSteps(child, list, depth + 1);
     }
     if (list.lines.length === start) return addSteps(name, list, depth + 1);
-    const own = unnumbered(dropEnd(plain(first(name)), " :"));
+    const own = unnumbered(dropEnd(plain(words(name, list, depth + 1)), " :"));
     if (!repeats(list.lines[start], own)) {
+      // The name takes room like any other text.
+      list.room -= own.length + 2;
+      if (list.room < 0) list.over = true;
       list.lines[start] = `${own}: ${list.lines[start]}`;
     }
   }
@@ -226,9 +242,7 @@ function extract(node: Node, whole: boolean) {
     addIngredients(node.recipeIngredient, list, true);
     // The older name, when the newer one holds nothing.
     if (!list.lines.length) addIngredients(node.ingredients, list, true);
-  })
-    .map(guard)
-    .filter(Boolean);
+  });
   const steps = take("steps", (list) =>
     addSteps(node.recipeInstructions, list),
   );
@@ -283,15 +297,13 @@ const CDATA = /^[\s/*]*<!\[CDATA\[/;
 function parseJson(script: string): unknown {
   let text = script;
   const opening = CDATA.exec(script)?.[0];
-  if (opening) {
-    // Drop the wrapper, and the comment marks around it.
-    text = script.slice(opening.length, script.lastIndexOf("]]>"));
-    const end = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]"));
-    text = text.slice(text.search(/[[{]/), end + 1);
-  }
+  if (opening) text = script.slice(opening.length, script.lastIndexOf("]]>"));
+  // From its first bracket to its last: comment marks and a ";" fall away.
+  const end = Math.max(text.lastIndexOf("}"), text.lastIndexOf("]"));
+  text = text.slice(text.search(/[[{]/), end + 1);
   for (const attempt of [(json: string) => json, repair]) {
     try {
-      return JSON.parse(attempt(text.trim()));
+      return JSON.parse(attempt(text));
     } catch {
       // Bad syntax, or nested too deep.
     }
@@ -391,7 +403,13 @@ function read(html: string, address?: string): ReadRecipe {
   }
 
   const nothing = { ingredients: [], steps: [], leftOut: [] };
-  const recipe: Omit<ReadRecipe, "paid"> = best?.recipe ?? nothing;
+  // Headings are checked in the one recipe taken, so the work has a bound.
+  const recipe: Omit<ReadRecipe, "paid"> = best
+    ? {
+        ...best.recipe,
+        ingredients: best.recipe.ingredients.map(guard),
+      }
+    : nothing;
   // After skipping some of the page, an empty list may only be one not reached.
   const leftOut = (["ingredients", "steps"] as const).filter(
     (list) =>

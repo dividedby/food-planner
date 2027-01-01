@@ -18,6 +18,9 @@ describe("plain", () => {
     ["1&nbsp;cup\u00a0milk", "1 cup milk"],
     ["bake to &lt; 5 cm <!-- note -->", "bake to < 5 cm"],
     ["so\u202eup\u0007 \u200bpot", "soup pot"],
+    ["butter &divided, salt &amp pepper", "butter &divided, salt &amp pepper"],
+    ["<sup>1</sup>/<sub>2</sub> cup", "1/2 cup"],
+    ["<b>salt</b>&frasl;<b>pepper</b>", "salt⁄pepper"],
   ])("reads %j as %j", (from, to) => {
     expect(plain(from)).toBe(to);
   });

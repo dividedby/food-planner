@@ -85,6 +85,15 @@ describe("a JSON-LD recipe", () => {
     expect(got.title).toBe("Moon Soup");
   });
 
+  it.each([
+    ["an HTML comment", "<!--\n", "\n-->"],
+    ["a closing semicolon", "", ";"],
+  ])("is read from a script with %s", (_name, before, after) => {
+    const got = readRecipe(script(before + JSON.stringify(soup()) + after));
+
+    expect(got.title).toBe("Moon Soup");
+  });
+
   it("is found past blocks that can't be read", () => {
     const page =
       script("{ nope") +
@@ -241,8 +250,51 @@ describe("ingredients", () => {
       { recipeIngredient: ["a".repeat(600)] },
       ["a".repeat(600)],
     ],
+    [
+      "a unit's code when its text says nothing",
+      {
+        recipeIngredient: [
+          { value: 2, unitText: " ", unitCode: "cups", name: "milk" },
+        ],
+      },
+      ["2 cups milk"],
+    ],
+    [
+      "every kind of line break as the end of a line",
+      { recipeIngredient: "1 egg\u20282 cups milk\u2029salt\u0085oil" },
+      ["1 egg", "2 cups milk", "salt", "oil"],
+    ],
+    [
+      "a fraction written with tags",
+      {
+        recipeIngredient: [
+          "<sup>1</sup>/<sub>2</sub> cup milk",
+          "1<sup>1</sup>&frasl;<sub>2</sub> cups oats",
+        ],
+      },
+      ["1/2 cup milk", "1 1⁄2 cups oats"],
+    ],
   ])("reads %s", (_name, fields, ingredients) => {
     expect(read(fields).ingredients).toEqual(ingredients);
+  });
+
+  it.each([
+    ["For the sauce:", "For the sauce:"],
+    ["Topping (optional):", "Topping (optional):"],
+    ["½ cup moon dust:", "½ cup moon dust"],
+    ["One cup moon dust:", "One cup moon dust"],
+    ["Moon dust (one cup):", "Moon dust (one cup)"],
+    ["Moon dust, plus one cup:", "Moon dust, plus one cup"],
+    ["Moon dust, two:", "Moon dust, two"],
+    ["For the chicken:", "For the chicken:"],
+    ["Cheese sauce:", "Cheese sauce:"],
+    ["Peanut butter:", "Peanut butter"],
+    ["[Peanut butter]:", "[Peanut butter]"],
+    ["Sauce (peanut butter):", "Sauce (peanut butter)"],
+    ["Peanut butter：:", "Peanut butter："],
+    ["One cup moon dust:,:", "One cup moon dust:,"],
+  ])("keeps the colon of %j only on a heading: %j", (line, kept) => {
+    expect(read({ recipeIngredient: [line] }).ingredients).toEqual([kept]);
   });
 });
 
@@ -270,6 +322,19 @@ describe("steps", () => {
       ["Glaze: Brush it on."],
     ],
     ["a numbered name", [{ name: "Step 1", text: "Chop." }], ["Chop."]],
+    [
+      "a name that only starts like the text",
+      [{ name: "Egg", text: "Eggplant goes in." }],
+      ["Egg: Eggplant goes in."],
+    ],
+    [
+      "a name that isn't a plain string",
+      [
+        { name: { "@value": "Glaze" }, text: "Brush it on." },
+        { name: ["Top", "Nuts"], text: "Chop." },
+      ],
+      ["Glaze: Brush it on.", "Top Nuts: Chop."],
+    ],
     ["a name and empty text", [{ name: "Add nuts", text: "" }], ["Add nuts"]],
     [
       "sections",
@@ -407,11 +472,41 @@ describe("microdata", () => {
       ["milk"],
     ],
     [
-      "only the innermost of nested marks",
+      "a marked list of marked items, one line each",
       `<ul itemprop="recipeIngredient">
         <li itemprop="recipeIngredient">egg</li>
-        <li itemprop="recipeIngredient">egg</li></ul>`,
-      ["egg", "egg"],
+        <li itemprop="recipeIngredient">egg</li></ul>
+       <div itemprop="ingredients"><span itemprop="ingredients">1 egg</span><span
+        itemprop="ingredients">2 cups milk</span></div>
+       <div itemprop="recipeIngredient" itemscope><span itemprop="itemListElement">salt</span><span
+        itemprop="itemListElement">oil</span></div>`,
+      ["egg", "egg", "1 egg", "2 cups milk", "salt", "oil"],
+    ],
+    [
+      "the text around a mark inside a mark",
+      `<ul><li itemprop="recipeIngredient">2 tbsp peanut butter, mixed with
+        <ul><li itemprop="recipeIngredient">1 cup milk</li></ul></li></ul>
+       <li itemprop="ingredients"><span>1 cup</span>
+        <a itemprop="ingredients">cream</a> (contains nuts)</li>`,
+      [
+        "2 tbsp peanut butter, mixed with",
+        "1 cup milk",
+        "1 cup",
+        "cream",
+        "(contains nuts)",
+      ],
+    ],
+    [
+      "a mark left open around the next",
+      `<span itemprop="recipeIngredient">1 cup peanuts<br>
+        <span itemprop="recipeIngredient">2 eggs</span>`,
+      ["1 cup peanuts", "2 eggs"],
+    ],
+    [
+      "content on a mark inside a mark, as its own line",
+      `<div itemprop="recipeIngredient"><meta itemprop="recipeIngredient" content="1 egg"><meta
+        itemprop="recipeIngredient" content="2 cups milk"></div>`,
+      ["1 egg", "2 cups milk"],
     ],
     [
       "content the text doesn't show",
@@ -452,6 +547,19 @@ describe("microdata", () => {
       `<ol itemprop="recipeInstructions">
         <li itemprop="recipeInstructions">Mix.</li><li>Bake.</li></ol>`,
       ["Mix.", "Bake."],
+    ],
+    [
+      "marked steps and list items side by side, one line each",
+      `<div itemprop="recipeInstructions"><span itemprop="recipeInstructions">Mix.</span><span
+        itemprop="recipeInstructions">Bake.</span><span itemprop="itemListElement">Cool.</span><span
+        itemprop="itemListElement">Eat.</span></div>`,
+      ["Mix.", "Bake.", "Cool.", "Eat."],
+    ],
+    [
+      "a step as one line around an ingredient it marks",
+      `<p itemprop="recipeInstructions">Add the
+        <span itemprop="recipeIngredient">milk</span> and stir.</p>`,
+      ["Add the milk and stir."],
     ],
   ])("reads %s", (_name, inside, steps) => {
     expect(readRecipe(recipe(inside)).steps).toEqual(steps);
@@ -515,6 +623,17 @@ describe("a page too big or odd to take", () => {
 
     expect(got.ingredients).toHaveLength(200);
     expect(got.leftOut).toEqual(["steps"]);
+  });
+
+  it("counts the names of steps", () => {
+    const got = read({
+      recipeInstructions: [
+        { name: "a".repeat(60_000), text: "Stir." },
+        { name: "b".repeat(60_000), text: "Bake." },
+      ],
+    });
+
+    expect(got).toMatchObject({ steps: [], leftOut: ["steps"] });
   });
 
   it("says so for one enormous string", () => {
@@ -618,6 +737,21 @@ describe("a page too big or odd to take", () => {
     ["a deeply nested script", script("[".repeat(500_000))],
     ["hostile strings", ld(soup({ recipeInstructions: "<a".repeat(200_000) }))],
     ["a broken script", script(`{"a":"${'\\"'.repeat(500_000)}`)],
+    [
+      "an ingredient of many fields",
+      ld(
+        soup({
+          recipeIngredient: [
+            {
+              value: "É".repeat(450_000),
+              ...Object.fromEntries(
+                Array.from({ length: 80_000 }, (_, i) => [`k${i}`, 1]),
+              ),
+            },
+          ],
+        }),
+      ),
+    ],
   ])("stays quick on %s, keeping what came first", (_name, rest) => {
     const started = Date.now();
 
