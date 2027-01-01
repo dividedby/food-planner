@@ -38,6 +38,12 @@ describe("amounts and units", () => {
     ["two large eggs", quantity(2, null), "egg"],
     ["three tomatoes", quantity(3, null), "tomato"],
     ["two or three carrots", quantity(2, null, 3), "carrot"],
+    ["1-2 cans black beans", quantity(1, "can", 2), "black-beans"],
+    ["1 to 2 cups flour", quantity(1, "cup", 2), "flour"],
+    ["2-3 oz cheese", quantity(2, "oz", 3), "cheese"],
+    ["1,000 g flour", quantity(1000, "g"), "flour"],
+    ["2 chicken breast", quantity(2, null), "chicken-breast"],
+    ["1/2 cup salted butter", quantity(0.5, "cup"), "salted-butter"],
   ])("reads %s", (line, expected, food) => {
     const parsed = parseIngredient(line);
 
@@ -59,6 +65,28 @@ describe("amounts and units", () => {
     expect(parsed.size).toEqual(quantity(ounces, "oz"));
     expect(ids(parsed)).toEqual([food]);
     expect(parsed.recognised).toBe(true);
+  });
+
+  it.each([
+    ["2-15 oz cans black beans", 2, "can", 15, "black-beans"],
+    ["2-14.5 oz cans diced tomatoes", 2, "can", 14.5, "diced-tomatoes"],
+    ["2-8 oz packages cream cheese", 2, "package", 8, "cream-cheese"],
+    ["1 - 15 oz can black beans", 1, "can", 15, "black-beans"],
+    ["2-15oz cans black beans", 2, "can", 15, "black-beans"],
+  ])("reads a count, then a size, in %s", (line, count, unit, ounces, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(parsed.quantity).toEqual(quantity(count, unit));
+    expect(parsed.size).toEqual(quantity(ounces, "oz"));
+    expect(ids(parsed)).toEqual([food]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it("reads a range of sizes on one can", () => {
+    const parsed = parseIngredient("14-15 oz can black beans");
+
+    expect(parsed.quantity).toEqual(quantity(1, "can"));
+    expect(parsed.size).toEqual(quantity(14, "oz", 15));
   });
 
   it("keeps a second measure in brackets", () => {
@@ -108,6 +136,9 @@ describe("preparation", () => {
     ["zest and juice of 1 lime", "lime", ["zest and juice of"]],
     ["1 large head cauliflower", "cauliflower", ["large"]],
     ["salt - to taste", "salt", ["to taste"]],
+    ["1 cup milk, warmed", "milk", ["warmed"]],
+    ["2 cans (15 oz each) black beans", "black-beans", ["each"]],
+    ["black beans (15 oz total)", "black-beans", ["total"]],
   ])("sets aside the preparation in %s", (line, food, preparation) => {
     const parsed = parseIngredient(line);
 
@@ -188,14 +219,32 @@ describe("which food it is", () => {
     ["salt and garlic powder", "and", ["salt", "garlic-powder"]],
     ["butter, or margarine", "or", ["butter", "margarine"]],
     ["grape or cherry tomatoes", "or", ["grape-tomato", "cherry-tomato"]],
-    [
-      "oyster or button mushrooms",
-      "or",
-      ["oyster-mushroom", "button-mushroom"],
-    ],
-    ["butter or romaine lettuce", "or", ["butter-lettuce", "romaine-lettuce"]],
     ["banana or bell peppers", "or", ["banana-pepper", "bell-pepper"]],
     ["butter or green beans", "or", ["butter", "green-bean"]],
+    ["olive oil or butter", "or", ["olive-oil", "butter"]],
+    ["chicken broth or water", "or", ["chicken-broth", "water"]],
+    ["vegetable broth or water", "or", ["vegetable-broth", "water"]],
+    ["water or chicken broth", "or", ["water", "chicken-broth"]],
+    ["black pepper and salt", "and", ["black-pepper", "salt"]],
+    ["soy sauce or fish sauce", "or", ["soy-sauce", "fish-sauce"]],
+    [
+      "peanut butter or almond butter",
+      "or",
+      ["peanut-butter", "almond-butter"],
+    ],
+    ["olive oil or vegetable oil", "or", ["olive-oil", "vegetable-oil"]],
+    ["black beans or kidney beans", "or", ["black-beans", "kidney-beans"]],
+    ["6 hot dog or hamburger buns", "or", ["hot-dog-bun", "hamburger-bun"]],
+    [
+      "ranch dressing and pancake mix",
+      "and",
+      ["ranch-dressing", "pancake-mix"],
+    ],
+    ["rice noodles or egg", "or", ["rice-noodle", "egg-noodle"]],
+    ["rice noodles, or egg", "or", ["rice-noodle", "egg-noodle"]],
+    ["rice noodles (or egg)", "or", ["rice-noodle", "egg-noodle"]],
+    ["pita bread (or naan)", "or", ["pita", "naan"]],
+    ["butter or softened margarine", "or", ["butter", "margarine"]],
   ])("reads both foods in %s", (line, join, foods) => {
     const parsed = parseIngredient(line);
 
@@ -256,9 +305,8 @@ describe("lines it must not claim to know", () => {
     ["nut or soy milk", [null, "soy-milk"]],
     ["turkey or italian sausage", [null, "italian-sausage"]],
     ["turkey or deli ham", [null, "deli-ham"]],
-    ["turkey or pork bacon", [null, null]],
+    ["turkey or pork bacon", ["turkey-bacon", null]],
     ["butter or saltine crackers", [null, "saltine"]],
-    ["water or chicken broth", [null, "chicken-broth"]],
     ["milk or coconut milk", [null, "coconut-milk"]],
     ["cream or whole milk", [null, "whole-milk"]],
     ["honey or maple syrup", [null, "maple-syrup"]],
@@ -270,8 +318,28 @@ describe("lines it must not claim to know", () => {
     ["butter or sour cream", [null, "sour-cream"]],
     ["celery or onion salt", [null, null]],
     ["salt and vinegar chips", [null, null]],
-    ["pita bread (or naan)", ["pita"]],
-    ["italian sausage, or turkey", ["italian-sausage"]],
+    ["italian sausage, or turkey", ["italian-sausage", null]],
+    ["italian sausage or turkey", ["italian-sausage", null]],
+    ["soy milk or nut", ["soy-milk", null]],
+    ["coconut milk or cream", ["coconut-milk", null]],
+    ["black bean or chili garlic sauce", [null, "chili-garlic-sauce"]],
+    ["black bean and chili garlic sauce", [null, "chili-garlic-sauce"]],
+    ["1/4 cup black bean, or hot sauce", [null, "hot-sauce"]],
+    ["black bean or oyster sauce", [null, "oyster-sauce"]],
+    ["2 tbsp black bean or hoisin sauce", [null, "hoisin-sauce"]],
+    ["1/4 cup black bean or teriyaki sauce", [null, "teriyaki-sauce"]],
+    ["white wine or tomato sauce", [null, "tomato-sauce"]],
+    ["hot sauce or black bean", ["hot-sauce", null]],
+    ["hot sauce (or black bean)", ["hot-sauce", null]],
+    ["tomato sauce, or black bean", ["tomato-sauce", null]],
+    ["4 cheese", ["cheese"]],
+    ["pasta and tomato sauce", [null, "tomato-sauce"]],
+    ["spaghetti or marinara sauce", [null, "marinara"]],
+    ["oyster or button mushrooms", [null, "button-mushroom"]],
+    ["butter or romaine lettuce", [null, "romaine-lettuce"]],
+    ["shredded coconut and soy milk", [null, "soy-milk"]],
+    ["minced beef or chicken broth", [null, "chicken-broth"]],
+    ["5 cheese", ["cheese"]],
     ["1 head cheese", ["cheese"]],
     ["a head of cheese", ["cheese"]],
     ["2 heads cream cheese", ["cream-cheese"]],
@@ -289,8 +357,8 @@ describe("lines it must not claim to know", () => {
     ["1 cup milk plus a splash of cream", ["milk"]],
     ["pasta, tossed with moon sauce", ["pasta"]],
     ["chicken broth (or moon stock)", ["chicken-broth"]],
-    ["moon butter (or margarine)", [null]],
-    ["tomato sauce (or cream)", ["tomato-sauce"]],
+    ["moon butter (or margarine)", [null, null]],
+    ["tomato sauce (or cream)", ["tomato-sauce", null]],
     ["chicken broth (or chopped)", ["chicken-broth"]],
     ["flour (see note", ["flour"]],
     ["flour) sifted", [null]],

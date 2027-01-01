@@ -196,6 +196,7 @@ const dairyAndEggs: Row[] = [
   ["pecorino", "cheese", "pecorino", "pecorino cheese", "pecorino romano", "pecorino romano cheese"],
   ["provolone", "cheese", "provolone", "provolone cheese"],
   ["ricotta", "sour-cream", "ricotta", "ricotta cheese"],
+  ["salted-butter", "butter-box", "salted butter"],
   ["sharp-cheddar", "cheese", "sharp cheddar", "sharp cheddar cheese"],
   ["shredded-cheese", "shredded-cheese", "shredded cheese"],
   ["skim-milk", "milk-jug", "skim milk", "nonfat milk", "non fat milk", "fat free milk"],

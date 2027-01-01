@@ -4,7 +4,14 @@
 
 import { GROUP_OF, type Group } from "./foods";
 import { LIMIT, LONGEST_NAME, lookup, normalise } from "./match";
-import type { Food, FoodRef, ParsedLine, Quantity, Unit } from "./types";
+import type {
+  Amount,
+  Food,
+  FoodRef,
+  ParsedLine,
+  Quantity,
+  Unit,
+} from "./types";
 import { CONTAINERS, MEASURES, readAmount, readUnit } from "./units";
 
 // Preparation words. Each one is set aside for any food, so a word belongs here
@@ -20,7 +27,7 @@ const EITHER_END = [
   ..."sifted beaten whisked halved quartered cubed julienned".split(" "),
   ..."crumbled toasted packed divided thawed cooled chilled".split(" "),
   ..."deveined shelled stemmed washed torn zested juiced".split(" "),
-  ..."shaved flaked cooked uncooked optional organic".split(" "),
+  ..."shaved flaked cooked uncooked optional organic warmed".split(" "),
   ..."large small medium jumbo big".split(" "),
   "extra large",
 ];
@@ -93,37 +100,33 @@ const LEAD_INS = [
   "zest of",
 ];
 
-// "chicken or vegetable broth" borrows "broth" only when it ends in one of
-// these. Others, such as "beans", would turn "butter or green beans" into
-// butter beans and lose the butter.
-const SHARED_ENDINGS = new Set(
+// The sides of a choice can share an ending, as in "chicken or vegetable
+// broth". So beside a side with a longer name, each side first borrows that
+// name's ending if this gives a food. If not, it is taken on its own only when
+// it already ends in a word that says what kind of thing it is, such as "soy
+// sauce", or the other side's ending,
+const COMPLETE = new Set(
   [
-    "broth stock oil vinegar sugar milk flour tortillas noodles sauce juice zest",
-    "onion onions pepper peppers cheese butter cream chocolate chips mushrooms",
-    "wine yogurt sausage extract paste powder seeds syrup",
-    "basil oregano parsley dill rosemary sage thyme tomato tomatoes lettuce",
+    "broth stock oil vinegar sauce dressing butter milk cream cheese flour sugar",
+    "syrup powder paste juice noodle noodles tortilla tortillas bun buns bread",
+    "soup seasoning extract mix salt tofu seed seeds chip chips",
   ]
     .join(" ")
     .split(" "),
 );
-// "garlic or pita bread" may mean garlic bread, which isn't garlic. So a single
-// word beside a longer food is taken on its own only where that can't happen:
-// beside an oil or a cream, if it is one of these,
-const ALONE_BEFORE = new Map([
-  [
-    "oil",
-    new Set(
-      "butter ghee margarine lard shortening water salt kosher-salt sea-salt".split(
-        " ",
-      ),
-    ),
-  ],
-  ["cream", new Set(["milk", "yogurt"])],
-]);
-// or beside a food from these groups,
+// or it is listed here for that ending,
+const ALONE_BEFORE = new Map(
+  Object.entries({
+    oil: "butter ghee margarine lard shortening water salt kosher-salt sea-salt",
+    cream: "milk yogurt",
+    broth: "water",
+    stock: "water",
+  }).map(([ending, ids]) => [ending, new Set(ids.split(" "))]),
+);
+// or the other side is a food from these groups,
 const PLAIN_GROUPS = new Set<Group>(["produce", "herbs", "meat", "seafood"]);
 // other than these: "turkey or italian sausage" is turkey sausage, and
-// "pineapple or lime juice" pineapple juice.
+// "pineapple or lime juice" pineapple juice. Anything else stays unknown.
 const PRODUCTS = new Set(
   [
     "bacon turkey-bacon pancetta prosciutto ham deli-ham deli-turkey salami",
@@ -133,6 +136,9 @@ const PRODUCTS = new Set(
     .join(" ")
     .split(" "),
 );
+// Borrowed names that don't contain the word before them: "pasta and tomato
+// sauce" isn't pasta sauce, and "oyster or button mushrooms" may mean oysters.
+const DOUBTFUL = new Set(["pasta-sauce", "butter-lettuce", "oyster-mushroom"]);
 const MOST_CHOICES = 4;
 const MOST_WORDS = 100;
 
@@ -239,42 +245,91 @@ function matchPhrase(words: string[]): Match | null {
   return best;
 }
 
-/** Whether a one-word food can't be short for one ending like the other side. */
-function standsAlone(food: Food, last: string[]) {
-  const beside = ALONE_BEFORE.get(last[last.length - 1]);
-  if (beside) return beside.has(food.id);
-  const other = matchPhrase(last)?.food;
-  if (!other) return false;
-  const group = GROUP_OF.get(other.id)!;
-  // "salt and black pepper"
-  if (SALTS.has(food.id) && group === "spices") return true;
-  return PLAIN_GROUPS.has(group) && !PRODUCTS.has(other.id);
+/** Where the preparation after a food's name starts. */
+function preparationStart(words: string[]) {
+  let end = 1;
+  while (end < words.length && !readPreparation(words.slice(end), "back")) {
+    end += 1;
+  }
+  return end;
 }
 
-type Choice = { words: string[]; match: Match | null };
+type Side = { name: string[]; food?: Food };
 
-/** One side of "a or b", which may share the last words of the other side. */
-function readChoice(part: string[], last: string[]): Match | null {
-  if (SHARED_ENDINGS.has(last[last.length - 1])) {
-    const from = Math.max(1, last.length - LONGEST_NAME);
-    for (let at = from; at < last.length; at += 1) {
-      const borrowed = [...part, ...last.slice(at)];
-      if (borrowed.join(" ") === last.join(" ")) continue;
-      const match = matchPhrase(borrowed);
-      if (match) return { ...match, words: part };
+function toSide(words: string[]): Side {
+  const match = matchPhrase(words);
+  return match
+    ? { name: match.words, food: match.food }
+    : { name: words.slice(0, preparationStart(words)) };
+}
+
+/** Whether the name already says what kind of thing it is. */
+const isComplete = (words: string[]) =>
+  words.length > 1 && COMPLETE.has(words.at(-1)!);
+
+/** "egg" beside "rice noodles" is egg noodles. */
+function borrow(part: string[], name: string[]): Match | null {
+  const own = matchPhrase(part)?.words;
+  if (own && isComplete(own)) return null;
+  const from = Math.max(1, name.length - LONGEST_NAME);
+  for (let at = from; at < name.length; at += 1) {
+    const ending = name.slice(at);
+    const words = [...part, ...ending];
+    if (words.join(" ") === name.join(" ")) continue;
+    const match = matchPhrase(words);
+    // The match has to use the ending, not set it aside as preparation, and
+    // keep all of a food the part already names, such as "shredded coconut".
+    if (
+      match &&
+      match.words.at(-1) === ending.at(-1) &&
+      (!own || match.words.join(" ").includes(own.join(" "))) &&
+      (match.words.length > ending.length || readPreparation(part, "front"))
+    ) {
+      return match;
     }
   }
+  return null;
+}
+
+/** Whether this food can't be short for one with the other side's ending. */
+function standsBeside({ food, words }: Match, other: Side) {
+  const ending = other.name.at(-1)!;
+  if (isComplete(words) || (words.length > 1 && words.at(-1) === ending)) {
+    return true;
+  }
+
+  const listed = ALONE_BEFORE.get(ending);
+  if (listed) return listed.has(food.id);
+  if (!other.food) return false;
+  const group = GROUP_OF.get(other.food.id)!;
+  // "salt and black pepper"
+  if (SALTS.has(food.id) && group === "spices") return true;
+  return PLAIN_GROUPS.has(group) && !PRODUCTS.has(other.food.id);
+}
+
+/** A match, with the words the line itself has for it. */
+type Reading = Match & { text: string[] };
+
+/** One side of a choice, read beside all the others. */
+function readSide(part: string[], others: Side[]): Reading | null {
+  const longer = others.filter((other) => other.name.length > 1);
+  for (const other of [...longer].reverse()) {
+    const borrowed = borrow(part, other.name);
+    if (!borrowed) continue;
+    return DOUBTFUL.has(borrowed.food.id) ? null : { ...borrowed, text: part };
+  }
   const own = matchPhrase(part);
-  if (!own || last.length === 1 || own.words.length > 1) return own;
-  return standsAlone(own.food, last) ? own : null;
+  return own && longer.every((other) => standsBeside(own, other))
+    ? { ...own, text: own.words }
+    : null;
 }
 
 const isPepper = (words: string[]) =>
-  words[words.length - 1] === "pepper" &&
+  words.at(-1) === "pepper" &&
   readPreparation(words.slice(0, -1), "front") !== null;
 
 /** Splits "a and b" or "a or b". Null if the words aren't such a list. */
-function readChoices(words: string[]) {
+function splitChoices(words: string[]) {
   const or = words.includes("or");
   if (or === words.includes("and")) return null;
   const join: ParsedLine["join"] = or ? "or" : "and";
@@ -282,34 +337,11 @@ function readChoices(words: string[]) {
   const parts: string[][] = [[]];
   for (const word of words) {
     if (word === join) parts.push([]);
-    else parts[parts.length - 1].push(word);
+    else parts.at(-1)!.push(word);
   }
-  if (parts.length > MOST_CHOICES || parts.some((part) => !part.length)) {
-    return null;
-  }
-
-  const last = parts[parts.length - 1];
-  const choices: Choice[] = parts.map((part) => ({
-    words: part,
-    match: part === last ? matchPhrase(part) : readChoice(part, last),
-  }));
-  // "cooked and shredded moon" is one unknown food, not two.
-  const allPreparation = ({ words, match }: Choice) =>
-    !match && readPreparation(words, "front");
-  if (choices.some(allPreparation)) return null;
-
-  const salted = choices.some(({ match }) => SALTS.has(match?.food.id ?? ""));
-  for (const choice of choices) {
-    // "pepper" alone could be a vegetable, but not next to salt.
-    if (join === "and" && salted && !choice.match && isPepper(choice.words)) {
-      choice.match = {
-        food: lookup(["black", "pepper"])!,
-        words: ["pepper"],
-        preps: readPreparation(choice.words.slice(0, -1), "front")!,
-      };
-    }
-  }
-  return { join, choices };
+  const usable =
+    parts.length <= MOST_CHOICES && parts.every((part) => part.length);
+  return usable ? { join, parts } : null;
 }
 
 /** Everything found so far on a line. */
@@ -322,15 +354,14 @@ type Found = {
   size: Quantity | null;
   preps: Prep[];
   unread: string[];
-  /** A count above one written as a word, such as "four". */
-  countWord: string | null;
-};
-
-const addMatch = (found: Found, match: Match, text = match.words) => {
-  found.foods.push({ text: text.join(" "), foodId: match.food.id });
-  found.matched.push(match.food);
-  // Already checked against this food, not against the line's other foods.
-  found.preps.push(...match.preps.map((prep) => ({ text: prep.text })));
+  /** The words naming each food on offer, read once the whole line is in. */
+  sides: string[][];
+  /** Where in `preps` those foods' own preparation goes. */
+  prepsAt: number;
+  /** The first food's name, as matched. */
+  name: string[];
+  /** A count above one, such as "four" or "4". */
+  count: string | null;
 };
 
 /** "plus 2 tbsp" and nothing else. */
@@ -340,6 +371,17 @@ function readExtra(words: string[]): Quantity | null {
   const unit = amount && readUnit(words, amount.next);
   return unit && unit.next === words.length
     ? { amount: amount.amount, unit: unit.unit }
+    : null;
+}
+
+/** "15 oz" before "can". `next` is where the container is. */
+function readSizedContainer(words: string[], at: number, amount?: Amount) {
+  const read = amount ? { amount, next: at + 1 } : readAmount(words, at);
+  const measure = read && readUnit(words, read.next);
+  if (!measure || !MEASURES.has(measure.unit)) return null;
+  const container = readUnit(words, measure.next);
+  return container && CONTAINERS.has(container.unit)
+    ? { size: { amount: read.amount, unit: measure.unit }, next: measure.next }
     : null;
 }
 
@@ -364,25 +406,29 @@ function readQuantities(words: string[], found: Found) {
 
   // "five spice powder" starts with a number word but is a food.
   const named = !/^[\d.]/.test(words[at] ?? "") && lookup(words.slice(at));
-  const first = named ? null : readAmount(words, at);
+  // "2-15 oz cans" is two cans of that size, not a range.
+  const dashed =
+    /^[1-6]$/.test(words[at] ?? "") &&
+    words[at + 1] === "-" &&
+    !words[at + 2]?.includes("/") &&
+    readSizedContainer(words, at + 2);
+  const first = named || dashed ? null : readAmount(words, at);
   let count = first?.amount ?? null;
-  if (first) {
-    if (first.amount.max > 1 && !/^(?:[\d.]|an?$)/.test(words[at])) {
-      found.countWord = words[at];
+  if (dashed) {
+    found.size = dashed.size;
+    count = { min: Number(words[at]), max: Number(words[at]) };
+    at = dashed.next;
+  } else if (first) {
+    if (first.amount.max > 1 && !/^an?$/.test(words[at])) {
+      found.count = words[at];
     }
     at = first.next;
-    const measure = readUnit(words, at);
-    const container = measure && readUnit(words, measure.next);
-    if (
-      measure &&
-      MEASURES.has(measure.unit) &&
-      container &&
-      CONTAINERS.has(container.unit)
-    ) {
-      // "14.5 oz can" is one can of that size.
-      found.size = { amount: first.amount, unit: measure.unit };
+    // "14.5 oz can" is one can of that size.
+    const sized = readSizedContainer(words, first.next - 1, first.amount);
+    if (sized) {
+      found.size = sized.size;
       count = { min: 1, max: 1 };
-      at = measure.next;
+      at = sized.next;
     } else {
       // "1 14.5 oz can", "2 5 lb chickens"
       const inner = readAmount(words, at);
@@ -429,22 +475,16 @@ function readQuantities(words: string[], found: Found) {
 
 /** "butter, or margarine" and "butter (or margarine)" offer a choice too. */
 function addAlternative(words: string[], found: Found) {
-  const [main] = found.foods;
+  const { sides } = found;
   const part = words.slice(1);
-  if (words[0] !== "or" || !main || found.join === "and") return false;
+  if (words[0] !== "or" || found.join === "and") return false;
+  if (!sides.length || sides.length >= MOST_CHOICES) return false;
   if (readPreparation(part, "front")) return false;
-  const match = readChoice(part, main.text.split(" "));
-  if (!match) return false;
-  // "nut, or soy milk" is no surer than "nut or soy milk".
-  if (
-    main.foodId &&
-    !main.text.includes(" ") &&
-    part.length > 1 &&
-    !standsAlone(found.matched[0], part)
-  ) {
-    main.foodId = null;
-  }
-  addMatch(found, match);
+  // It has to name a food: "or so" stays unread.
+  const named =
+    matchPhrase(part) || sides.some((side) => borrow(part, toSide(side).name));
+  if (!named) return false;
+  sides.push(part);
   found.join = "or";
   return true;
 }
@@ -464,32 +504,75 @@ function readFoods(words: string[], found: Found) {
   }
   if (!rest.length) return;
 
-  const whole = matchPhrase(rest);
-  if (whole) {
-    addMatch(found, whole);
-    const suffix = SUFFIX_UNITS.get(whole.words.join(" "));
-    if (suffix && found.quantity && !found.quantity.unit) {
-      found.quantity = { ...found.quantity, unit: suffix };
-    }
+  // A whole name, such as "half and half", comes before splitting.
+  if (matchPhrase(rest)) {
+    found.sides = [rest];
+    found.prepsAt = found.preps.length;
     return;
   }
 
-  let end = 1;
-  while (end < rest.length && !readPreparation(rest.slice(end), "back")) {
-    end += 1;
-  }
+  const end = preparationStart(rest);
   const core = rest.slice(0, end);
   found.preps.push(...readPreparation(rest.slice(end), "back")!);
+  const choices = splitChoices(core);
+  if (choices) found.join = choices.join;
+  found.sides = choices?.parts ?? [core];
+  found.prepsAt = found.preps.length;
+}
 
-  const choices = readChoices(core);
-  if (!choices) {
-    found.foods.push({ text: core.join(" "), foodId: null });
+/** Names the food on each side, reading every side beside all the others. */
+function readSides(found: Found) {
+  const { sides, join } = found;
+  if (!sides.length) return;
+  const described = sides.map(toSide);
+  const readings = sides.map((part, index) =>
+    readSide(
+      part,
+      described.filter((_, other) => other !== index),
+    ),
+  );
+
+  // "cooked and shredded moon" is one unknown food, not two.
+  if (
+    sides.some(
+      (part, index) => !readings[index] && readPreparation(part, "front"),
+    )
+  ) {
+    const text = sides.map((part) => part.join(" ")).join(` ${join} `);
+    found.foods.push({ text, foodId: null });
+    found.join = "single";
     return;
   }
-  found.join = choices.join;
-  for (const { words, match } of choices.choices) {
-    if (match) addMatch(found, match, words);
-    else found.foods.push({ text: words.join(" "), foodId: null });
+
+  const salted = readings.some((reading) => SALTS.has(reading?.food.id ?? ""));
+  const preps: Prep[] = [];
+  sides.forEach((part, index) => {
+    let reading = readings[index];
+    // "pepper" alone could be a vegetable, but not next to salt.
+    if (!reading && join === "and" && salted && isPepper(part)) {
+      reading = {
+        food: lookup(["black", "pepper"])!,
+        words: ["pepper"],
+        text: ["pepper"],
+        preps: readPreparation(part.slice(0, -1), "front")!,
+      };
+    }
+    if (!reading) {
+      found.foods.push({ text: part.join(" "), foodId: null });
+      return;
+    }
+    const { food, text } = reading;
+    found.foods.push({ text: text.join(" "), foodId: food.id });
+    found.matched.push(food);
+    // Already checked against this food, not against the line's other foods.
+    preps.push(...reading.preps.map((prep) => ({ text: prep.text })));
+    if (index === 0) found.name = reading.words;
+  });
+  found.preps.splice(found.prepsAt, 0, ...preps);
+
+  const unit = SUFFIX_UNITS.get(found.name.join(" "));
+  if (sides.length === 1 && unit && found.quantity && !found.quantity.unit) {
+    found.quantity = { ...found.quantity, unit };
   }
 }
 
@@ -541,6 +624,7 @@ function readBracket(content: string, found: Found) {
     if (end === words.length && !found.size) {
       found.size = { amount: amount.amount, unit: unit.unit };
       if (about) found.preps.push({ text: words[0] });
+      if (end > unit.next) found.preps.push({ text: words[unit.next] });
       return;
     }
   }
@@ -570,6 +654,8 @@ function readLine(line: string, found: Found) {
     return;
   }
   text = text
+    // "1,000 g"
+    .replace(/(?<=\d),(?=\d{3}(?!\d))/g, "")
     .replace(/(\d) ?- ?(?=\d)/g, "$1 - ")
     // A spaced dash separates like a comma, except in a range.
     .replace(/(?<!\d) - | - (?!\d)/g, ", ");
@@ -600,6 +686,7 @@ function readLine(line: string, found: Found) {
   }
   for (const group of groups) readBracket(group, found);
   if (broken) found.unread.push(broken);
+  readSides(found);
 }
 
 export function parseIngredient(raw: string): ParsedLine {
@@ -612,7 +699,10 @@ export function parseIngredient(raw: string): ParsedLine {
     size: null,
     preps: [],
     unread: [],
-    countWord: null,
+    sides: [],
+    prepsAt: 0,
+    name: [],
+    count: null,
   };
 
   // Cut at a space, so a word is never read in half.
@@ -631,12 +721,16 @@ export function parseIngredient(raw: string): ParsedLine {
     (fits ? preparation : found.unread).push(prep.text);
   }
 
-  const { foods, join, extra, size, unread, countWord, matched } = found;
+  const { foods, join, extra, size, unread, count, matched } = found;
   let { quantity } = found;
-  // "four cheese" is a blend: a number word needs a plural to count.
-  const named = countWord && !quantity?.unit ? foods[0] : undefined;
-  if (named && !named.text.endsWith("s")) {
-    unread.push(countWord!);
+  // "four cheese" and "4 cheese" are blends, not a number of cheeses. A number
+  // word needs a plural to count; digits also count "2 chicken breast".
+  const name = found.name.at(-1);
+  const blend = /^[\d.]/.test(count ?? "")
+    ? name === "cheese"
+    : !name?.endsWith("s");
+  if (count && name && !quantity?.unit && blend) {
+    unread.push(count);
     quantity = null;
   }
   // "head cheese" is a meat, so only produce comes in heads.
