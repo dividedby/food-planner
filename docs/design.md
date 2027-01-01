@@ -94,6 +94,14 @@ Opens with a short menu: Find a dinner, Add a recipe, Update the kitchen, Ask fo
 - The first four ask a few questions to tap through, such as how long we have and what we feel like. This part is written ahead and run by code, so it's quick, costs nothing and works while Claude is paused. Claude gets the answers only when it's needed.
 - Every question can be skipped, and typing instead is always there.
 - Find a dinner looks through saved recipes with code first, then offers to have Claude look further.
+- Add a recipe turns what we say into a recipe someone else could cook from:
+  - Claude fixes spelling, grammar and capital letters, puts the steps in order, and rewords them so they're clear.
+  - It checks that the recipe holds together: every ingredient is used, every step has what it needs, and the amounts, servings, times and temperatures make sense for each other.
+  - It asks about what's missing or odd instead of filling it in quietly. An amount or time it suggests is marked as a suggestion until we accept it.
+  - Meat, eggs and the like get a safe cooking temperature if we didn't give one.
+  - It keeps what makes the recipe ours. It doesn't swap ingredients or "improve" the dish unless we ask.
+  - It can show a few similar recipes from online, to compare or to save instead. They keep their own source.
+  - We see the finished recipe, with what Claude added or changed pointed out, before anything is saved.
 - A sticker or feature request is saved as written. It doesn't need Claude.
 - Just chat goes straight to typing.
 - Claude's voice follows [branding.md](branding.md#claudes-voice).
