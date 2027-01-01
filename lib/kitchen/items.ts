@@ -1,0 +1,23 @@
+// What a Fridge or Pantry item is called, and which names mean the same food.
+
+import { matchFood } from "../ingredients";
+import { normalise } from "../ingredients/match";
+import { linesOf } from "../recipes/form";
+
+export type Place = "fridge" | "pantry";
+export type Level = "have" | "low" | "out";
+
+const LONGEST_NAME = 80;
+
+/** A typed name, tidied, or null when it can't be kept. */
+export function cleanName(text: string) {
+  // linesOf also drops text with nothing in it to see.
+  const [name] = linesOf(text.replace(/\s+/g, " "));
+  return name && name.length <= LONGEST_NAME ? name : null;
+}
+
+/** The same for every way of writing one food. */
+export function identity(name: string): string {
+  // The prefix keeps a name Picnic doesn't know apart from every food id.
+  return matchFood(name)?.id ?? `name:${normalise(name) || name}`;
+}
