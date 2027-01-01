@@ -47,10 +47,8 @@ function rank(id: string) {
  * `categories` only counts while it starts with `category`, so a release that
  * changes `category` alone wins.
  */
-export function categoryIds({
-  category,
-  categories,
-}: Categorised = {}): string[] {
+export function categoryIds(body?: Categorised | null): string[] {
+  const { category, categories }: Categorised = body ?? {};
   const stored =
     Array.isArray(categories) && categories[0] === category
       ? categories
@@ -84,6 +82,22 @@ export const categoryNames = (ids: string[], list: Category[]) =>
   shownCategories(ids, list)
     .map((category) => category.label)
     .join(", ");
+
+/** What each tickbox under "More categories" is named: this, then its id. */
+export const ALSO = "also-";
+
+/** The picker as it holds these: the first shown in `name`, the rest ticked. */
+export function pickerValues(
+  name: string,
+  ids: string[],
+  list: Category[],
+): Record<string, string> {
+  const [main, ...rest] = shownCategories(ids, list);
+  return {
+    [name]: main?.id ?? "",
+    ...Object.fromEntries(rest.map(({ id }) => [ALSO + id, "on"])),
+  };
+}
 
 export const SOURCE_KINDS = {
   website: { label: "Website link", sticker: "from-a-website" },
@@ -119,6 +133,7 @@ export const FIELDS = [
   "url",
   "title",
   "category",
+  "also",
   "servings",
   "makeFor",
   "handsOnMinutes",
@@ -139,6 +154,8 @@ export const MAX = {
   sourceName: 100,
   sourceDetail: 100,
   url: 2000,
+  /** Of one recipe, the main one counted */
+  categories: 5,
   servings: 100,
   minutes: 7 * 24 * 60,
   ingredients: { lines: 200, length: 500 },
@@ -167,7 +184,14 @@ export const isChangeKind = (value: string): value is ChangeKind =>
   Object.hasOwn(CHANGES, value);
 
 /** The Change it form's fields, in the order they're on the page. */
-export const CHANGE_VALUES = ["line", "text", "value", "note", "verdict"];
+export const CHANGE_VALUES = [
+  "line",
+  "text",
+  "value",
+  "also",
+  "note",
+  "verdict",
+];
 
 export const VERDICTS = { keep: "Keep it", "not-again": "Not again" } as const;
 export type Verdict = keyof typeof VERDICTS;

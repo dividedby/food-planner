@@ -6,7 +6,7 @@ import { siteName } from "../import";
 import type { ChangeEdit, RecipeBody, sources } from "../db/schema";
 import { STICKERS, type StickerId } from "../stickers";
 import {
-  BUILT_IN,
+  ALSO,
   categoryIds,
   CHANGE_VALUES,
   FIELDS,
@@ -71,12 +71,24 @@ function read(data: FormData, name: string) {
   return typeof value === "string" ? value : "";
 }
 
-/** What was typed, to give back to the form. */
+/** What's ticked under "More categories", by the tickbox's name. */
+function categoryValues(data: FormData) {
+  return Object.fromEntries(
+    [...data.keys()]
+      .filter((name) => name.startsWith(ALSO))
+      .map((name) => [name, read(data, name)]),
+  );
+}
+
+/** What was typed and ticked, to give back to the form. */
 export function formValues(
   data: FormData,
   names: readonly string[] = FIELDS,
 ): Record<string, string> {
-  return Object.fromEntries(names.map((name) => [name, read(data, name)]));
+  return {
+    ...Object.fromEntries(names.map((name) => [name, read(data, name)])),
+    ...categoryValues(data),
+  };
 }
 
 // Spaces, control characters, zero-width and filler characters, and the blank
@@ -247,17 +259,54 @@ function readSource(
 const pickable = (id: string, list: Category[]) =>
   shownCategories([id], list).length > 0;
 
-/** The one a select shows for these, if any of them shows. */
-const shownMain = (ids: string[], list: Category[]) =>
-  shownCategories(ids, list)[0]?.id ?? "";
+const ticked = (values: Record<string, string>) =>
+  Object.keys(values)
+    .filter((name) => name.startsWith(ALSO) && values[name])
+    .map((name) => name.slice(ALSO.length));
 
 /**
- * `picked` takes the shown main one's place, and the rest stay, the ones that
- * aren't shown too.
+ * What the picker holds, main one first: the one in the select `name`, or else
+ * the first ticked. One that's both counts once.
  */
-function replaceMain(ids: string[], picked: string, list: Category[]) {
-  const shown = shownMain(ids, list);
-  return [picked, ...ids.filter((id) => id !== shown)];
+export function pickedCategories(
+  values: Record<string, string>,
+  name: string,
+): string[] {
+  const all = [values[name], ...ticked(values)].filter(Boolean);
+  return [...new Set(all)];
+}
+
+/** `pickedCategories`, checked. */
+function readCategories(
+  errors: Errors,
+  values: Record<string, string>,
+  name: string,
+  list: Category[],
+) {
+  const picked = pickedCategories(values, name);
+  if (values[name] && !pickable(values[name], list)) {
+    errors[name] = "Pick from the list.";
+  }
+  if (ticked(values).some((id) => !pickable(id, list))) {
+    errors.also = "Pick from the list.";
+  } else if (picked.length > MAX.categories) {
+    errors.also = `Pick ${MAX.categories} at most, counting the main one.`;
+  }
+  return picked;
+}
+
+/**
+ * `picked` in place of what the picker showed of `ids`. The ones it can't show
+ * stay, unless the person cleared the set.
+ */
+function pickedOver(ids: string[], picked: string[], list: Category[]) {
+  const [shown] = shownCategories(ids, list);
+  if (!picked.length) return shown ? [] : ids;
+  const hidden = ids.filter((id) => !pickable(id, list));
+  // A hidden main one stays the main one while the first shown is left chosen.
+  const main =
+    picked[0] === shown?.id && hidden.includes(ids[0]) ? [ids[0]] : [];
+  return [...main, ...picked, ...hidden];
 }
 
 /** The title and the facts under it. */
@@ -269,16 +318,15 @@ function readFacts(
   const title = short(errors, "title", values.title, MAX.title);
   if (!title) errors.title = "Give it a title.";
 
-  const category = values.category;
-  if (category && !pickable(category, list)) {
-    errors.category = "Pick from the list.";
-  }
+  const picked = readCategories(errors, values, "category", list);
 
   const number = (name: string, max: number) =>
     whole(errors, name, values[name], max);
   return {
     title,
-    category: category || undefined,
+    picked,
+    // Set here so it keeps its place in what's stored.
+    category: picked[0],
     servings: number("servings", MAX.servings),
     handsOnMinutes: number("handsOnMinutes", MAX.minutes),
     totalMinutes: number("totalMinutes", MAX.minutes),
@@ -332,10 +380,10 @@ function readMakeFor(
 
 export function parseRecipeForm(
   data: FormData,
+  categories: Category[],
   usedSources: Source[] = [],
   /** The typed form, which asks where it's from before anything else */
   typed = false,
-  categories = BUILT_IN,
 ): { ok: true; recipe: Parameters<typeof saveRecipe>[1] } | Refused {
   const values = formValues(data);
   const errors: Errors = {};
@@ -343,7 +391,7 @@ export function parseRecipeForm(
   const { source, sourceDetail, url } = typed
     ? readAnswer(errors, values)
     : readSource(errors, values, usedSources);
-  const { title, ...facts } = readFacts(errors, values, categories);
+  const { title, picked, ...facts } = readFacts(errors, values, categories);
   const makeFor = readMakeFor(errors, values.makeFor, facts.servings);
 
   const ingredients = readList(errors, "ingredients", values.ingredients);
@@ -363,10 +411,10 @@ export function parseRecipeForm(
         values.sticker,
         title,
         ingredients,
-        shownCategories(categoryIds(facts), categories)[0]?.sticker,
+        shownCategories(picked, categories)[0]?.sticker,
       ),
       original: {
-        ...facts,
+        ...withCategories(facts, picked),
         ingredients: ingredients.map((text) => ({ text })),
         steps: steps.map((text) => ({ text })),
       },
@@ -449,7 +497,11 @@ export function parseFixForm(
 ):
   { ok: true; correction: { title: string; original: RecipeDraft } } | Refused {
   const errors: Errors = {};
-  const { title, ...facts } = readFacts(errors, draft.values, categories);
+  const { title, picked, ...facts } = readFacts(
+    errors,
+    draft.values,
+    categories,
+  );
 
   // Clearing a line removes it.
   const list = (name: "ingredients" | "steps", field: string) => {
@@ -471,16 +523,7 @@ export function parseFixForm(
 
   if (Object.keys(errors).length) return { ok: false, errors };
 
-  // The select holds one category. Left as it was, every one stays. Another
-  // pick replaces the main one, and None takes them all away.
-  const ids = categoryIds(was);
-  const picked = facts.category ?? "";
-  const kept =
-    picked === shownMain(ids, categories)
-      ? ids
-      : picked
-        ? replaceMain(ids, picked, categories)
-        : [];
+  const kept = pickedOver(categoryIds(was), picked, categories);
   const original = { ...withCategories(facts, kept), ingredients, steps };
   return { ok: true, correction: { title, original } };
 }
@@ -504,7 +547,7 @@ export function parseChangeForm(
     what === "note"
       ? undefined
       : what === "category"
-        ? readCategory(errors, values.value, categories, current)
+        ? readCategory(errors, values, categories, current)
         : readEdit(errors, what, { ...values, at: read(data, "at") });
   let note: string | undefined;
   if (what === "note") {
@@ -521,23 +564,22 @@ export function parseChangeForm(
   return { ok: true, edit, note, verdict };
 }
 
-/** The pick as the main one, with our version's others kept. */
+/** The whole set our version is to have, which needs at least one. */
 function readCategory(
   errors: Errors,
-  picked: string,
+  values: Record<string, string>,
   list: Category[],
   current: RecipeBody,
 ): ChangeEdit {
-  if (!pickable(picked, list)) errors.value = "Pick from the list.";
-  const ids = categoryIds({
-    category: picked,
-    categories: replaceMain(categoryIds(current), picked, list),
-  });
+  const picked = readCategories(errors, values, "value", list);
+  if (!picked.length) errors.value = "Pick from the list.";
+  const ids = pickedOver(categoryIds(current), picked, list);
+  const all = categoryIds({ category: ids[0], categories: ids });
   return {
     op: "set",
     field: "category",
-    value: picked,
-    ...(ids.length > 1 && { all: ids }),
+    value: all[0],
+    ...(all.length > 1 && { all }),
   };
 }
 

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChoiceRadio } from "@/components/ChoiceRadio";
 import type { sources as sourceTable } from "@/lib/db/schema";
 import {
+  ALSO,
   ANSWERS,
   NO_SOURCE,
   SOURCE_KINDS,
@@ -112,24 +113,52 @@ export function fieldsFor(
       {error(name)}
     </div>
   );
-  const category = (name: string, label: string, list: Category[]) => (
-    <div className={styles.field}>
-      <label className={styles.field}>
-        {label}
-        <select {...control(name)}>
-          <option value="">None</option>
-          {list
-            .filter((one) => !one.removed)
-            .map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.label}
-              </option>
+  /** The main category in a select, and under it the others to tick. */
+  const category = (name: string, label: string, list: Category[]) => {
+    const live = list.filter((one) => !one.removed);
+    const ticked = live.some((one) => values[ALSO + one.id]);
+    return (
+      <>
+        <div className={styles.field}>
+          <label className={styles.field}>
+            {label}
+            <select {...control(name)}>
+              <option value="">None</option>
+              {live.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {error(name)}
+        </div>
+        <details open={ticked || Boolean(errors.also)}>
+          <summary className={styles.summary}>More categories</summary>
+          <FieldError name="also">{errors.also}</FieldError>
+          {/* The main one too: without JavaScript this can't follow the
+              select, and ticking it changes nothing. */}
+          <div
+            role="group"
+            aria-label="More categories"
+            className={styles.ticks}
+          >
+            {live.map((one, i) => (
+              <label key={one.id} className={styles.pick}>
+                <input
+                  type="checkbox"
+                  name={ALSO + one.id}
+                  defaultChecked={Boolean(values[ALSO + one.id])}
+                  {...(i === 0 && invalid("also"))}
+                />
+                <span>{one.label}</span>
+              </label>
             ))}
-        </select>
-      </label>
-      {error(name)}
-    </div>
-  );
+          </div>
+        </details>
+      </>
+    );
+  };
   return {
     errors,
     values,

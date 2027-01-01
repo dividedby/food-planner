@@ -382,7 +382,7 @@ describe("addRecipe, from a link", () => {
       const state = await failed();
       serve(SOUP);
 
-      const typed = { title: "Our Soup", makeFor: "2" };
+      const typed = { title: "Our Soup", makeFor: "2", "also-wok": "on" };
       const { state: read } = await retry(state, typed);
 
       expect(read).toMatchObject({
@@ -901,17 +901,25 @@ describe("a deleted recipe", () => {
   });
 });
 
-describe("categories this release can only read", () => {
-  // The main one is hidden, so the select holds the next.
-  const asLoaded = { category: "one-pot" };
+describe("a recipe with several categories", () => {
+  // As Fix a mistake and Change it load it: the main one is hidden, so the
+  // select holds the next, and the other shown ones are ticked.
+  const ticks = { "also-slow-cooker": "on", "also-own-1": "on" };
+  const asLoaded = { category: "one-pot", ...ticks };
   const setOf = (body: { category?: string; categories?: string[] }) => [
     body.category,
     body.categories,
   ];
   const all = [SEVERAL[0], SEVERAL];
   const ourSet = (id: number) => setOf(getOurVersion(db(), id).body);
+  const pick = (id: number, fields: Record<string, string>) =>
+    change(id, {
+      what: "category",
+      "was-categories": ourSet(id)[1]!.toString(),
+      ...fields,
+    });
 
-  it("are all kept by each form that doesn't pick one", async () => {
+  it("keeps them all through each form that leaves them alone", async () => {
     const id = saveSeveral(db());
     planNight(db(), "2027-01-02", { kind: "dinner", recipeId: id });
     cookedIt(db(), "2027-01-02", id);
@@ -928,24 +936,29 @@ describe("categories this release can only read", () => {
     ]) {
       await run(addRecipeChange(id, EMPTY, change(id, { what, value })));
     }
+    const unchanged = pick(id, { value: "one-pot", ...ticks });
+    await run(addRecipeChange(id, EMPTY, unchanged));
 
     expect(again.to).toBe(`/recipes/${id}?tab=original`);
     expect(recipe(id).title).toBe("Moon Toast Two");
     expect(setOf(recipe(id).original)).toEqual(all);
     expect(ourSet(id)).toEqual(all);
     expect(setOf(getNight(db(), "2027-01-02")!.actualMeal!)).toEqual(all);
+    // Saved as a change, as any other that says what's already so.
+    expect(getChanges(db(), id).at(-1)!.edit).toMatchObject({ all: SEVERAL });
     // "Pick for me" went by the first that shows.
     expect(recipe(id).sticker).toBe("one-pot");
   });
 
-  it("keep the rest when Change it picks one, until Not again", async () => {
+  it("takes the set Change it ticks, once, until Not again", async () => {
     const id = saveSeveral(db());
-    const pick = change(id, { what: "category", value: "oven" });
+    const data = pick(id, { value: "oven", "also-one-pot": "on" });
 
-    await run(addRecipeChange(id, EMPTY, pick));
-    await run(addRecipeChange(id, EMPTY, pick));
+    await run(addRecipeChange(id, EMPTY, data));
+    await run(addRecipeChange(id, EMPTY, data));
 
-    const picked = ["oven", "slow-cooker", "own-1", "own-2", "own-9"];
+    // The removed and the unknown one stay.
+    const picked = ["oven", "one-pot", "own-2", "own-9"];
     expect(getChanges(db(), id)).toMatchObject([
       { edit: { op: "set", value: "oven", all: picked } },
     ]);
@@ -967,6 +980,69 @@ describe("categories this release can only read", () => {
     expect(setOf(recipe(id).original)).toEqual(all);
   });
 
+  it("doesn't take a resend with another tick for a repeat", async () => {
+    const id = saveToast(db());
+    const fields = { token: randomUUID(), title: "Comet Jam", category: "wok" };
+    const first = await create(fields);
+    const ticked = await create({ ...fields, "also-oven": "on" });
+
+    // Not again leaves our version as it was, so the form isn't out of date.
+    const data = change(id, {
+      what: "category",
+      value: "wok",
+      verdict: "not-again",
+      "was-categories": "",
+    });
+    await run(addRecipeChange(id, EMPTY, data));
+    data.set("also-oven", "on");
+    await run(addRecipeChange(id, EMPTY, data));
+
+    expect(ticked.to).not.toBe(first.to);
+    expect(getChanges(db(), id)).toMatchObject([
+      { edit: { value: "wok" } },
+      { edit: { all: ["wok", "oven"] } },
+    ]);
+  });
+
+  it("refuses a change over a set someone else changed", async () => {
+    const id = saveToast(db());
+    const stale = () =>
+      change(id, {
+        what: "category",
+        value: "wok",
+        "was-categories": "",
+        "also-grill": "on",
+      });
+    const mine = stale();
+    const theirs = { value: "oven", "also-one-pot": "on" };
+    const other = change(id, {
+      what: "category",
+      "was-categories": "",
+      ...theirs,
+    });
+    await run(addRecipeChange(id, EMPTY, other));
+
+    const { state } = await run(addRecipeChange(id, EMPTY, mine));
+
+    expect(state!.errors.value).toBe(
+      "Someone changed how it’s cooked. It now says Oven, One pot.",
+    );
+    // Filled from the latest, not from what was sent.
+    expect(state!.values).toEqual({ verdict: "keep", ...theirs });
+    expect(getChanges(db(), id)).toHaveLength(1);
+  });
+
+  it("answers a Fix with no Original in `was` as a stale one", async () => {
+    const id = saveToast(db());
+    const data = fix(id, { title: "Comet Toast" });
+    data.set("was", '{"original":null}');
+
+    const { state } = await run(fixOriginal(id, { errors: {} }, data));
+
+    expect(state!.message).toContain("Someone else");
+    expect(recipe(id).title).toBe("Moon Toast");
+  });
+
   it("offers an added one to a new recipe, with its sticker", async () => {
     saveSeveral(db());
 
@@ -985,8 +1061,10 @@ describe("categories this release can only read", () => {
 
     const oven = { category: "oven" };
     await run(fixOriginal(id, { errors: {} }, fix(id, oven)));
-    const pick = { what: "category", value: "wok" };
-    await run(addRecipeChange(id, EMPTY, change(id, pick)));
+    const wok = { value: "wok", "was-categories": "oven" };
+    await run(
+      addRecipeChange(id, EMPTY, change(id, { what: "category", ...wok })),
+    );
 
     const stored = (sql: string) => db().$client.prepare(sql).pluck().get();
     expect(stored("SELECT original FROM recipes")).toBe(

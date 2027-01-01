@@ -41,6 +41,7 @@ export function FixForm({
   const order = [
     "title",
     "category",
+    "also",
     "servings",
     "handsOnMinutes",
     "totalMinutes",

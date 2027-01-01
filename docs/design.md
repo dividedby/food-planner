@@ -54,7 +54,7 @@ With allergies or foods to avoid on the list, the recipe says what the check fou
 
 ### New recipe
 
-Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first (a book, a person, our own or a website), then only what fits. Our own, or no answer, saves no source, and a website is named from its address. Both the check screen and the typed form ask "Make our version for" under the servings: As written (already picked), 2, 3 or 4. A size needs a servings number, and the recipe is saved as written either way. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
+Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first (a book, a person, our own or a website), then only what fits. Our own, or no answer, saves no source, and a website is named from its address. Both the check screen and the typed form ask "Make our version for" under the servings: As written (already picked), 2, 3 or 4. A size needs a servings number, and the recipe is saved as written either way. Category holds the main one, and "More categories" under it has a tickbox for the others, up to five in all. "Change it" and "Fix a mistake" use the same picker. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
 
 ### Kitchen
 
@@ -81,7 +81,7 @@ Until v1.1, the Stats tab says what it will show once there's some history. A Po
 
 ### Recipes
 
-Search on top, then recipes sorted by what's in the kitchen: We have everything, Just need a thing or two (with what to buy), and Loved, but it's been a while (v1.1). Search also filters by category, source and rating. PrimaryButton: "Add a recipe".
+Search on top, then recipes sorted by what's in the kitchen: We have everything, Just need a thing or two (with what to buy), and Loved, but it's been a while (v1.1). Search also filters by category, source and rating. A recipe with several categories is found under each of them, and its row names them all. PrimaryButton: "Add a recipe".
 
 ### List
 
