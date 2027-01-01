@@ -327,6 +327,29 @@ describe("saveDetails", () => {
   });
 });
 
+describe("No source", () => {
+  it("takes the source away though its name is still filled in", async () => {
+    const id = saveToast(db());
+    const book = { sourceKind: "book", sourceName: "Comet Suppers" };
+    await run(saveDetails(id, EMPTY, details(id, book)));
+    expect(recipe(id).source).toMatchObject({ kind: "book" });
+
+    await run(
+      saveDetails(
+        id,
+        EMPTY,
+        details(id, {
+          ...book,
+          sourceKind: "none",
+          url: "https://moonkitchen.example/other",
+        }),
+      ),
+    );
+
+    expect(recipe(id).source).toBeNull();
+  });
+});
+
 describe("a deleted recipe", () => {
   // A deleted recipe's id can go to the next one saved.
   it("takes nothing from a form made for it", async () => {
@@ -352,6 +375,7 @@ describe("a deleted recipe", () => {
 
     for (const { state } of [...gone, ...reused]) {
       expect(state!.message).toContain("deleted");
+      expect(state!.gone).toBe(old.remove.get("made"));
     }
     expect(recipe(id)).toMatchObject({
       title: "New Soup",

@@ -11,6 +11,7 @@ import {
   isChangeKind,
   isVerdict,
   MAX,
+  NO_SOURCE,
   NONE_FIT,
   SAME_STICKER,
   SOURCE_KINDS,
@@ -26,6 +27,8 @@ export type FormState = {
   existingId?: number;
   /** What's wrong when it's no one field */
   message?: string;
+  /** Set once the recipe is gone: which one the form was for, as it was sent */
+  gone?: string;
 };
 
 type Source = Pick<typeof sources.$inferSelect, "kind" | "name">;
@@ -100,7 +103,8 @@ function readSource(
   usedSources: Source[],
 ) {
   const kind = values.sourceKind;
-  if (kind && !isKind(kind)) errors.sourceKind = "Pick one of these.";
+  const none = kind === NO_SOURCE;
+  if (kind && !none && !isKind(kind)) errors.sourceKind = "Pick one of these.";
   const sourceName = short(
     errors,
     "sourceName",
@@ -139,7 +143,7 @@ function readSource(
   }
 
   return {
-    source: name && known ? { kind: known, name } : undefined,
+    source: name && known && !none ? { kind: known, name } : undefined,
     sourceDetail: sourceDetail || undefined,
     url: url?.href,
   };

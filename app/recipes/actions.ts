@@ -66,6 +66,10 @@ function formRecipe(recipeId: number, data: FormData) {
     : undefined;
 }
 
+// Given back to the form, so sending it again can't reach a recipe that took
+// the deleted one's id.
+const madeOf = (data: FormData) => String(data.get("made"));
+
 const GONE = "Someone deleted this recipe, so nothing was saved.";
 const STALE =
   "Someone else saved this recipe while you were typing, so nothing was saved. Your text is still here.";
@@ -119,7 +123,8 @@ export async function addRecipeChange(
   if (id === undefined) {
     const db = getDb();
     const recipe = formRecipe(recipeId, data);
-    if (!recipe) return { errors: {}, values, message: GONE };
+    if (!recipe)
+      return { errors: {}, values, message: GONE, gone: madeOf(data) };
 
     const parsed = parseChangeForm(data);
     if (!parsed.ok) return { errors: parsed.errors, values };
@@ -172,6 +177,8 @@ export async function setChangeVerdict(
 export type FixState = {
   errors: Record<string, string>;
   message?: string;
+  /** As in FormState */
+  gone?: string;
   /** What was typed, and what it was typed over */
   draft?: FixDraft & { was: string };
 };
@@ -192,7 +199,7 @@ export async function fixOriginal(
   const was = String(data.get("was"));
   const draft = { ...fixDraft(data), was };
   const recipe = formRecipe(recipeId, data);
-  if (!recipe) return { errors: {}, draft, message: GONE };
+  if (!recipe) return { errors: {}, draft, message: GONE, gone: madeOf(data) };
 
   const parsed = parseFixForm(draft);
   if (!parsed.ok) return { errors: parsed.errors, draft };
@@ -232,7 +239,7 @@ export async function saveDetails(
   });
   const db = getDb();
   const recipe = formRecipe(recipeId, data);
-  if (!recipe) return refuse({}, GONE);
+  if (!recipe) return { ...refuse({}, GONE), gone: madeOf(data) };
 
   const { title, body } = getOurVersion(db, recipe.id);
   const parsed = parseDetailsForm(data, listSources(db), {

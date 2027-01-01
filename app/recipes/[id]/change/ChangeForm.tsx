@@ -46,7 +46,7 @@ export function ChangeForm({
   return (
     <form action={action} className={styles.form}>
       <input type="hidden" name="token" defaultValue={token} />
-      <input type="hidden" name="made" value={made} />
+      <input type="hidden" name="made" value={state.gone ?? made} />
       <input type="hidden" name="what" value={what} />
       <div key={attempt} className={styles.form}>
         {message ? (

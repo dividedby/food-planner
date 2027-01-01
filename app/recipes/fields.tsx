@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChoiceRadio } from "@/components/ChoiceRadio";
-import { CATEGORIES, SOURCE_KINDS } from "@/lib/recipes/categories";
+import { CATEGORIES, NO_SOURCE, SOURCE_KINDS } from "@/lib/recipes/categories";
 import styles from "./recipes.module.css";
 
 /**
@@ -162,7 +162,12 @@ export function SourceFields({
         {/* Radios can't be unpicked, so this is how to take a kind back */}
         {values.sourceKind && (
           <div className={styles.none}>
-            <ChoiceRadio name="sourceKind" value="" label="No source" />
+            <ChoiceRadio
+              name="sourceKind"
+              value={NO_SOURCE}
+              label="No source"
+              defaultChecked={values.sourceKind === NO_SOURCE}
+            />
           </div>
         )}
         {error("sourceKind")}

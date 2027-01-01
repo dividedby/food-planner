@@ -34,6 +34,9 @@ export const SOURCE_KINDS = {
   other: { label: "Another site", sticker: "something-else" },
 } as const satisfies Record<string, { label: string; sticker: StickerId }>;
 
+/** The choice that takes a source away, whatever its name field still says. */
+export const NO_SOURCE = "none";
+
 /** The sticker choice for "none of these fit". An empty one is "pick for me". */
 export const NONE_FIT = "none";
 

@@ -40,17 +40,21 @@ export function EditForm({
 
   return (
     <form action={action} className={styles.form}>
-      <input type="hidden" name="made" value={made} />
+      <input type="hidden" name="made" value={state.gone ?? made} />
       <div key={attempt} className={styles.form}>
         <input type="hidden" name="was" value={was} />
         {message ? (
           <Problem>
             <p>{message}</p>
-            <p>Copy what you need, then start again from the latest.</p>
-            {/* A full load, so the form starts over */}
-            <a href={`/recipes/${recipeId}/edit`} className={styles.link}>
-              Start again from the latest
-            </a>
+            {!state.gone && (
+              <>
+                <p>Copy what you need, then start again from the latest.</p>
+                {/* A full load, so the form starts over */}
+                <a href={`/recipes/${recipeId}/edit`} className={styles.link}>
+                  Start again from the latest
+                </a>
+              </>
+            )}
           </Problem>
         ) : (
           wrong && (

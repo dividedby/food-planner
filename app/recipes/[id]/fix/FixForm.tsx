@@ -105,6 +105,10 @@ export function FixForm({
                 "aria-label": `${heading.slice(0, -1)} ${i + 1}`,
                 defaultValue: row.text,
                 ...invalid,
+                "aria-describedby":
+                  i === 0 && errors[group]
+                    ? `${group}-error`
+                    : invalid["aria-describedby"],
                 autoFocus: invalid.autoFocus || (i === 0 && wrong === group),
               })}
               {fields.error(key)}
@@ -118,17 +122,21 @@ export function FixForm({
 
   return (
     <form action={action} className={styles.form}>
-      <input type="hidden" name="made" value={made} />
+      <input type="hidden" name="made" value={state.gone ?? made} />
       <div key={attempt} className={styles.form}>
         <input type="hidden" name="was" value={draft.was} />
         {message ? (
           <Problem>
             <p>{message}</p>
-            <p>Copy what you need, then start again from the latest.</p>
-            {/* A full load, so the form starts over */}
-            <a href={`/recipes/${recipeId}/fix`} className={styles.link}>
-              Start again from the latest
-            </a>
+            {!state.gone && (
+              <>
+                <p>Copy what you need, then start again from the latest.</p>
+                {/* A full load, so the form starts over */}
+                <a href={`/recipes/${recipeId}/fix`} className={styles.link}>
+                  Start again from the latest
+                </a>
+              </>
+            )}
           </Problem>
         ) : (
           wrong && (
