@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { Db } from "./client";
 import { foodRules, gear, household } from "./schema";
 
@@ -82,6 +82,23 @@ export function addFoodRule(
       .onConflictDoUpdate({ target: foodRules.food, set: { kind } })
       .run();
     if (kind === "allergy") markAllergiesAnswered(tx, now);
+  });
+}
+
+/**
+ * Removes a rule of this kind only, so an old "food to avoid" page can't take
+ * the allergy it became. Removing the last allergy leaves allergies "not set":
+ * taking one off doesn't say there are none.
+ */
+export function removeFoodRule(db: Db, kind: FoodRuleKind, food: string) {
+  db.transaction((tx) => {
+    const { changes } = tx
+      .delete(foodRules)
+      .where(and(eq(foodRules.kind, kind), eq(foodRules.food, food)))
+      .run();
+    if (kind === "allergy" && changes && !foods(tx, "allergy").length) {
+      tx.update(household).set({ allergiesAnsweredAt: null }).run();
+    }
   });
 }
 

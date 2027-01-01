@@ -217,7 +217,7 @@ const dairyAndEggs = [
   ["low-fat-milk", "milk-jug", "low fat milk", "lowfat milk", "reduced fat milk", "1% milk", "1% low fat milk"],
   ["margarine", "butter-box", "margarine"],
   ["mayonnaise", "mayo", "mayonnaise", "mayo", "light mayonnaise"],
-  ["milk", "milk", "milk", "cow's milk"],
+  ["milk", "milk", "milk", "cow's milk", "cow milk", "cows milk"],
   ["mexican-cheese-blend", "shredded-cheese", "mexican cheese blend", "mexican blend cheese"],
   ["monterey-jack", "cheese", "monterey jack", "monterey jack cheese"],
   ["mozzarella", "shredded-cheese", "mozzarella", "mozzarella cheese", "part skim mozzarella", "low moisture mozzarella", "whole milk mozzarella"],

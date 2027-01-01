@@ -98,3 +98,9 @@ export function staleChanges(
     })
     .map((change) => change.id);
 }
+
+/** The notes on kept changes, which the allergy check reads too. */
+export const keptNotes = (changes: (Verdicted & { note: string | null })[]) =>
+  changes.flatMap(({ id, note, verdict }) =>
+    verdict === "keep" && note ? [{ id: String(id), text: note }] : [],
+  );

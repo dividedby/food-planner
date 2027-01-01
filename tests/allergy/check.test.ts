@@ -661,6 +661,7 @@ describe("food families", () => {
   it.each([
     ["food:corn", "1 tsp baking powder"],
     ["food:olive", "2 tbsp olive oil"],
+    ["food:red-wine", "2 tbsp red wine vinegar"],
     ["food:corn", "2 tbsp vegetable oil"],
     ["food:cheddar", "1 cup shredded cheese"],
     ["food:sunflower-seed", "2 tbsp vegetable oil"],
