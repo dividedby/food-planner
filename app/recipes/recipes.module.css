@@ -103,8 +103,8 @@ textarea.input {
 }
 
 .list {
-  gap: 0;
   margin: 0;
+  padding: 0;
   list-style: none;
 }
 
@@ -125,6 +125,11 @@ textarea.input {
 .name {
   display: grid;
   min-width: 0;
+}
+
+/* What the kitchen has to say, quieter than an allergy note */
+.stock {
+  display: block;
 }
 
 /* New recipe */
@@ -284,6 +289,20 @@ textarea.input {
 
 .line > span:last-child {
   display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* The line, and at its end how the kitchen has it */
+.said {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.said > :first-child {
+  flex: 1;
   min-width: 0;
 }
 

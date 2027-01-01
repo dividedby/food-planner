@@ -1,7 +1,14 @@
 import { eq } from "drizzle-orm";
 import { frozenDayProblem, isQuantity, isUnit } from "../kitchen/freezer";
-import { cleanName, identity, type Level, type Place } from "../kitchen/items";
+import {
+  cleanName,
+  identity,
+  PLACES,
+  type Level,
+  type Place,
+} from "../kitchen/items";
 import { guessFor } from "../kitchen/shelf-life";
+import { readKitchen } from "../kitchen/stock";
 import { isDay } from "../kitchen/use-soon";
 import type { Db } from "./client";
 import { kitchenItems } from "./schema";
@@ -177,6 +184,12 @@ export function listFrozen(db: Db) {
       (a, b) =>
         a.frozenOn.localeCompare(b.frozenOn) || a.name.localeCompare(b.name),
     );
+}
+
+/** All three places, for recipes. Nothing when every one is empty. */
+export function getKitchen(db: Db) {
+  const shelves = PLACES.flatMap((place) => listItems(db, place));
+  return readKitchen(shelves, listFrozen(db));
 }
 
 function checkFrozen({ quantity, unit, frozenOn }: Frozen, today: string) {

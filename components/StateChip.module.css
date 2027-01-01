@@ -1,12 +1,15 @@
+/* One box for all three, so they line up down a list */
 .chip {
   flex: none;
+  min-width: 46px;
+  padding: 1px 9px;
+  border-radius: 8px;
   font-size: 13px;
+  text-align: center;
 }
 
 .buy,
 .low {
-  padding: 1px 9px;
-  border-radius: 8px;
   font-weight: 700;
 }
 

@@ -10,6 +10,7 @@ import Recipes from "@/app/recipes/page";
 import { CHOICES } from "@/lib/allergy/choices";
 import { listCategories } from "@/lib/db/categories";
 import { addFoodRule } from "@/lib/db/household";
+import { freezeNew, stockItem } from "@/lib/db/kitchen";
 import {
   addChange,
   getChanges,
@@ -18,7 +19,7 @@ import {
   setVerdict,
 } from "@/lib/db/recipes";
 import { BUILT_IN } from "@/lib/recipes/categories";
-import { NOW, saveSeveral, SEVERAL, testDb } from "../db/helpers";
+import { NOW, saveSeveral, SEVERAL, testDb, TODAY } from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -407,5 +408,180 @@ describe("a recipe with several categories", () => {
     expect(options(html, "category")).not.toContain("Moon oven");
     expect(boxes(html)).toContain("own-1");
     expect(html).not.toMatch(/<details open="">/);
+  });
+});
+
+const have = (name: string) =>
+  stockItem(db(), { place: "fridge", name }, TODAY);
+const freeze = (name: string, quantity: number, unit: string | null = null) =>
+  freezeNew(db(), { name, quantity, unit, frozenOn: TODAY }, TODAY);
+
+/** Each ingredient line's text, as it would be heard. */
+const heard = (html: string) =>
+  [...html.matchAll(/<li class="[^"]*line[^"]*">(.*?)<\/li>/g)].map(
+    ([, line]) => pieces(line),
+  );
+
+describe("a recipe beside the kitchen", () => {
+  it("marks each line it can read, with a word more where that helps", async () => {
+    have("Yellow onions");
+    freeze("Chicken thighs", 4);
+    freeze("Ground beef", 1, "lb");
+    const id = save(2, [
+      "For the sauce:",
+      "1 onion",
+      "4 chicken thighs",
+      "2 lb ground beef",
+      "cilantro and limes",
+      "1 tsp salt",
+      "2 cups moonroot",
+    ]);
+
+    expect(heard(await open(id))).toEqual([
+      ["For the sauce:"],
+      ["1 onion", "Have", "We have yellow onions."],
+      ["4 chicken thighs", "Have", "4 in the freezer."],
+      ["2 lb ground beef", "Buy", "Only 1 lb in the freezer."],
+      ["cilantro and limes", "Buy", "Buy: cilantro and limes."],
+      ["1 tsp salt", "Have"],
+      ["2 cups moonroot", "Picnic doesn’t know this one yet"],
+    ]);
+  });
+
+  it("goes by the amounts at the size shown", async () => {
+    freeze("Chicken thighs", 2);
+    const id = save(4, ["4 chicken thighs"]);
+
+    expect(heard(await open(id))).toEqual([
+      ["4 chicken thighs", "Buy", "Only 2 in the freezer."],
+    ]);
+    expect(heard(await open(id, { for: "2" }))).toEqual([
+      ["2 chicken thighs", "Have", "2 in the freezer."],
+    ]);
+  });
+
+  it("keeps allergy notes first", async () => {
+    addFoodRule(db(), "allergy", "allergen:milk", NOW);
+    have("Whole milk");
+    const id = save(2, ["1 cup milk"]);
+
+    const [line] = heard(await open(id));
+
+    expect(line).toEqual([
+      "1 cup milk",
+      "Have",
+      "Has milk. That’s on your allergy list.",
+      "We have whole milk.",
+    ]);
+  });
+
+  it("has no marks on the Original", async () => {
+    have("Onions");
+    const id = save(2, ["1 onion", "1 lime"]);
+
+    expect(heard(await open(id, { tab: "original" }))).toEqual([
+      ["1 onion"],
+      ["1 lime"],
+    ]);
+  });
+
+  it("has none while nothing is in any place", async () => {
+    stockItem(db(), { place: "fridge", name: "Onions" }, TODAY);
+    db().$client.prepare("update kitchen_items set level = 'out'").run();
+    const id = save(2, ["1 onion"]);
+
+    expect(heard(await open(id))).toEqual([["1 onion"]]);
+  });
+});
+
+describe("the Recipes list beside the kitchen", () => {
+  const add = (title: string, lines: string[], servings = 2) =>
+    saveRecipe(
+      db(),
+      {
+        title,
+        original: {
+          servings,
+          ingredients: lines.map((text) => ({ text })),
+          steps: [],
+        },
+      },
+      NOW,
+    );
+  const list = async (query: Query = {}) =>
+    renderToStaticMarkup(await Recipes(props(0, query)));
+  /** Each heading, with the pieces of every row under it. */
+  const grouped = (html: string) =>
+    [...html.matchAll(/<h2[^>]*>(.*?)<\/h2><ul[^>]*>(.*?)<\/ul>/g)].map(
+      ([, heading, rows]) => [
+        heading,
+        ...rows
+          .split("</li>")
+          .filter(Boolean)
+          .map((row) => pieces(row).join(" | ")),
+      ],
+    );
+  const saveThree = () => {
+    add("Comet Stew", ["2 limes", "1 cup milk", "2 tbsp moon sauce"]);
+    add("Apple Moon Pie", ["2 limes", "1 cup milk"]);
+    add("Moon Toast", ["1 onion", "1 tsp salt"]);
+    add("Star Soup", ["2 limes", "2 tbsp moon sauce"]);
+    add("Bare Moon", []);
+  };
+
+  it("stays A to Z with a link to fill an empty kitchen", async () => {
+    saveThree();
+
+    const html = await list();
+
+    expect(html).not.toContain("<h2");
+    expect(html).toContain("Fill your kitchen to see what you have");
+    expect(html).toContain('href="/kitchen/start"');
+    expect(html).not.toContain("Buy:");
+  });
+
+  it("groups by what there is to get, A to Z within each", async () => {
+    have("Onions");
+    saveThree();
+
+    const html = await list();
+
+    expect(grouped(html)).toEqual([
+      ["We have everything", "Moon Toast"],
+      [
+        "Just need a thing or two",
+        "Apple Moon Pie | Buy: limes, milk",
+        "Star Soup | Buy: limes | Check: moon sauce",
+      ],
+      ["Everything else", "Bare Moon", "Comet Stew"],
+    ]);
+    expect(html).not.toContain("Fill your kitchen");
+  });
+
+  it("searches within the groups, with warnings still on rows", async () => {
+    have("Onions");
+    addFoodRule(db(), "allergy", "allergen:milk", NOW);
+    saveThree();
+
+    expect(grouped(await list({ q: "pie" }))).toEqual([
+      [
+        "Just need a thing or two",
+        "Apple Moon Pie | Has milk | Buy: limes, milk",
+      ],
+    ]);
+  });
+
+  it("uses our version at our own size", async () => {
+    freeze("Chicken thighs", 2);
+    const id = add("Moon Roast", ["4 chicken thighs"], 4);
+    const heading = async () => grouped(await list())[0][0];
+
+    expect(await heading()).toBe("Just need a thing or two");
+    addChange(
+      db(),
+      { recipeId: id, edit: { op: "scale", servings: 2 }, verdict: "keep" },
+      NOW,
+    );
+    expect(await heading()).toBe("We have everything");
   });
 });

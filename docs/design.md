@@ -48,6 +48,8 @@ Under the facts, Our version asks who we're "Cooking for" today: 2, 3, 4, as wri
 
 Our size is kept with "Make it a different size" in "Change it", offered when the recipe says how many it serves, or when the recipe is added. It is listed with our changes, and Not again brings back the written amounts. An ingredient added or swapped while a size is showing is typed for that size, and the form says so.
 
+Our version marks each ingredient line from what's in the kitchen: Have, Low or Buy, at the size shown. A few words go under it only when the mark doesn't say enough: "We have yellow onions." for a stand-in, "4 in the freezer.", "Only 1 lb in the freezer.", or "Buy: cilantro." on a line with two foods. Staples get none of these. A line with a choice takes the best of it, and a line with two foods the worst. A heading, or a line Picnic can't fully read, isn't marked. Allergy notes come first on a line. The Original has no marks, and while nothing is in any place, neither does Our version.
+
 With allergies or foods to avoid on the list, the recipe says what the check found: a summary above the ingredients, allergies first, and a note on each affected line. Each row of the Recipes list shows only the worst result. It's always in words, never color alone, and nothing is ever called safe. While allergies are not set, the recipe links to where they're entered.
 
 "Edit details" changes where it's from and its sticker. "Delete recipe" asks first: past dinners keep their record, and upcoming nights open up again.
@@ -96,7 +98,7 @@ Until v1.1, the Stats tab says what it will show once there's some history. A Po
 
 ### Recipes
 
-Search on top, then recipes sorted by what's in the kitchen: We have everything, Just need a thing or two (with what to buy), and Loved, but it's been a while (v1.1). Search also filters by category, source and rating. A recipe with several categories is found under each of them, and its row names them all. PrimaryButton: "Add a recipe".
+Search on top, then recipes grouped by what's in the kitchen, each as our version has it at our own size: We have everything, Just need a thing or two, and Everything else, A to Z within each, with empty groups left out. Loved, but it's been a while joins them in v1.1. A recipe needs the foods its lines are low on or have to buy, each once, and a check of each line Picnic can't fully read; optional lines count for neither. Nothing to get or check is everything, one or two is a thing or two ("Buy: limes, milk", "Check: moon sauce" on its row), and the rest, including a recipe with no ingredients, is Everything else. While nothing is in any place, the list is just A to Z, with a link to fill the kitchen. Search also filters by category, source and rating. A recipe with several categories is found under each of them, and its row names them all. PrimaryButton: "Add a recipe".
 
 ### List
 
@@ -168,6 +170,9 @@ One page, linked from Recipes until Settings exists: allergies first, then foods
 - **Busy nights (v1.1):** only quick or slow cooker meals
 - **Repeats (v1.1):** pinned favorites come back on schedule; everything else waits a set time
 - **Levels:** have, low, out for the fridge and pantry. Perishables also get a use-by day guessed from typical shelf life. Only the freezer has amounts (ADR 0002)
+- **Stand-ins:** some foods do for others when saying what the kitchen has, such as any plain milk for milk, or a lemon for lemon juice. The list is written out in `lib/kitchen/counts-as.ts`, nothing chains, and a specific food isn't covered by a general one: an onion isn't a red onion. Stand-ins are never used for allergies or foods to avoid
+- **Staples:** salt, black pepper and peppercorns, plain, vegetable, canola and olive oil, cooking spray, flour and sugar are taken to be there until the kitchen has a row for one, and then go by it. Water and ice are always there
+- **Amounts:** the fridge and pantry never say how much, so Have may still be too little. A line's amount is compared with the freezer only when every freezing of that food can be: the same unit, pounds or ounces with any weight, or plain counts. Grams and kilograms get a tenth of leeway, since recipes call 500 g a pound. A range needs its low end. A size in brackets, as in "2 lb (900 g)", is passed over. Lines with "plus", a can or package size, or two foods aren't compared, and two lines needing the same frozen food aren't added up
 - **Frozen food:** counts as in stock. A night that uses it gets a thaw note on the Week page the day before, and the List only asks for what's missing
 - **Plan priorities:** allergies and foods to avoid always apply, then expiring food, frozen food, leftover ingredients, and variety
 - **Online finds:** trusted sites first, then about 4.5+ stars with 100+ reviews. Allrecipes only counts when highly rated

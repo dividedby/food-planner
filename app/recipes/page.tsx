@@ -10,10 +10,17 @@ import { notChecked } from "@/lib/allergy/words";
 import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
+import { getKitchen } from "@/lib/db/kitchen";
 import { listRecipes, listSources } from "@/lib/db/recipes";
+import { toGetNotes } from "@/lib/kitchen/stock";
 import { RATINGS } from "@/lib/rating";
-import { filterRecipes, readFilters } from "@/lib/recipes/browse";
-import { categoryNames } from "@/lib/recipes/categories";
+import {
+  filterRecipes,
+  groupRecipes,
+  readFilters,
+  type RecipeRow,
+} from "@/lib/recipes/browse";
+import { categoryNames, type Category } from "@/lib/recipes/categories";
 import styles from "./recipes.module.css";
 import warnings from "./warnings.module.css";
 
@@ -24,7 +31,8 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
   const db = getDb();
   const categories = listCategories(db);
   const filters = readFilters(await searchParams, categories);
-  const all = listRecipes(db);
+  const kitchen = getKitchen(db);
+  const all = listRecipes(db, kitchen);
   const shown = filterRecipes(all, filters);
   const filtered = Object.keys(filters).length > 0;
   const rated = all.some((recipe) => recipe.rating);
@@ -112,53 +120,94 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
           </p>
         ))}
 
-        {shown.length > 0 ? (
-          <ul className={`${styles.block} ${styles.list}`}>
-            {shown.map((recipe) => (
-              <li key={recipe.id}>
-                <Link href={`/recipes/${recipe.id}`} className={styles.row}>
-                  <MealSticker
-                    id={recipe.sticker ?? "something-else"}
-                    size={42}
-                  />
-                  <span className={styles.name}>
-                    <b>{recipe.title}</b>
-                    <small>
-                      {[
-                        categoryNames(recipe.categories, categories),
-                        recipe.source?.name,
-                        recipe.rating && RATINGS[recipe.rating].word,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </small>
-                    {recipe.warning && (
-                      <small
-                        className={`${warnings.note} ${recipe.warning.allergy ? warnings.allergy : ""}`}
-                      >
-                        {recipe.warning.text}
-                      </small>
-                    )}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
+        {shown.length === 0 ? (
           <p className={styles.block}>
             {all.length
               ? "No recipes match."
               : "No recipes yet. Add one you love."}
           </p>
+        ) : kitchen ? (
+          groupRecipes(shown).map(({ group, heading, rows }) => (
+            <section
+              key={group}
+              className={styles.block}
+              aria-labelledby={group}
+            >
+              <h2 id={group}>{heading}</h2>
+              <Rows
+                rows={rows}
+                categories={categories}
+                toGet={group === "few"}
+              />
+            </section>
+          ))
+        ) : (
+          <div className={styles.block}>
+            <Rows rows={shown} categories={categories} />
+          </div>
         )}
 
         <PrimaryButton href="/recipes/new">Add a recipe</PrimaryButton>
+        {!kitchen && (
+          <Link href="/kitchen/start" className={warnings.link}>
+            Fill your kitchen to see what you have
+          </Link>
+        )}
         <Link href="/settings/food-rules" className={warnings.link}>
           Allergies and foods to avoid
         </Link>
       </main>
       <BottomNav current="recipes" />
     </>
+  );
+}
+
+/** `toGet` adds what each is short of. */
+function Rows({
+  rows,
+  categories,
+  toGet,
+}: {
+  rows: RecipeRow[];
+  categories: Category[];
+  toGet?: boolean;
+}) {
+  return (
+    <ul className={styles.list}>
+      {rows.map((recipe) => (
+        <li key={recipe.id}>
+          <Link href={`/recipes/${recipe.id}`} className={styles.row}>
+            <MealSticker id={recipe.sticker ?? "something-else"} size={42} />
+            <span className={styles.name}>
+              <b>{recipe.title}</b>
+              <small>
+                {[
+                  categoryNames(recipe.categories, categories),
+                  recipe.source?.name,
+                  recipe.rating && RATINGS[recipe.rating].word,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </small>
+              {recipe.warning && (
+                <small
+                  className={`${warnings.note} ${recipe.warning.allergy ? warnings.allergy : ""}`}
+                >
+                  {recipe.warning.text}
+                </small>
+              )}
+              {toGet &&
+                recipe.stock &&
+                toGetNotes(recipe.stock).map((note) => (
+                  <small key={note} className={styles.stock}>
+                    {note}
+                  </small>
+                ))}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
