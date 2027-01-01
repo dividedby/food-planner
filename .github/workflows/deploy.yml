@@ -132,10 +132,16 @@ jobs:
 
       - name: Check both platforms
         run: |
-          docker buildx imagetools inspect "$IMAGE:$GITHUB_SHA"
-          platforms=$(docker buildx imagetools inspect --raw "$IMAGE:$GITHUB_SHA" |
-            jq -r '.manifests[].platform | "\(.os)/\(.architecture)"' | sort | paste -sd, -)
-          [[ $platforms == linux/amd64,linux/arm64 ]] || { echo "::error::platforms are $platforms"; exit 1; }
+          # GHCR can say "not found" for a few seconds after a tag is pushed.
+          for try in 1 2 3 4 5 6; do
+            platforms=$(docker buildx imagetools inspect --raw "$IMAGE:$GITHUB_SHA" |
+              jq -r '.manifests[].platform | "\(.os)/\(.architecture)"' | sort | paste -sd, -) || true
+            echo "Try $try: platforms are ${platforms:-not listed yet}"
+            [[ $platforms == linux/amd64,linux/arm64 ]] && exit 0
+            sleep 5
+          done
+          echo "::error::platforms are $platforms"
+          exit 1
 
       - name: Log out of GHCR
         if: always()
