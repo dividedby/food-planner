@@ -141,6 +141,9 @@ PICNIC_GID=$(id -g "$SVC_USER")
 # Nothing deploys while either is empty.
 ACCESS_TEAM=
 ACCESS_AUD=
+# Optional: this server's public IPv4 address and IPv6 prefix, comma-separated,
+# so a pasted recipe link can't reach it (deploy/README.md).
+IMPORT_BLOCKED_ADDRESSES=
 EOF
   install -o root -g root -m 0644 "$env_tmp" "$ETC_DIR/compose.env"
   echo "created $ETC_DIR/compose.env"
