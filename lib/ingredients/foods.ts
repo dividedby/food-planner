@@ -420,7 +420,7 @@ const oilsAndVinegars = [
   ["balsamic-vinegar", "vinegar", "balsamic vinegar"],
   ["canola-oil", "vegetable-oil", "canola oil"],
   ["coconut-oil", "vegetable-oil", "coconut oil"],
-  ["cooking-spray", "cooking-spray", "cooking spray", "nonstick cooking spray"],
+  ["cooking-spray", "cooking-spray", "cooking spray", "nonstick cooking spray", "nonstick spray", "non stick spray", "non stick cooking spray", "vegetable spray", "vegetable oil spray", "vegetable cooking spray", "oil spray", "olive oil spray", "olive oil cooking spray", "canola oil spray", "avocado oil spray", "pam cooking spray"],
   ["extra-virgin-olive-oil", "olive-oil", "extra virgin olive oil"],
   ["lard", "butter", "lard"],
   ["oil", "vegetable-oil", "oil", "cooking oil", "neutral oil"],

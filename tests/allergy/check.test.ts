@@ -730,6 +730,9 @@ describe("dishes that name what is in them", () => {
     ["Cornbread", "food:corn"],
     ["Spinach dip", "food:spinach"],
     ["Cream of celery soup", "food:celery"],
+    ["Apple pie", "food:apple"],
+    ["Pumpkin pie", "food:pumpkin"],
+    ["Bean burgers", "food:bean"],
   ] as const)("%j names %s", (title, rule) => {
     const result = checkRecipe(
       recipe({ title, lines: ["1 cup rice"] }),
@@ -741,6 +744,20 @@ describe("dishes that name what is in them", () => {
 
   it.each([
     ["Drizzle with soy and serve.", "allergen:wheat", "check"],
+    ["Coat a pan with nonstick spray.", "allergen:soy", "check"],
+    ["Mist with non-stick spray.", "allergen:milk", "check"],
+    ["Coat a cake pan with baking spray.", "allergen:wheat", "blocked"],
+    ["Serve on a toasted roll.", "allergen:wheat", "blocked"],
+    ["Serve each one on a roll.", "allergen:gluten", "check"],
+    ["Roll the filling, then roll it again.", "allergen:wheat", "ok"],
+    ["Pass the garlic knots.", "allergen:wheat", "blocked"],
+    ["Serve with Russian dressing.", "allergen:egg", "blocked"],
+    ["Top with slaw.", "allergen:egg", "check"],
+    ["Top with broccoli slaw.", "allergen:egg", "ok"],
+    ["Spoon over the risotto.", "allergen:milk", "check"],
+    ["Slice the pie.", "allergen:wheat", "check"],
+    ["Press into a pie plate.", "allergen:wheat", "ok"],
+    ["Stir in the tart apples.", "allergen:wheat", "ok"],
     ["Drizzle with soy and serve.", "allergen:gluten", "check"],
     ["Toss with soy flour.", "allergen:wheat", "ok"],
     ["Serve over natto.", "allergen:wheat", "ok"],

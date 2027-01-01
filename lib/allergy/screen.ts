@@ -78,7 +78,7 @@ const WORDS: [FoodId | Tags, string][] = [
   [{ may: ["shellfish"] }, "muscles"],
   [{ has: ["tree-nut"] }, "pignoli, pignolia, chestnut, beechnut"],
   [{ has: ["peanut", "tree-nut"] }, "ground nut"],
-  [{ has: ["wheat"] }, "semolina, durum, farro, spelt, einkorn, emmer, kamut, khorasan, freekeh, triticale, farina, wholewheat, cream of wheat, wheat germ, wheat bran, wheatberry, vital wheat gluten, matzo, matzah, matzoh, udon, soba, somen, vermicelli, linguine, linguini, rigatoni, fusilli, farfalle, rotini, tagliatelle, pappardelle, angel hair, capellini, bucatini, orecchiette, cavatappi, cavatelli, campanelle, gemelli, paccheri, ziti, manicotti, cannelloni, ditalini, conchiglie, pasta shell, jumbo shell, lasagna, lasagne"],
+  [{ has: ["wheat"] }, "semolina, durum, farro, spelt, einkorn, emmer, kamut, khorasan, freekeh, triticale, farina, wholewheat, cream of wheat, wheat germ, wheat bran, wheatberry, vital wheat gluten, matzo, matzah, matzoh, udon, soba, somen, vermicelli, linguine, linguini, rigatoni, fusilli, farfalle, rotini, tagliatelle, pappardelle, angel hair, capellini, bucatini, orecchiette, cavatappi, cavatelli, campanelle, gemelli, paccheri, ziti, manicotti, cannelloni, ditalini, conchiglie, pasta shell, jumbo shell, stuffed shell, elbows, lasagna sheet, lasagne sheet, spaetzle"],
   // On its own in a step, "soy" is soy sauce.
   [{ has: ["soy"], may: ["wheat"] }, "soy, soya"],
   [{ has: ["soy"] }, "soy bean, soya bean, soy protein, soy flour, soy lecithin, soy oil, soy nut, bean curd, natto, yuba, okara, tvp, textured vegetable protein"],
@@ -107,11 +107,11 @@ const WORDS: [FoodId | Tags, string][] = [
   ["tomato", "beef tomato, beefsteak tomato"],
   ["peach", "doughnut peach, donut peach"],
   ["pickle", "bread and butter pickle"],
-  [{}, "water chestnut, tiger nut, cocoa butter, apple butter, shea butter, butter bean, pumpkin butter, sunflower butter, sunflower seed butter, sun butter, creme of tartar, cream of rice, crab apple, milk thistle, lady finger okra, rice milk, hemp milk, pea milk, flax milk, rice vermicelli, glass noodle, cellophane noodle, bean thread noodle, mung bean noodle, bean noodle, shirataki noodle, konjac noodle, kelp noodle, zucchini noodle, sweet potato noodle, rice cake, rice paper, rice paper roll, lettuce wrap, potato flour, tapioca flour, cassava flour, sorghum flour, buckwheat flour, millet flour, teff flour, root beer, ginger beer, ginger ale, sherry vinegar, champagne vinegar, white wine vinegar, wine vinegar, scotch bonnet, cauliflower steak, portobello steak, steak seasoning, seafood seasoning, burger seasoning, pizza seasoning, sushi rice, sushi grade, swiss chard, cauliflower crust, speck of, chuck it, chocolate brown"],
+  [{}, "water chestnut, tiger nut, cocoa butter, apple butter, shea butter, butter bean, pumpkin butter, sunflower butter, sunflower seed butter, sun butter, creme of tartar, cream of rice, crab apple, milk thistle, lady finger okra, rice milk, hemp milk, pea milk, flax milk, rice vermicelli, glass noodle, cellophane noodle, bean thread noodle, mung bean noodle, bean noodle, shirataki noodle, konjac noodle, kelp noodle, zucchini noodle, sweet potato noodle, rice cake, rice paper, rice paper roll, lettuce wrap, potato flour, tapioca flour, cassava flour, sorghum flour, buckwheat flour, millet flour, teff flour, root beer, ginger beer, ginger ale, sherry vinegar, champagne vinegar, white wine vinegar, wine vinegar, scotch bonnet, cauliflower steak, portobello steak, steak seasoning, seafood seasoning, burger seasoning, pizza seasoning, broccoli slaw, slaw mix, sushi rice, sushi grade, swiss chard, cauliflower crust, speck of, chuck it, chocolate brown"],
   [{ may: ["tree-nut"] }, "coconut flour, coconut meat, coconut butter"],
 
   // Kitchen things that steps name
-  [{}, "meat thermometer, meat mallet, meat tenderizer, meat grinder, meat fork, fish spatula, fish slice, fish tweezers, butter knife, butter dish, butter brush, butter paddle, bread knife, bread machine, bread maker, bread pan, bread box, bread board, egg timer, egg cup, egg slicer, egg separator, nut milk bag, cheese grater, cheese knife, cheese cloth, waffle iron, waffle maker, pasta pot, pasta machine, pasta maker, pasta roller, pasta fork, pizza pan, pizza stone, pizza cutter, pizza peel, pizza oven, pie plate, pie pan, pie dish, pie weight, pastry brush, pastry bag, pastry cutter, pastry blender, dough hook, cookie sheet, cookie cutter, cookie scoop, cookie dough scoop, cookie press, cake pan, cake stand, cake tester, muffin tin, muffin pan, muffin cup, muffin liner, cupcake liner, ice cream scoop, ice cream maker, ice cream machine, ice cream spade, stock pot, steak knife, souffle dish, custard cup, gratin dish, crepe pan, omelette pan, omelet pan, sandwich press, burger press, wine glass, shot glass, tortilla press, tortilla warmer, garlic press, lemon squeezer, potato masher, potato ricer, dumpling press"],
+  [{}, "meat thermometer, meat mallet, meat tenderizer, meat grinder, meat fork, fish spatula, fish slice, fish tweezers, butter knife, butter dish, butter brush, butter paddle, bread knife, bread machine, bread maker, bread pan, bread box, bread board, pie server, pie tin, pie crimper, egg timer, egg cup, egg slicer, egg separator, nut milk bag, cheese grater, cheese knife, cheese cloth, waffle iron, waffle maker, pasta pot, pasta machine, pasta maker, pasta roller, pasta fork, pizza pan, pizza stone, pizza cutter, pizza peel, pizza oven, pie plate, pie pan, pie dish, pie weight, pastry brush, pastry bag, pastry cutter, pastry blender, dough hook, cookie sheet, cookie cutter, cookie scoop, cookie dough scoop, cookie press, cake pan, cake stand, cake tester, muffin tin, muffin pan, muffin cup, muffin liner, cupcake liner, ice cream scoop, ice cream maker, ice cream machine, ice cream spade, stock pot, steak knife, souffle dish, custard cup, gratin dish, crepe pan, omelette pan, omelet pan, sandwich press, burger press, wine glass, shot glass, tortilla press, tortilla warmer, garlic press, lemon squeezer, potato masher, potato ricer, dumpling press"],
 ];
 
 // Dishes and products, which can hold more than their name says, so an allergy
@@ -119,15 +119,18 @@ const WORDS: [FoodId | Tags, string][] = [
 // prettier-ignore
 const DISHES: [Tags, string][] = [
   // Milk
-  [{ has: ["milk"] }, "dairy, queso, velveeta, boursin, colby jack, babybel, laughing cow, kraft single, philadelphia, tzatziki, raita, lassi, buttercream, butterscotch, milkshake, milk shake, root beer float, latte, alfredo, mornay, dulce de leche, goat yogurt, nachos, scalloped potato"],
+  [{ has: ["milk"] }, "dairy, queso, cheez whiz, cheese whiz, artichoke dip, velveeta, boursin, colby jack, babybel, laughing cow, kraft single, philadelphia, tzatziki, raita, lassi, buttercream, butterscotch, milkshake, milk shake, root beer float, latte, alfredo, mornay, dulce de leche, goat yogurt, nachos, scalloped potato"],
   [{ may: ["milk"] }, "caramel, buttery, cheesy, creamer, creamed, sherbet, frosting, icing, ganache, fudge, pistou, buffalo sauce, pizza sauce, mashed potato, spinach dip, french onion dip, saag, tikka masala, shepherd pie"],
+  [{ may: ["milk", "soy"] }, "cocoa mix"],
+  [{ may: ["milk", "alcohol", "poultry"] }, "risotto"],
+  [{ may: ["milk", "peanut", "tree-nut", "soy", "wheat"] }, "candy bar"],
   [{ has: ["milk"], may: ["egg", "tree-nut", "peanut"] }, "gelato"],
   [{ has: ["milk"] }, "blue cheese dressing"],
   [{ has: ["milk", "egg"] }, "custard, creme brulee, creme anglaise, creme caramel, flan, eggnog, hollandaise, holandaise, bearnaise, lemon curd"],
   [{ has: ["milk", "egg"], may: ["wheat"] }, "cheesecake, tres leches"],
   [{ has: ["milk", "wheat"] }, "bechamel, white sauce, grilled cheese"],
   [{ may: ["milk", "wheat"] }, "gratin, au gratin, cobbler, pot pie, wafer, stroganoff"],
-  [{ may: ["milk", "egg"] }, "ranch, pudding, mousse, coleslaw"],
+  [{ may: ["milk", "egg"] }, "ranch, pudding, mousse, coleslaw, slaw, cole slaw"],
   [{ has: ["milk", "wheat"], may: ["soy", "egg"] }, "cream of celery, cream of potato, cream of broccoli, cream of cheddar, cream of onion"],
   [{ may: ["milk", "wheat", "soy"] }, "condensed soup, canned soup"],
   [{ has: ["milk", "beef"], may: ["wheat", "sesame"] }, "cheeseburger, cheesesteak"],
@@ -143,6 +146,10 @@ const DISHES: [Tags, string][] = [
   [{ has: ["egg"] }, "aioli, meringue, remoulade, pavlova, zabaglione, sabayon, marshmallow fluff, marshmallow creme, shakshuka"],
   [{ has: ["egg"], may: ["soy"] }, "mayonaise, mayonise, mayonase, kewpie, hellmann, miracle whip"],
   [{ has: ["egg"], may: ["milk", "fish"] }, "thousand island"],
+  [{ has: ["egg"], may: ["fish", "soy"] }, "russian dressing, fry sauce, yum yum sauce"],
+  [{ may: ["egg", "soy"] }, "honey mustard, special sauce, burger sauce, secret sauce, comeback sauce, white bbq sauce"],
+  [{ may: ["egg", "soy", "wheat", "shellfish", "pork", "sesame"] }, "fried rice"],
+  [{ has: ["egg", "wheat"], may: ["poultry"] }, "matzo ball, matzah ball, matzoh ball"],
   [{ may: ["egg"] }, "potato salad, macaroni salad"],
   [{ has: ["egg"], may: ["milk"] }, "frittata, omelet, omelette, souffle"],
   [{ has: ["egg", "milk"], may: ["pork"] }, "carbonara"],
@@ -172,7 +179,7 @@ const DISHES: [Tags, string][] = [
   [{ may: ["shellfish", "fish", "wheat", "milk", "pork"] }, "chowder, bisque"],
 
   // Nuts
-  [{ has: ["tree-nut"] }, "praline, amaretti, orgeat, almondine, amandine, almondy, nut milk, nut meal, nut meat, nut oil, walnut milk, macadamia milk, hazelnut milk, pistachio milk, pecan milk"],
+  [{ has: ["tree-nut"] }, "frangelico, praline, amaretti, orgeat, almondine, amandine, almondy, nut milk, nut meal, nut meat, nut oil, walnut milk, macadamia milk, hazelnut milk, pistachio milk, pecan milk"],
   [{ has: ["tree-nut"], may: ["peanut"] }, "nut butter"],
   [{ has: ["tree-nut"], may: ["milk"] }, "gianduja"],
   [{ has: ["tree-nut"], may: ["egg"] }, "marzipan"],
@@ -198,13 +205,18 @@ const DISHES: [Tags, string][] = [
   [{ may: ["peanut", "sesame", "soy", "wheat"] }, "dan dan"],
 
   // Wheat, and so gluten
-  [{ has: ["wheat"] }, "seitan, lo mein, chow mein, yakisoba, ciabatta, focaccia, sourdough, pretzel, phyllo, filo, graham, breading, breaded, empanada, calzone, stromboli, oyster cracker, lavash, crostini, bruschetta, panzanella, panini, tabbouleh, tabouli, po boy, poboy, shake n bake, triscuit, wheat thin"],
-  [{ has: ["wheat"], may: ["milk", "egg", "soy", "sesame"] }, "toast, texas toast, slice toast, buttered toast, toast point, bun, bread roll, crescent roll, sandwich roll, hoagie, hoagie roll, sub roll, slider roll, slider bun, kaiser roll, flatbread, bagette"],
+  [{ has: ["wheat"] }, "seitan, lo mein, chow mein, yakisoba, ciabatta, focaccia, sourdough, pretzel, phyllo, filo, graham, breading, breaded, samosa, lumpia, empanada, calzone, stromboli, oyster cracker, lavash, crostini, bruschetta, panzanella, panini, tabbouleh, tabouli, po boy, poboy, shake n bake, triscuit, wheat thin"],
+  [{ has: ["wheat"], may: ["milk", "egg", "soy", "sesame"] }, "toast, texas toast, slice toast, buttered toast, toast point, bun, bread roll, toasted roll, crusty roll, warm roll, soft roll, split roll, french roll, hawaiian roll, potato roll, onion roll, hero roll, dinner roll, sub sandwich, garlic knot, crescent roll, sandwich roll, hoagie, hoagie roll, sub roll, slider roll, slider bun, kaiser roll, flatbread, bagette"],
   [{ has: ["wheat"], may: ["milk", "egg", "soy"] }, "pastry, puff pastry, tart shell, tart crust, pie shell, paratha, roti, chapati, chapatti, bao, biscuit, scone, croissant, croisant, gingerbread, shortbread, shortcake, breadstick, bread stick, strudel, cake mix, ice cream cone, sugar cone, waffle cone, apple pie, pumpkin pie, wellington"],
   [{ has: ["wheat", "milk"], may: ["soy", "peanut", "egg"] }, "kit kat, twix, cheez it"],
   [{ has: ["wheat"], may: ["milk", "soy"] }, "oreo, biscoff, speculoos, ritz, gingersnap, ginger snap"],
   [{ has: ["wheat", "sesame"] }, "everything bagel"],
   [{ has: ["wheat"], may: ["milk"] }, "pizza, pizza crust"],
+  [{ has: ["wheat"], may: ["egg", "milk", "soy"] }, "baking spray, hush puppy, hushpuppy"],
+  [{ has: ["wheat"], may: ["egg", "milk", "pork", "beef"] }, "corn dog, corndog, pigs in a blanket, pigs in blankets"],
+  [{ has: ["wheat"], may: ["milk", "egg", "pork", "beef"] }, "lasagna, lasagne"],
+  [{ may: ["wheat", "milk"] }, "taquito, chimichanga"],
+  [{ may: ["wheat", "egg", "milk"] }, "pie, a tart, each tart, tarts, turnover"],
   [{ has: ["wheat"], may: ["egg", "milk"] }, "tortellini, tortelloni, pierogi, pierogies"],
   [{ has: ["wheat"], may: ["egg", "soy", "pork", "shellfish"] }, "dumpling, wonton, gyoza, potsticker, pot sticker, egg roll, eggroll"],
   [{ has: ["wheat"], may: ["egg", "shellfish"] }, "tempura, katsu, schnitzel"],
@@ -214,8 +226,8 @@ const DISHES: [Tags, string][] = [
   [{ has: ["beef", "wheat"], may: ["egg", "milk"] }, "chicken fried steak"],
   [{ may: ["wheat"] }, "dough, crumb, sandwich, burrito, wraps, spring roll, rice pasta, chickpea pasta, lentil pasta, corn pasta"],
   [{ may: ["wheat", "soy", "sesame"] }, "rice cracker"],
-  // "a wrap" and "the wrap" are the food: "wrap in foil" is something to do.
-  [{ may: ["wheat"] }, "a wrap, the wrap, each wrap, dredge, dredged, dredging"],
+  // "a wrap" and "a roll" are the food: "wrap in foil" is something to do.
+  [{ may: ["wheat"] }, "a roll, the roll, each roll, a sub, the crumble, a wrap, the wrap, each wrap, dredge, dredged, dredging"],
   [{ may: ["wheat", "egg"] }, "batter, battered, fritter"],
   [{ may: ["wheat", "egg", "milk", "soy"] }, "cake, cupcake, muffin, rolls, cornbread, corn bread, stuffing, blondie, snickerdoodle"],
   [{ may: ["wheat", "egg", "milk", "soy", "tree-nut", "peanut"] }, "cookie, brownie"],
@@ -233,6 +245,7 @@ const DISHES: [Tags, string][] = [
   [{ has: ["soy", "wheat"] }, "shoyu, kecap manis, teriyaki, kikkoman"],
   [{ has: ["soy"], may: ["wheat", "gluten"] }, "doenjang, doubanjiang, black bean sauce"],
   [{ has: ["soy", "wheat"], may: ["fish"] }, "ponzu, tsuyu"],
+  [{ has: ["beef", "soy"], may: ["wheat", "sesame"] }, "bulgogi"],
   [{ has: ["soy"], may: ["wheat", "sesame", "fish", "shellfish"] }, "general tso, stir fry sauce, pad see ew"],
   [{ may: ["soy", "wheat", "gluten"] }, "maggi"],
   [{ may: ["wheat", "soy", "fish"] }, "steak sauce"],
@@ -287,16 +300,21 @@ const DISHES: [Tags, string][] = [
 // The food a dish's name gives away, so a rule for that food still finds it.
 // prettier-ignore
 const DISH_FOODS: [FoodId, string][] = [
+  ["apple", "apple pie, apple crisp, apple crumble"],
+  ["bean", "bean burger"],
   ["black-beans", "black bean sauce"],
   ["blue-cheese", "blue cheese dressing"],
   ["broccoli", "cream of broccoli"],
   ["celery", "cream of celery"],
+  ["cabbage", "coleslaw, cole slaw"],
   ["cheddar", "cream of cheddar"],
   ["chickpea", "chickpea pasta"],
   ["coconut", "cream of coconut, coconut yogurt, coconut ice cream"],
-  ["corn", "cornbread, corn bread, corn pasta, cornflake, corn flake"],
+  ["corn", "cornbread, corn bread, corn pasta, cornflake, corn flake, corn dog, corndog"],
   ["crab", "crab rangoon, crabcake"],
+  ["garlic", "garlic knot"],
   ["hazelnut", "hazelnut milk"],
+  ["honey", "honey mustard"],
   ["lemon", "lemon curd"],
   ["lentil", "lentil pasta"],
   ["lime", "key lime pie"],
@@ -305,7 +323,8 @@ const DISH_FOODS: [FoodId, string][] = [
   ["pecan", "pecan pie, pecan milk"],
   ["pistachio", "pistachio milk"],
   ["potato", "scalloped potato, mashed potato, potato salad, cream of potato"],
-  ["rice", "rice pasta, rice cracker"],
+  ["pumpkin", "pumpkin pie"],
+  ["rice", "rice pasta, rice cracker, fried rice"],
   ["shallot", "fried shallot, crispy shallot"],
   ["shrimp", "shrimp cracker, prawn cracker"],
   ["spinach", "spinach dip"],
