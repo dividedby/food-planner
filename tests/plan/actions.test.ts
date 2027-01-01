@@ -1,6 +1,6 @@
 // A night's buttons as a form posts them, on a temporary database.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { planDinner } from "@/app/plan/actions";
 import { getNight, planNight, planWas, setLocked } from "@/lib/db/nights";
 import { deleteRecipe, getRecipe } from "@/lib/db/recipes";
@@ -13,6 +13,9 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const db = testDb();
 beforeEach(() => {
   Object.assign(globalThis, { picnicDb: db() });
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const NIGHT = "2100-03-04";
@@ -58,6 +61,17 @@ describe("a night's buttons", () => {
 
     expect(await tap({ kind: "clear" })).toBe(saved());
     expect(getNight(db(), NIGHT)!.plannedKind).toBeNull();
+  });
+
+  it("still plans tonight late in the evening, US Central", async () => {
+    // Still the 6th at home, and already the 7th in UTC.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-07T02:00:00Z"));
+
+    expect(await tap({ kind: "leftovers" }, "2027-01-06")).toBe(
+      saved("2027-01-06"),
+    );
+    expect(getNight(db(), "2027-01-06")!.plannedKind).toBe("leftovers");
   });
 
   it("goes back to the night when it changed or the recipe went", async () => {

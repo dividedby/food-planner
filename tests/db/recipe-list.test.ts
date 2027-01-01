@@ -119,6 +119,40 @@ describe("filtering by category", () => {
   });
 });
 
+describe("listRecipes with ids", () => {
+  it("gives only those rows, as the full list has them", () => {
+    const { toast, pie } = saveSome();
+    const edit = { op: "set" as const, field: "title" as const };
+    addChange(
+      db(),
+      {
+        recipeId: toast,
+        verdict: "keep",
+        edit: { ...edit, value: "Zebra Toast" },
+      },
+      NOW,
+    );
+    ate(pie, "2026-12-01", "loved");
+    const ids = [toast, pie];
+
+    const some = listRecipes(db(), undefined, ids);
+
+    expect(some.map((row) => row.title)).toEqual([
+      "apple moon pie",
+      "Zebra Toast",
+    ]);
+    expect(some).toEqual(
+      listRecipes(db()).filter((row) => ids.includes(row.id)),
+    );
+  });
+
+  it("gives none for an empty list", () => {
+    saveSome();
+
+    expect(listRecipes(db(), undefined, [])).toEqual([]);
+  });
+});
+
 describe("findRecipeByUrl", () => {
   it("finds the recipe saved with that address", () => {
     const { toast } = saveSome();

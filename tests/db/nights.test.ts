@@ -401,6 +401,24 @@ describe("changing a night's plan from its page", () => {
     expect(getNight(db(), PAST)!.plannedKind).toBe("dinner");
   });
 
+  it.each([
+    ["stale", "gone"],
+    ["stale", "fixed"],
+    ["gone", "fixed"],
+  ] as const)("says %s when it's also %s", (said, also) => {
+    const id = saveToast(db());
+    const choice = dinner(id);
+    const was = planWas(db(), NEXT);
+    const applies = [said, also] as string[];
+    if (applies.includes("stale")) {
+      planNight(db(), NEXT, { kind: "eating-out" });
+    }
+    if (applies.includes("fixed")) setLocked(db(), NEXT, true);
+    if (applies.includes("gone")) deleteRecipe(db(), id, TODAY);
+
+    expect(change(choice, NEXT, was)).toBe(said);
+  });
+
   it("lists the nights from one day to another, in order", () => {
     for (const date of [LATER, PAST, TODAY, "2027-01-03"]) {
       planNight(db(), date, { kind: "leftovers" });

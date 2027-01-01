@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import Night from "@/app/plan/[date]/page";
 import Week from "@/app/plan/page";
+import warnings from "@/app/recipes/warnings.module.css";
+import card from "@/components/NightCard.module.css";
 import { CHOICES } from "@/lib/allergy/choices";
 import { notChecked } from "@/lib/allergy/words";
 import { addFoodRule, setGear } from "@/lib/db/household";
@@ -79,6 +81,30 @@ function save(
 }
 const plan = (date: string, recipeId: number) =>
   planNight(db(), date, { kind: "dinner", recipeId });
+
+/** The classes of the element whose whole text is `words`. */
+const classesOf = (html: string, words: string) =>
+  [...html.matchAll(/class="([^"]*)">([^<]*)</g)]
+    .find(([, , inside]) => inside === words)?.[1]
+    .split(" ");
+
+/** One recipe with an allergy warning and one with only an avoid warning. */
+function saveWarned() {
+  for (const food of CHOICES.allergy) addFoodRule(db(), "allergy", food, NOW);
+  for (const food of CHOICES.avoid) addFoodRule(db(), "avoid", food, NOW);
+  const toast = save("Moon Toast");
+  const stew = save("Comet Stew", { ingredients: ["1 lb ground beef"] });
+  const rows = listRecipes(db());
+  const warningOf = (id: number) => rows.find((row) => row.id === id)!.warning!;
+  expect(warningOf(toast).allergy).toBe(true);
+  expect(warningOf(stew).allergy).toBe(false);
+  return {
+    toast,
+    stew,
+    allergy: warningOf(toast).text,
+    avoid: warningOf(stew).text,
+  };
+}
 
 it("opens the Week from the home page", () => {
   expect(() => Home()).toThrow(
@@ -176,16 +202,16 @@ describe("the Week", () => {
     expect(past).toContain("#something-else");
   });
 
-  it("warns in the words of the Recipes list", async () => {
-    for (const food of CHOICES.allergy) addFoodRule(db(), "allergy", food, NOW);
-    plan(LATER, save("Moon Toast"));
-    const { warning } = listRecipes(db())[0];
+  it("warns in the words of the Recipes list, allergies in bold", async () => {
+    const { toast, stew, allergy, avoid } = saveWarned();
+    plan(TODAY, stew);
+    plan(LATER, toast);
 
-    const [, , , later] = cards(await week());
+    const [, , tonight, later] = cards(await week());
 
-    expect(warning).toBeDefined();
-    expect(text(later)).toContain(warning!.text);
-    expect(text(await night(LATER))).toContain(warning!.text);
+    expect(classesOf(later, allergy)).toContain(card.allergy);
+    expect(classesOf(tonight, avoid)).toContain(card.warning);
+    expect(classesOf(tonight, avoid)).not.toContain(card.allergy);
   });
 
   it.each([
@@ -210,6 +236,28 @@ describe("the Week", () => {
     expect(pieces(await week({ saved: LATER }))).toContain(
       "Thursday is open again.",
     );
+  });
+});
+
+describe("late in the evening, US Central", () => {
+  // Still the 6th at home, and already the 7th in UTC.
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2027-01-07T02:00:00Z"));
+  });
+
+  it("still calls the 6th tonight on the Week", async () => {
+    const [, , sixth, seventh] = cards(await week());
+
+    expect(text(sixth)).toContain("Wed 6 Tonight");
+    expect(text(seventh)).not.toContain("Tonight");
+  });
+
+  it("still offers to plan the 6th", async () => {
+    const html = await night(TODAY);
+
+    expect(text(html)).toContain("Wednesday, January 6 Tonight");
+    expect(html).toContain('value="leftovers"');
+    expect(html).not.toContain("This night has passed.");
   });
 });
 
@@ -257,6 +305,40 @@ describe("a night's page", () => {
     expect(text(dinner)).toContain("Moon Toast Planned");
     expect(dinner).toContain(`href="/recipes/${id}"`);
     expect(dinner).not.toContain('aria-pressed="true"');
+  });
+
+  it("warns on a recipe's row before it's planned", async () => {
+    const { allergy, avoid } = saveWarned();
+
+    const html = await night(LATER);
+
+    expect(classesOf(html, allergy)).toContain(warnings.allergy);
+    expect(classesOf(html, avoid)).toContain(warnings.note);
+    expect(classesOf(html, avoid)).not.toContain(warnings.allergy);
+  });
+
+  it("warns on the planned dinner of a night with no rows", async () => {
+    const { toast, stew, allergy, avoid } = saveWarned();
+    plan("2027-01-04", stew);
+    plan(PAST, toast);
+
+    const withAllergy = await night(PAST);
+    const withAvoid = await night("2027-01-04");
+
+    expect(withAllergy).not.toContain("<button");
+    expect(classesOf(withAllergy, allergy)).toContain(warnings.allergy);
+    expect(classesOf(withAvoid, avoid)).toContain(warnings.note);
+    expect(classesOf(withAvoid, avoid)).not.toContain(warnings.allergy);
+  });
+
+  it("says nothing of what a past dinner needs", async () => {
+    plan(PAST, save("Moon Toast", { ingredients: ["2 limes"] }));
+    stockItem(db(), { place: "fridge", name: "milk" }, TODAY);
+
+    const html = await night(PAST);
+
+    expect(text(html)).toContain("Moon Toast");
+    expect(html).not.toContain("Buy:");
   });
 
   it("says what the planned dinner still needs", async () => {
