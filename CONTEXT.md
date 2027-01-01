@@ -44,6 +44,8 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Draft**: the week Claude proposes when asked. Nothing is planned until it's accepted.
 - **Swap**: exchange the dinners of two nights, or replace one night's dinner.
 - **Lock**: keep a night as it is. A locked night can't be redrafted or swapped until it's unlocked.
+- **Ask Claude**: the button on every page for adding a recipe from memory, finding one, updating the kitchen, or making a request.
+- **Request**: a feature or sticker someone asked for, kept on a private list in the app until the owner decides.
 - **Cooked it**: marks tonight's dinner done, suggests new levels to confirm and opens Rate a meal. "Made it" is the same action, worded as an answer to "How did tonight go?".
 - **Displaced dinner**: a planned dinner we didn't make because we made something else. We're offered the next open night for it, or to drop it.
 - **Rating**: one shared score per meal: Not again, Okay, Good or Loved it.
