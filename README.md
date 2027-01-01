@@ -11,6 +11,7 @@ Status: early build. Tooling, CI, the artwork and the components are in place (a
 - **Plan:** a week drafted by Claude on request, a month calendar, and moving dinners around
 - **After dinner:** one shared rating, what changed, and how long it really took
 - **List:** what the week needs, with totals and the dinners they're for
+- **Ask Claude:** find a recipe by what we feel like, add one from memory, or ask for a feature or sticker
 - **Setup:** allergies, foods to avoid, kitchen gear and more. All of it can be skipped
 
 ## Develop

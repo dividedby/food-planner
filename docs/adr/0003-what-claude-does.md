@@ -7,15 +7,15 @@ Status: Accepted.
 
 Claude is good at reading messy recipes and photos and at putting together a varied week. It costs money per call, varies from run to run, and shouldn't be the last check on an allergy.
 
-Anthropic's published guidance is that an app shouldn't route other people's requests through a plan login, so a household app needs an API key. Some plans include monthly API credits that a key can use.
+Anthropic's published guidance is that an app shouldn't route other people's requests through a plan login, so a household app needs an API key. Some plans include monthly API credits that a key can use. The owner's includes $100 a month, which is why the limits below were raised from $8 and $10 before anything was built.
 
 ## Decision
 
-- **Claude** reads recipes from photos, PDFs, typing and chat, and from web pages the code can't parse; estimates hands-on time when a recipe doesn't give it (except pages saved with the Delish bookmark or shortcut, and imports while Claude is paused, which use the site's prep time); reads fridge and receipt photos; drafts the week when asked; and suggests stickers, what cooking used up, and another way to cook something.
+- **Claude** reads recipes from photos, PDFs, typing and chat, and from web pages the code can't parse; estimates hands-on time when a recipe doesn't give it (except pages saved with the Delish bookmark or shortcut, and imports while Claude is paused, which use the site's prep time); reads fridge and receipt photos; drafts the week when asked; finds recipes, saved or online, when asked; notes feature and sticker requests; and suggests stickers, what cooking used up, and another way to cook something.
 - **Code** matches ingredients, adds up the List, works out stats, and checks every draft and every recipe against allergies, foods to avoid and gear.
 - An ingredient the code doesn't recognize is flagged "check the label", never assumed safe. When the household has allergies, a recipe with one stays out of the draft and is offered beside it.
 - A cheaper model imports and a stronger one drafts. Model ids live in config.
-- Use an API key. Track the cost of each call, warn at $8 and pause Claude features at $10 a month, with a matching limit on the API account.
+- Use an API key. Track the cost of each call, web search fees included, warn at $60 and pause Claude features at $80 a month, with a matching limit on the API account.
 
 ## Consequences
 
