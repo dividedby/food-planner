@@ -13,15 +13,19 @@ type Change = {
 
 const quote = (text: string) => `“${text}”`;
 
+/** The size an ingredient's amounts are for, when the recipe makes another. */
+const sized = ({ text, at }: { text: string; at?: number }) =>
+  quote(text) + (at ? ` (for ${at})` : "");
+
 /** `was` is the line being replaced or removed, when it can still be found. */
 function words(edit: ChangeEdit, was: string | undefined) {
   switch (edit.op) {
     case "add-ingredient":
-      return `Added ${quote(edit.text)}`;
+      return `Added ${sized(edit)}`;
     case "replace-ingredient":
       return was
-        ? `Swapped ${quote(was)} for ${quote(edit.text)}`
-        : `Swapped an ingredient for ${quote(edit.text)}`;
+        ? `Swapped ${quote(was)} for ${sized(edit)}`
+        : `Swapped an ingredient for ${sized(edit)}`;
     case "remove-ingredient":
       return `Left out ${was ? quote(was) : "an ingredient"}`;
     case "add-step":

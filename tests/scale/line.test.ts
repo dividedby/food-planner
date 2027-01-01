@@ -239,6 +239,7 @@ describe("scaling a line", () => {
     ["1 egg for egg wash", "2", "2 eggs for egg wash"],
     // A word that names something else stays.
     ["1 strip steak", "2", "2 strip steak"],
+    ["1 pack egg noodles", "2", "2 packs egg noodles"],
     ["1 egg roll wrapper", "2", "2 egg roll wrapper"],
     // One measure when it is within 5%.
     ["1 3/4 cups milk", "7/10", "about 1 1/4 cups milk"],

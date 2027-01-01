@@ -122,3 +122,6 @@ export function duration(minutes: number) {
     .filter(Boolean)
     .join(" ");
 }
+
+/** What's said of an amount that can't be worked out */
+export const NOT_CHANGED = "Not changed. Check this amount.";

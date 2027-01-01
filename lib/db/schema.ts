@@ -10,17 +10,19 @@ import {
 } from "drizzle-orm/sqlite-core";
 import type { StickerId } from "../stickers";
 
+/** `at` is the number of servings a line's amounts were typed for */
+type IngredientLine = { id: string; text: string; at?: number };
 export type RecipeBody = {
   category?: string;
   servings?: number;
   handsOnMinutes?: number;
   totalMinutes?: number;
-  ingredients: { id: string; text: string }[];
+  ingredients: IngredientLine[];
   steps: { id: string; text: string }[];
 };
 export type ChangeEdit =
-  | { op: "add-ingredient"; text: string }
-  | { op: "replace-ingredient"; line: string; text: string }
+  | { op: "add-ingredient"; text: string; at?: number }
+  | { op: "replace-ingredient"; line: string; text: string; at?: number }
   | { op: "remove-ingredient"; line: string }
   | { op: "add-step"; text: string }
   | { op: "replace-step"; step: string; text: string }

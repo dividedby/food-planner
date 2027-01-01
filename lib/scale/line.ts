@@ -1090,7 +1090,7 @@ function countsThings(line: Line, at: number) {
     ahead.push(line.word(next));
   }
   if (!ahead.length || ahead[0] === "of") return true;
-  if (ahead.some((next) => NAMED_BY.has(next))) return false;
+  if (NAMED_BY.has(ahead[0])) return false;
   return ahead.some(
     (first, from) =>
       PASTRY.has(first) ||

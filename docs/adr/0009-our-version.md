@@ -13,6 +13,8 @@ Our changes never overwrite the original. Each one is stored on its own and mark
 
 Amended 2026-12-31: an import mistake is corrected in the original, so it matches the source. Anything we did differently is still a change. Allergy checks run again after a correction too.
 
+Amended 2027-01-01: cooking for a different number is not a change. It is picked on the recipe, kept only in the address and applied as the page is shown, so stored text is never rewritten. A line added or swapped while a size is picked records that size, and is worked out from it. Allergy checks, notes and stickers read the text as written.
+
 ## Consequences
 
 - Matching, the List and allergy checks use our version when there is one.

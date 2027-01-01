@@ -211,6 +211,55 @@ textarea.input {
   line-height: 1.1;
 }
 
+/* How many we're cooking for today */
+.sizes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.sizes ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sizes a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px dotted var(--color-rule);
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sizes a[aria-current] {
+  border: 2px solid var(--color-rule);
+  background: var(--color-tape-blue);
+  color: var(--color-tape-ink);
+  font-weight: 700;
+}
+
+.another,
+.another label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.another input {
+  width: 4em;
+}
+
 .lines {
   margin: 8px 0 0;
   padding: 0;

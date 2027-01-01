@@ -8,8 +8,13 @@ type Verdicted = Change & { verdict: "keep" | "not-again" | null };
 const TEXT_FIELDS = ["title", "category"];
 const NUMBER_FIELDS = ["servings", "handsOnMinutes", "totalMinutes"];
 
-const replace = (lines: Line[], id: string, text: string) =>
-  lines.map((line) => (line.id === id ? { id, text } : line));
+const written = (id: string, text: string, at?: number): Line => ({
+  id,
+  text,
+  ...(at && { at }),
+});
+const replace = (lines: Line[], line: Line) =>
+  lines.map((old) => (old.id === line.id ? line : old));
 const remove = (lines: Line[], id: string) =>
   lines.filter((line) => line.id !== id);
 
@@ -33,18 +38,21 @@ export function applyChanges(base: Version, changes: Change[]): Version {
   let body = base.body;
 
   for (const { id, edit } of [...changes].sort((a, b) => a.id - b.id)) {
-    const added = (text: string) => ({ id: `c${id}`, text });
+    const added = (text: string, at?: number) => written(`c${id}`, text, at);
     switch (edit?.op) {
       case "add-ingredient":
         body = {
           ...body,
-          ingredients: [...body.ingredients, added(edit.text)],
+          ingredients: [...body.ingredients, added(edit.text, edit.at)],
         };
         break;
       case "replace-ingredient":
         body = {
           ...body,
-          ingredients: replace(body.ingredients, edit.line, edit.text),
+          ingredients: replace(
+            body.ingredients,
+            written(edit.line, edit.text, edit.at),
+          ),
         };
         break;
       case "remove-ingredient":
@@ -54,7 +62,10 @@ export function applyChanges(base: Version, changes: Change[]): Version {
         body = { ...body, steps: [...body.steps, added(edit.text)] };
         break;
       case "replace-step":
-        body = { ...body, steps: replace(body.steps, edit.step, edit.text) };
+        body = {
+          ...body,
+          steps: replace(body.steps, written(edit.step, edit.text)),
+        };
         break;
       case "remove-step":
         body = { ...body, steps: remove(body.steps, edit.step) };

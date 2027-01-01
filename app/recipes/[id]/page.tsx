@@ -11,13 +11,21 @@ import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
-import { categoryLabel, duration } from "@/lib/recipes/categories";
+import { categoryLabel, duration, NOT_CHANGED } from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
 import { keptNotes } from "@/lib/recipes/our-version";
+import {
+  holdsAmount,
+  readSize,
+  sizedLine,
+  sizeQuery,
+} from "@/lib/recipes/size";
+import type { Scaled } from "@/lib/scale/line";
 import styles from "../recipes.module.css";
 import warnings from "../warnings.module.css";
 import { findRecipe } from "./find";
 import { OurChanges } from "./OurChanges";
+import { ServingsPicker } from "./ServingsPicker";
 
 const FROM = {
   website: "From a website",
@@ -38,21 +46,37 @@ export default async function RecipePage({
   searchParams,
 }: PageProps<"/recipes/[id]">) {
   const recipe = await findRecipe(params);
-  const original = (await searchParams).tab === "original";
+  const query = await searchParams;
+  const original = query.tab === "original";
+  const ours = getOurVersion(getDb(), recipe.id);
   const { title, body } = original
     ? { title: recipe.title, body: recipe.original }
-    : getOurVersion(getDb(), recipe.id);
+    : ours;
+  // Kept on both tabs, though only our version's amounts change with it.
+  const size = readSize(query, ours.body);
+  const picked = sizeQuery(size);
+  const shownFor =
+    !original && size && "for" in size && size.for !== body.servings
+      ? size.for
+      : undefined;
+  const resized = Boolean(shownFor || (!original && size && "x" in size));
 
   const href = `/recipes/${recipe.id}`;
   const tabs = [
-    { label: "Our version", href },
-    { label: "Original", href: `${href}?tab=original` },
+    { label: "Our version", href: picked ? `${href}?${picked}` : href },
+    {
+      label: "Original",
+      href: `${href}?tab=original${picked && `&${picked}`}`,
+    },
   ];
   const facts = [
     categoryLabel(body.category),
     body.handsOnMinutes && `${duration(body.handsOnMinutes)} hands-on`,
     body.totalMinutes && `${duration(body.totalMinutes)} total`,
-    body.servings && `serves ${body.servings}`,
+    body.servings &&
+      (shownFor
+        ? `makes ${body.servings}, shown for ${shownFor}`
+        : `serves ${body.servings}`),
   ]
     .filter(Boolean)
     .join(", ");
@@ -84,9 +108,13 @@ export default async function RecipePage({
             <MealSticker id={recipe.sticker ?? "something-else"} size="large" />
             <div>
               <h1>{title}</h1>
-              {facts && <small>{facts}</small>}
+              {/* Reads out the new size when it's picked. */}
+              {facts && <small role="status">{facts}</small>}
             </div>
           </div>
+          {!original && body.ingredients.length > 0 && (
+            <ServingsPicker href={href} servings={body.servings} size={size} />
+          )}
           {source ? (
             <p>
               {FROM[source.kind]}: <b>{source.name}</b>
@@ -124,12 +152,23 @@ export default async function RecipePage({
 
           {body.ingredients.length > 0 && (
             <>
+              {resized && (
+                <p className={styles.heading}>
+                  Only the ingredient list is changed. Steps, pan size, times
+                  and temperatures are as written.
+                </p>
+              )}
               <h2 className={styles.heading}>Ingredients</h2>
               <ul className={styles.lines}>
                 {body.ingredients.map((line) => (
                   <Ingredient
                     key={line.id}
                     text={line.text}
+                    sized={
+                      original
+                        ? undefined
+                        : sizedLine(line, body.servings, size)
+                    }
                     notes={notes.get(line.id)}
                   />
                 ))}
@@ -141,7 +180,12 @@ export default async function RecipePage({
               <h2 className={styles.heading}>Steps</h2>
               <ol className={styles.steps}>
                 {body.steps.map((step) => (
-                  <li key={step.id}>{step.text}</li>
+                  <li key={step.id}>
+                    {step.text}
+                    {resized && holdsAmount(step.text) && (
+                      <small className={warnings.note}>Amount as written</small>
+                    )}
+                  </li>
                 ))}
               </ol>
             </>
@@ -159,7 +203,9 @@ export default async function RecipePage({
             changes={changes}
           />
         )}
-        <PrimaryButton href={`${href}/change`}>Change it</PrimaryButton>
+        <PrimaryButton href={`${href}/change${picked && `?${picked}`}`}>
+          Change it
+        </PrimaryButton>
         <div className={styles.quiet}>
           <Link href={`${href}/edit`} className={styles.link}>
             Edit details
@@ -174,22 +220,46 @@ export default async function RecipePage({
   );
 }
 
-/** The line as typed, with the sticker of the first food Picnic knows. */
-function Ingredient({ text, notes = [] }: { text: string; notes?: Note[] }) {
-  const said = notes.map((note) => (
-    <small
-      key={note.text}
-      className={`${warnings.note} ${note.allergy ? warnings.allergy : ""}`}
-    >
-      {note.text}
-    </small>
-  ));
+/**
+ * The line, with the sticker of the first food Picnic knows. `text` is as typed,
+ * and what the sticker and the notes go by. `sized` is what's shown.
+ */
+function Ingredient({
+  text,
+  sized,
+  notes = [],
+}: {
+  text: string;
+  sized?: Scaled;
+  notes?: Note[];
+}) {
+  const said = [
+    ...notes.map((note) => (
+      <small
+        key={note.text}
+        className={`${warnings.note} ${note.allergy ? warnings.allergy : ""}`}
+      >
+        {note.text}
+      </small>
+    )),
+    sized?.status === "not-changed" && (
+      <small key="not-changed" className={warnings.note}>
+        {NOT_CHANGED}
+      </small>
+    ),
+    sized?.halfEgg && (
+      <small key="half-egg" className={warnings.note}>
+        Beat an egg and use half.
+      </small>
+    ),
+  ];
+  const shown = sized?.text ?? text;
   // "For the sauce:"
   if (isHeading(text)) {
     return (
       <li className={styles.line}>
         <span>
-          <b>{text}</b>
+          <b>{shown}</b>
           {said}
         </span>
       </li>
@@ -206,7 +276,7 @@ function Ingredient({ text, notes = [] }: { text: string; notes?: Note[] }) {
         <span className={styles.noSticker} />
       )}
       <span>
-        {text}
+        {shown}
         {said}
       </span>
     </li>

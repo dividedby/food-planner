@@ -503,6 +503,66 @@ describe("changing a recipe", () => {
     expect(getChanges(db(), id)).toEqual([]);
   });
 
+  const add = { what: "add-ingredient", text: "1 cup jam" };
+  const addedLine = (id: number) => getOurVersion(db(), id).body.ingredients[2];
+
+  // The toast makes 2.
+  it.each([
+    ["keeps the size its amounts are for", "4", 4],
+    ["keeps no size when it's what the recipe makes", "2", undefined],
+  ])("%s", async (_, at, kept) => {
+    const id = saveToast(db());
+
+    await run(addRecipeChange(id, EMPTY, change(id, { ...add, at })));
+
+    expect(addedLine(id).at).toBe(kept);
+  });
+
+  it.each(["0", "101", "2.5", "four"])(
+    "saves nothing with a size of %s",
+    async (at) => {
+      const id = saveToast(db());
+
+      const { state } = await run(
+        addRecipeChange(id, EMPTY, change(id, { ...add, at })),
+      );
+
+      expect(state!.errors).toHaveProperty("at");
+      expect(getChanges(db(), id)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["for=4", "?for=4"],
+    ["", ""],
+    ["for=99", ""],
+    ["tab=original&for=x", ""],
+  ])(
+    "goes back to the recipe at the size picked: %j",
+    async (picked, query) => {
+      const id = saveToast(db());
+
+      const { to } = await run(
+        addRecipeChange(id, EMPTY, change(id, { ...add, picked })),
+      );
+
+      expect(to).toBe(`/recipes/${id}${query}`);
+    },
+  );
+
+  it("saves once per size, however often it's sent", async () => {
+    const id = saveToast(db());
+    const data = change(id, { ...add, at: "4" });
+
+    await run(addRecipeChange(id, EMPTY, data));
+    await run(addRecipeChange(id, EMPTY, data));
+    expect(getChanges(db(), id)).toHaveLength(1);
+
+    data.set("at", "6");
+    await run(addRecipeChange(id, EMPTY, data));
+    expect(getChanges(db(), id)).toHaveLength(2);
+  });
+
   it("goes back when switched to Not again", async () => {
     const id = saveToast(db());
     await run(addRecipeChange(id, EMPTY, change(id, swapPear)));
