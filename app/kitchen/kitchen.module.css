@@ -1,0 +1,358 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 10px 10px 16px;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  font-size: 23px;
+  line-height: 1.1;
+}
+
+.done {
+  font-weight: 700;
+}
+
+.done:empty {
+  /* Takes no gap until there's something to say */
+  position: absolute;
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 11px;
+  border-radius: 16px;
+  background: var(--color-block);
+}
+
+/* As a grid, a closed one would keep a gap for what's hidden */
+details.block {
+  display: block;
+  padding-block: 2px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.summary {
+  min-height: 44px;
+  padding: 12px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li + li {
+  border-top: 1.5px dotted var(--color-line);
+}
+
+.soon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 2px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.soonPicture {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 40px;
+}
+
+.name {
+  display: grid;
+  min-width: 0;
+}
+
+/* The wall and floor of the drawn kitchen. /components borrows these. */
+.kitchen {
+  display: grid;
+  grid-template-columns: 126fr 132fr;
+  grid-template-rows: 98px 1fr;
+  gap: 4px 10px;
+  height: 326px;
+  padding: 12px 10px 18px;
+  border-radius: 16px;
+  background: linear-gradient(
+    to top,
+    var(--color-far-hill) 34px,
+    var(--color-okay) 0
+  );
+}
+
+.freezerSpot {
+  grid-area: 1 / 1;
+  min-height: 0;
+}
+
+.fridgeSpot {
+  grid-area: 2 / 1;
+  min-height: 0;
+}
+
+.pantrySpot {
+  grid-area: 1 / 2 / 3;
+  min-height: 0;
+}
+
+/* Room for the swung doors, which stand a little proud of the case */
+.open {
+  margin-block: 5px;
+}
+
+.bare {
+  align-self: center;
+  margin: auto 0;
+  padding: 56px 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ranOut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+/* Close and Add food stay in reach however many shelves there are */
+.bar {
+  position: sticky;
+  bottom: calc(51px + max(10px, env(safe-area-inset-bottom)));
+  display: flex;
+  gap: 7px;
+  padding: 6px 0;
+  background: var(--color-page);
+}
+
+.grow {
+  flex: 1;
+}
+
+.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 2px var(--color-button);
+  color: inherit;
+  font: 700 17px/1.2 var(--font-title);
+  text-decoration: none;
+}
+
+.secondary {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--color-button);
+  font: 700 17px/1.2 var(--font-title);
+}
+
+.remove {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+.food {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.food h1 {
+  max-width: 100%;
+  font-size: 27px;
+  line-height: 1.1;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.levels button {
+  min-height: 48px;
+  padding: 0 4px;
+  border: 1.5px solid var(--color-rule);
+  border-radius: 14px;
+  background: var(--color-page);
+  font-weight: 700;
+}
+
+.levels button[aria-pressed="true"] {
+  border-color: var(--color-button);
+  background: var(--color-button);
+  color: var(--color-button-text);
+}
+
+/* A tick as well as the color */
+.levels button[aria-pressed="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 11px;
+  margin: 0 7px 1px 0;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+
+.day {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A line of its own, with Save and No day under it */
+.day input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1.5px solid var(--color-rule);
+  border-radius: 12px;
+  background: var(--color-page);
+  color: inherit;
+  font: inherit;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.where,
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.where legend,
+.group legend {
+  padding: 0 0 6px;
+}
+
+.where label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--color-rule);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.where label:has(:checked),
+.tile:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--color-button);
+  font-weight: 700;
+}
+
+.where p {
+  width: 100%;
+}
+
+.where input,
+.tile input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-button);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 6px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: 14px;
+  background: var(--color-block);
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+label.tile {
+  cursor: pointer;
+}
+
+.tile:has(:focus-visible) {
+  outline: 3px solid var(--color-rule);
+  outline-offset: 2px;
+}
+
+.tile input {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.tilePicture {
+  display: flex;
+  align-items: flex-end;
+  min-height: 44px;
+}
+
+.tileName {
+  max-width: 100%;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

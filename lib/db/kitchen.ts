@@ -87,7 +87,7 @@ const outOfDate = (item: ShelfItem, was: Was) =>
   item.useBySetByHand !== was.useBySetByHand;
 
 /** A day on the calendar, written YYYY-MM-DD. */
-function isDay(text: string) {
+export function isDay(text: string) {
   const time = Date.parse(text);
   return (
     !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === text
