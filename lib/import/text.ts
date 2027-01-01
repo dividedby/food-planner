@@ -7,132 +7,55 @@ import { MAX } from "../recipes/categories";
 /** The longest string worth reading. More than this is too long, not cut. */
 export const LONGEST = 500_000;
 
-const BLOCK = /<\/?(?:br|p|li|ul|ol|div|tr|h[1-6])(?=[\s/>])[^<>]*>/gi;
-const ITEM_BREAK = /<\/?(?:br|p|li|ul|ol)(?=[\s/>])[^<>]*>/gi;
-// Only real HTML is markup. Anything else in angle brackets, such as
-// "<almond>", is text.
+// Only real HTML is a tag; "<almond>" is text. No part of the pattern can run
+// past the next "<", which keeps it linear.
 const TAG =
-  /<!--(?:(?!<!--|-->)[\s\S])*-->|<!doctype[^<>]*>|<\/?(?:a|abbr|article|aside|b|big|br|button|caption|cite|code|dd|del|div|dl|dt|em|figcaption|figure|font|footer|h[1-6]|header|hr|i|img|input|ins|label|li|link|main|mark|meta|nav|nobr|noscript|ol|p|picture|q|s|script|section|small|source|span|strike|strong|style|sub|sup|svg|table|tbody|td|tfoot|th|thead|time|tr|tt|u|ul|var|wbr)(?=[\s/>])[^<>]*>/gi;
+  /<!--(?:(?!<!--|-->)[\s\S])*-->|<!doctype[^<>]*>|<(\/?)(a|abbr|article|aside|b|big|br|button|caption|cite|code|dd|del|div|dl|dt|em|figcaption|figure|font|footer|h[1-6]|header|hr|i|img|input|ins|label|li|link|main|mark|meta|nav|nobr|noscript|ol|p|picture|q|s|script|section|small|source|span|strike|strong|style|sub|sup|svg|table|tbody|td|tfoot|th|thead|time|tr|tt|u|ul|var|wbr)(?=[\s/>])[^<>"']*(?:(?:"[^"<]*"|'[^'<]*')[^<>"']*)*>/gi;
+// A string that starts with an encoded block tag is encoded HTML all through.
+const ENCODED = /^\s*&lt;(?:div|li|ol|p|ul)&gt;/i;
 const UNSEEN = /[\p{Cc}\p{Bidi_Control}\u00ad\u200b\u2060]/gu;
 
-const strip = (value: string) =>
-  value
-    // Spans side by side are separate words, as a page's styling shows them.
-    .replace(/<\/span><span(?=[\s/>])/gi, "</span> <span")
-    .replace(BLOCK, " ")
-    .replace(TAG, "");
+/** Where a tag was: a space, unless punctuation or a bracket is against it. */
+const gap = (run: string, at: number, all: string) =>
+  ",.;:)]".includes(all.charAt(at + run.length)) ||
+  "([".includes(all.charAt(at - 1))
+    ? ""
+    : " ";
 
-// Tags go first, so that decoding can never make one that would then be lost.
-// Twice, since some pages encode their text twice.
-const tidy = (value: string) =>
-  decodeHTML(decodeHTML(strip(value)))
+// Tags are gone before this decodes, so decoding can't make one that would be
+// lost. Twice, since some pages encode their text twice.
+const clean = (line: string) =>
+  decodeHTML(decodeHTML(line.replace(/\u0001+/g, gap)))
     .replace(/\s+/g, " ")
     .replace(UNSEEN, "")
     .replace(/ {2,}/g, " ")
     .trim();
 
+/** Rows, items and the like start a new line; any other tag is a space. */
+const mark = (_tag: string, slash?: string, name = "") =>
+  /^(?:br|li|p|tr)$/i.test(name) || (!slash && /^dt$/i.test(name))
+    ? "\n"
+    : "\u0001";
+
+/** A string, which may be HTML, as lines of plain text. */
+export function lines(value: string) {
+  const html = ENCODED.test(value) ? decodeHTML(value) : value;
+  return html
+    .replace(TAG, mark)
+    .split(/[\r\n]+/)
+    .map(clean)
+    .filter(Boolean);
+}
+
 /** All the text, as one line. */
-export const plain = (value: string) => tidy(value.slice(0, LONGEST));
+export const plain = (value: string) =>
+  lines(value.slice(0, LONGEST)).join(" ");
 
 /** Without any of `chars` at its end; unlike a pattern ending in $, linear. */
 export function dropEnd(value: string, chars: string) {
   let end = value.length;
   while (end && chars.includes(value[end - 1])) end--;
   return value.slice(0, end);
-}
-
-/**
- * Splits a string into lines of plain text, at newlines and block tags. In one
- * item of a list, only tags that clearly start another line count.
- */
-export function lines(value: string, whole = true) {
-  let text = value.replace(ITEM_BREAK, "\0");
-  if (whole) text = text.replace(BLOCK, "\0");
-  return strip(text)
-    .split(/[\0\r\n]+/)
-    .map(tidy)
-    .filter(Boolean);
-}
-
-const HAS_LIST = /<[uo]l(?=[\s/>])/i;
-// List tags, to know whether we're inside an item; and headings.
-const GROUPING =
-  /<(\/?)(li|ul|ol)(?=[\s/>])[^<>]*>|<h([1-6])(?=[\s/>])[^<>]*>([^<>]*(?:<\/?(?:a|b|em|i|span|strong|u)(?=[\s/>])[^<>]*>[^<>]*)*)<\/h\3\s*>/gi;
-const LIST_NEXT = /(?:\s|<\/?div(?=[\s/>])[^<>]*>)*<[uo]l(?=[\s/>])/iy;
-
-/** Ends in ":" each heading that's outside the items and sits over a list. */
-function markGroups(value: string) {
-  let inItem = false;
-  return value.replace(
-    GROUPING,
-    (tag, slash, list, _level, inner: string, at: number) => {
-      if (list) {
-        inItem = !slash && list.toLowerCase() === "li";
-        return tag;
-      }
-      LIST_NEXT.lastIndex = at + tag.length;
-      const heading = inner.replace(TAG, "").trim();
-      if (inItem || !heading || !LIST_NEXT.test(value)) return tag;
-      return `<p>${heading.endsWith(":") ? heading : `${heading}:`}</p>`;
-    },
-  );
-}
-
-/**
- * How ingredients were given: all as one string, as the only item of a list
- * (which may be all of them too), or as one item among several.
- */
-export type GivenAs = "string" | "only" | "item";
-
-/**
- * The lines of ingredients. A line ending ":" is read as a heading, and the
- * allergy check passes over headings, so inside one item such a line joins the
- * next.
- */
-export function ingredientLines(value: string, as: GivenAs) {
-  const list = HAS_LIST.test(value);
-  const whole =
-    list || as === "string" || (as === "only" && !value.startsWith("<li>"));
-  const read = lines(markGroups(value), whole).map((line) =>
-    line.replace(/^(?:[▢□☐▪•◻◽✔✓]\s*)+/u, ""),
-  );
-  if (list || as === "string") return read;
-  const joined: string[] = [];
-  let open = "";
-  for (const line of read) {
-    if (line.endsWith(":")) open += `${line} `;
-    else {
-      joined.push(open + line);
-      open = "";
-    }
-  }
-  if (open) {
-    const last = joined.pop();
-    joined.push(last ? `${last} ${open.trim()}` : open.trim());
-  }
-  return joined;
-}
-
-/**
- * Whether `kept` has every word of `markup`, so nothing is lost by using it.
- * With `counted`, as many times over.
- */
-export function covers(kept: string[], markup: string, counted = false) {
-  const words = (value: string) =>
-    plain(value)
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu) ?? [];
-  const have = new Map<string, number>();
-  for (const value of kept) {
-    for (const word of words(value)) {
-      have.set(word, (have.get(word) ?? 0) + 1);
-    }
-  }
-  return words(markup).every((word) => {
-    const left = have.get(word) ?? 0;
-    if (counted) have.set(word, left - 1);
-    return left > 0;
-  });
 }
 
 export const unnumbered = (step: string) =>
