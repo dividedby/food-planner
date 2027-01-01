@@ -4,6 +4,7 @@
 
 import { GROUP_OF, type Group } from "./foods";
 import { LIMIT, LONGEST_NAME, lookup, normalise } from "./match";
+import { twoAmounts } from "./two-amounts";
 import type {
   Amount,
   Food,
@@ -708,8 +709,19 @@ const spellSpoons = (line: string) =>
     letter === "T" ? " tbsp" : " tsp",
   );
 
+/** "500g / 1 lb" as "500g (1 lb)", and "400g / 14oz can" as "400g can". */
+function oneAmount(line: string) {
+  const two = twoAmounts(line);
+  if (!two) return line;
+  const { before, first, second, rest, container } = two;
+  return `${before}${first}${container ? "" : ` (${second})`}${rest}`;
+}
+
 function readLine(line: string, found: Found) {
-  let text = normalise(spellSpoons(line)).replace(/^(?:[*•▢□☐·] ?|- )+/, "");
+  let text = normalise(spellSpoons(oneAmount(line))).replace(
+    /^(?:[*•▢□☐·] ?|- )+/,
+    "",
+  );
   while (/[.,; ]$/.test(text)) text = text.slice(0, -1);
   // "For the sauce:" is a heading, not a food.
   if (text.endsWith(":")) {

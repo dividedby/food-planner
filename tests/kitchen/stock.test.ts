@@ -284,6 +284,17 @@ describe("the freezer", () => {
       [["Ground beef", 1, "lb"]],
       ["have", "1 lb in the freezer."],
     ],
+    // One amount in two units
+    [
+      "500g / 1 lb beef mince",
+      [["Ground beef", 1, "lb"]],
+      ["have", "1 lb in the freezer."],
+    ],
+    [
+      "1 kg / 2 lb beef mince",
+      [["Ground beef", 1, "lb"]],
+      ["buy", "Only 1 lb in the freezer."],
+    ],
   ])("%s with %j", (text, rows, expected) => {
     expect(said(text, ...rows)).toEqual(expected);
   });

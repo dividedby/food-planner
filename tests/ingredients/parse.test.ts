@@ -397,7 +397,6 @@ describe("lines it must not claim to know", () => {
     ["1/0 cups flour", [null]],
     ["3-2 cups flour", [null]],
     ["a few sprigs thyme", [null]],
-    ["1 cup / 240 ml milk", [null]],
   ])("does not recognise %j", (line, foods) => {
     const parsed = parseIngredient(line);
 
@@ -608,6 +607,199 @@ describe("everyday lines", () => {
     "1 cup reduced fat sour cream",
   ])("still does not claim to know %s", (line) => {
     expect(parseIngredient(line).recognised).toBe(false);
+  });
+});
+
+describe("one amount in two units", () => {
+  it.each([
+    [
+      "500g / 1 lb beef mince",
+      quantity(500, "g"),
+      quantity(1, "lb"),
+      "ground-beef",
+    ],
+    [
+      "500g/1lb ground beef",
+      quantity(500, "g"),
+      quantity(1, "lb"),
+      "ground-beef",
+    ],
+    [
+      "500 g / 1 lb ground beef",
+      quantity(500, "g"),
+      quantity(1, "lb"),
+      "ground-beef",
+    ],
+    [
+      "1 lb / 500g ground beef",
+      quantity(1, "lb"),
+      quantity(500, "g"),
+      "ground-beef",
+    ],
+    [
+      "500g | 1 lb ground beef",
+      quantity(500, "g"),
+      quantity(1, "lb"),
+      "ground-beef",
+    ],
+    ["250ml / 1 cup milk", quantity(250, "ml"), quantity(1, "cup"), "milk"],
+    [
+      "1 cup / 250 ml chicken stock",
+      quantity(1, "cup"),
+      quantity(250, "ml"),
+      "chicken-stock",
+    ],
+    [
+      "8 fl. oz. / 240 ml milk",
+      quantity(8, "fl-oz"),
+      quantity(240, "ml"),
+      "milk",
+    ],
+    [
+      "60g / 1/4 cup butter",
+      quantity(60, "g"),
+      quantity(0.25, "cup"),
+      "butter",
+    ],
+    ["60g / 4 tbsp butter", quantity(60, "g"), quantity(4, "tbsp"), "butter"],
+    [
+      "1 stick / 113g butter",
+      quantity(1, "stick"),
+      quantity(113, "g"),
+      "butter",
+    ],
+    [
+      "1 1/2 cups / 375 ml chicken broth",
+      quantity(1.5, "cup"),
+      quantity(375, "ml"),
+      "chicken-broth",
+    ],
+    [
+      "1½ cups/375ml chicken broth",
+      quantity(1.5, "cup"),
+      quantity(375, "ml"),
+      "chicken-broth",
+    ],
+    [
+      "1.5 kg / 3 lb chicken thighs",
+      quantity(1.5, "kg"),
+      quantity(3, "lb"),
+      "chicken-thigh",
+    ],
+    [
+      "1,000g / 2.2 lb ground beef",
+      quantity(1000, "g"),
+      quantity(2.2, "lb"),
+      "ground-beef",
+    ],
+    [
+      "600 - 800g / 1.2 - 1.6 lb chicken thighs",
+      quantity(600, "g", 800),
+      quantity(1.2, "lb", 1.6),
+      "chicken-thigh",
+    ],
+    [
+      "• about 500g / 1 lb beef mince",
+      quantity(500, "g"),
+      quantity(1, "lb"),
+      "ground-beef",
+    ],
+    [
+      "500g / about 1 lb beef mince",
+      quantity(500, "g"),
+      quantity(1, "lb"),
+      "ground-beef",
+    ],
+  ])("reads both amounts in %s", (line, first, second, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(parsed.raw).toBe(line);
+    expect(parsed.quantity).toEqual(first);
+    expect(parsed.size).toEqual(second);
+    expect(ids(parsed)).toEqual([food]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it("reads the preparation after the food", () => {
+    const parsed = parseIngredient("2 tbsp / 30g butter, melted");
+
+    expect(parsed.preparation).toEqual(["melted"]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it("reads a choice of foods after the amounts", () => {
+    const parsed = parseIngredient(
+      "500g / 1lb ground beef or ground pork, browned",
+    );
+
+    expect(ids(parsed)).toEqual(["ground-beef", "ground-pork"]);
+    expect(parsed.join).toBe("or");
+    expect(parsed.size).toEqual(quantity(1, "lb"));
+    // "browned" isn't a preparation word, with or without the slash.
+    expect(parsed.unread).toEqual(["browned"]);
+  });
+
+  it.each([
+    ["400g / 14oz can diced tomatoes", quantity(400, "g")],
+    ["400g/14 oz cans diced tomatoes", quantity(400, "g")],
+    ["14oz / 400g can diced tomatoes", quantity(14, "oz")],
+    ["400g / 14 oz. pkg. diced tomatoes", quantity(400, "g")],
+  ])("takes %s as a container of that size", (line, size) => {
+    const parsed = parseIngredient(line);
+
+    expect(parsed.quantity?.amount).toEqual(amount(1));
+    expect(["can", "package"]).toContain(parsed.quantity?.unit);
+    expect(parsed.size).toEqual(size);
+    expect(ids(parsed)).toEqual(["diced-tomatoes"]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it.each([
+    "1 cup/2 cups milk",
+    "500g / 2 lb beef mince",
+    "1 cup / 500 ml milk",
+    "250g / 250g flour",
+    "1 lb / 1 lbs ground beef",
+    "1 stick / 1 cup butter",
+    "600 - 800g / 1.5 lb chicken thighs",
+    "400g / 28oz can diced tomatoes",
+    "500g / 2 onions",
+    "4 chicken thighs / 1 lb",
+    "500g beef / 1 lb pork",
+    "500g / 1 lb / 16 oz beef mince",
+    "250ml / 1 cup plus 2 tbsp milk",
+    "250ml / 1 cup (plus 2 tbsp) milk",
+    "2 x 400g / 14oz cans diced tomatoes",
+    "500g / 1 lb",
+    "500g / 1 lb.",
+    "salt / pepper",
+    "1 tsp salt / pepper",
+    "1 / 2 cup milk",
+  ])("does not claim to know %s", (line) => {
+    expect(parseIngredient(line).recognised).toBe(false);
+  });
+
+  it.each([
+    ["1/2 cup milk", quantity(0.5, "cup"), "milk"],
+    ["1 lb 80/20 ground beef", quantity(1, "lb"), "ground-beef"],
+    ["80/20 ground beef", null, "ground-beef"],
+  ])("leaves the slash in %s alone", (line, expected, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(parsed.quantity).toEqual(expected);
+    expect(parsed.size).toBeNull();
+    expect(ids(parsed)).toEqual([food]);
+  });
+
+  it.each([
+    ["500g beef mince", "ground-beef"],
+    ["500g pork mince", "ground-pork"],
+    ["500g chicken mince", "ground-chicken"],
+    ["500g turkey mince", "ground-turkey"],
+    ["500g lamb mince", "ground-lamb"],
+    ["500g mince", null],
+  ])("reads the food in %s", (line, food) => {
+    expect(ids(parseIngredient(line))).toEqual([food]);
   });
 });
 
