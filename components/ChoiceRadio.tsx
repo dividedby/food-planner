@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { StickerId } from "@/lib/stickers";
 import { MealSticker } from "./MealSticker";
 import styles from "./ChoiceRadio.module.css";
@@ -8,6 +9,7 @@ export function ChoiceRadio({
   value,
   label,
   stickerId,
+  picture,
   defaultChecked,
   stickerOnly,
   autoFocus,
@@ -16,6 +18,8 @@ export function ChoiceRadio({
   value: string;
   label: string;
   stickerId?: StickerId;
+  /** Drawn above the label where a sticker doesn't do, such as Hearts */
+  picture?: ReactNode;
   defaultChecked?: boolean;
   /** The label is read out but not shown */
   stickerOnly?: boolean;
@@ -33,6 +37,7 @@ export function ChoiceRadio({
       />
       <span className={styles.tile}>
         {stickerId && <MealSticker id={stickerId} size={38} />}
+        {picture}
         <span className={stickerOnly ? styles.unseen : undefined}>{label}</span>
       </span>
     </label>

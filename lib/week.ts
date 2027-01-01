@@ -103,6 +103,20 @@ export function cardDay(day: string) {
   return `${WEEKDAY.format(date)} ${date.getUTCDate()}`;
 }
 
+const TAPE = format({ weekday: "short", month: "short", day: "numeric" });
+const TAPE_AND_YEAR = format({
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+/** "Wed, Jan 13", with the year when it isn't this one. */
+export function tapeDay(day: string, today: string) {
+  const sameYear = yearOf(day) === yearOf(today);
+  return (sameYear ? TAPE : TAPE_AND_YEAR).format(new Date(day));
+}
+
 export const weekdayName = (day: string) => WEEKDAY_NAME.format(new Date(day));
 
 /** "Thursday, January 7", with the year when it isn't this one. */

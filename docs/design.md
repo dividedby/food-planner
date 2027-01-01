@@ -26,13 +26,13 @@ Every page has a FarmHeader and PicnicBlanket on top, with the settings gear at 
 
 DayTiles for the whole month, seven to a row from Monday, with the month before and after a tap away and "Back to this month" on any other. Days of other months are left empty. Today and the days to come show what's planned. A recorded night shows what really happened, colored by its rating, with a heart for loved and a cross for not again. A past night that wasn't recorded shows what was planned, with no color, and an open night is just its number. A small badge sticker marks a special night, such as busy (v1.1), date night, birthday or from the freezer. Today has the Sun ring, and on the current month tonight's meal is below, with its warning and "Start by".
 
-Tapping a day opens it. A past night with nothing planned, nothing recorded and no badge isn't a link. Each tile is named in words: its day and meal, its badge, that it's locked, the planned dinner's allergy or avoid warning, and its rating.
+Tapping a day opens it, past nights too. Each tile is named in words: its day and meal, its badge, that it's locked, the planned dinner's allergy or avoid warning, and its rating.
 
 ### Week (Plan)
 
 A NightCard for each night, Monday to Sunday, plus a StickyNote for thaw notes. The page shows this week, with the week before and after a tap away, and "Back to this week" on any other. It is where the app opens.
 
-A dinner is planned by hand on the night's own page. Tap a night, then a saved recipe (searched and grouped as in Recipes), "Leftovers" or "Eating out". "Clear this night" doesn't ask first, since it can be planned again. A card shows the recipe's current title, or the saved one once the recipe is deleted, with the same allergy or avoid warning as its row in Recipes. The night's page also says what the planned dinner still needs, unless the night has passed, and names any food on our list that Picnic can't check for. A recipe or planned dinner whose category is gear marked Ask first or Don't have says so, and picking it anyway is the asking. Nothing is said about gear until someone has answered that page. The plan of a past, locked or recorded night can't be changed, and its page says why. A past night with nothing planned isn't a link. A save from an out-of-date page is refused.
+A dinner is planned by hand on the night's own page. Tap a night, then a saved recipe (searched and grouped as in Recipes), "Leftovers" or "Eating out". "Clear this night" doesn't ask first, since it can be planned again. A card shows the recipe's current title, or the saved one once the recipe is deleted, with the same allergy or avoid warning as its row in Recipes. The night's page also says what the planned dinner still needs, unless the night has passed, and names any food on our list that Picnic can't check for. A recipe or planned dinner whose category is gear marked Ask first or Don't have says so, and picking it anyway is the asking. Nothing is said about gear until someone has answered that page. The plan of a past, locked or recorded night can't be changed. A locked night's page says so, and a recorded one shows what happened. Every past night is a link. A save from an out-of-date page is refused.
 
 **Move to.** A planned night's page has "Move to another night", closed until tapped. It moves dinners, leftovers and eating out. It lists the nights from today on in that night's week and the next, leaving out locked and recorded ones, each as "Open" or "Swap with" what's there. An open night takes the plan and the old one opens; a planned one swaps. Badges and locks stay with their date. The Week then says what is on both nights. If either night changed since the page was opened, nothing is moved, and a form sent twice never swaps back.
 
@@ -46,13 +46,21 @@ A dinner is planned by hand on the night's own page. Tap a night, then a saved r
 
 "Draft our week" asks Claude for a draft, which fills only open, unlocked nights and becomes the plan once accepted. If there aren't enough saved recipes that fit, nights stay open.
 
-"How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers. Made it is the same action as "Cooked it" on a recipe: it opens Rate a meal and suggests what's now low or out. If we cooked something other than the plan, the displaced dinner is offered the next open night, or dropped.
+**After dinner.** "How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers, two to a row where four don't fit. Made it is offered only when a saved recipe is planned that night. The question is under the cards on this week's page while tonight isn't recorded, and on the page of tonight and of any past night not recorded ("How did Tuesday go?"). It is never asked of a day to come, and a locked night can be answered.
+
+- **Made it** records the planned recipe and opens Rate a meal. It is the same action as "Cooked it" on a recipe, which suggests what's now low or out.
+- **Ate out** and **Had leftovers** are recorded at once, and the night's page says so.
+- **Made something else** asks "What did you make?": a saved recipe, searched and grouped as on the night's page, or a name for something not saved, which can be left empty.
+
+A recorded night's page shows what happened instead of the plan, says what was planned when that was something else, and shows its answers. "Rate it" or "Change the rating" opens Rate a meal, for any meal. Neither it nor the Week shows the planned dinner's warning. "That's not what happened", closed until tapped, undoes the record and its answers, and leaves the plan, the lock and the badge. A save or an undo from an out-of-date page is refused.
+
+**The displaced dinner.** When a saved recipe was planned and something else happened, the night's page offers it the next open night ("Make it Friday": after that night, from today on, within two weeks) or "Drop it". Neither has to be answered. A dinner already moved stays where it went if the night is undone.
 
 Week and Month are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. Plan opens on Week. Month opens the month holding today when the week shown does, otherwise the month of the week's Thursday. Week opens this week from the current month, otherwise the week holding the month's first day. A night's page has no tabs, and links to its week and its month.
 
 ### Rate a meal
 
-One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts), whether it was as easy as it said, what we changed with "Keep it" or "Not again" on each change, how long it took us, and notes. Nothing is required.
+The meal's sticker, large, over its day on a TapeLabel and its name. One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts), whether it was as easy as it said (only for one of our recipes), how long it took us in minutes (only when we cooked), and a note. Then "Save to the calendar", or "Skip for now". Nothing is required. An answer given before is filled in and can be taken back, and a save writes only the answers changed on that page, so two people rating at once don't undo each other. What we changed, with "Keep it" or "Not again" on each change, isn't asked here yet.
 
 ### Recipe
 

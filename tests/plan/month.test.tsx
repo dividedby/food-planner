@@ -175,7 +175,7 @@ describe("the Month", () => {
     const html = await month();
 
     expect(label(html, PAST)).toBe("Tuesday, January 5, nothing planned");
-    expect(href(html, PAST)).toBeUndefined();
+    expect(href(html, PAST)).toBe(`/plan/${PAST}`);
     expect(tile(html, PAST)).not.toContain("<svg");
     expect(label(html, TODAY)).toBe("Wednesday, January 6, open");
     expect(tile(html, TODAY)).toContain('aria-current="date"');
@@ -280,7 +280,7 @@ describe("the Month", () => {
     },
   );
 
-  it("keeps a badge, and links a past night for it alone", async () => {
+  it("keeps a badge, past and to come", async () => {
     setBadge(db(), PAST, "date-night");
     plan(LATER, save("Moon Toast"));
     setBadge(db(), LATER, "birthday");

@@ -12,6 +12,8 @@ import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
 import { FolderTabs } from "@/components/FolderTabs";
 import { GearLink } from "@/components/GearLink";
+import { Hearts } from "@/components/Hearts";
+import { HowDidItGo } from "@/components/HowDidItGo";
 import { IceCube } from "@/components/IceCube";
 import { KitchenInside } from "@/components/KitchenInside";
 import { KitchenShelf } from "@/components/KitchenShelf";
@@ -119,16 +121,35 @@ export default function Components() {
       <Example name="DayTile">
         <div className={styles.four}>
           <Captioned caption={RATINGS.loved.word}>
-            <DayTile day={6} stickerId="soup" rating="loved" label="Jan 6" />
+            <DayTile
+              href="#DayTile"
+              day={6}
+              stickerId="soup"
+              rating="loved"
+              label="Jan 6"
+            />
           </Captioned>
           <Captioned caption={RATINGS.good.word}>
-            <DayTile day={5} stickerId="pasta" rating="good" label="Jan 5" />
+            <DayTile
+              href="#DayTile"
+              day={5}
+              stickerId="pasta"
+              rating="good"
+              label="Jan 5"
+            />
           </Captioned>
           <Captioned caption={RATINGS.okay.word}>
-            <DayTile day={10} stickerId="fish" rating="okay" label="Jan 10" />
+            <DayTile
+              href="#DayTile"
+              day={10}
+              stickerId="fish"
+              rating="okay"
+              label="Jan 10"
+            />
           </Captioned>
           <Captioned caption={RATINGS["not-again"].word}>
             <DayTile
+              href="#DayTile"
               day={12}
               stickerId="greens"
               rating="not-again"
@@ -138,18 +159,21 @@ export default function Components() {
         </div>
         <div className={styles.week}>
           <DayTile
+            href="#DayTile"
             day={11}
             stickerId="pork"
             rating="loved"
             label="Jan 11, pork chops"
           />
           <DayTile
+            href="#DayTile"
             day={12}
             stickerId="greens"
             rating="not-again"
             label="Jan 12, broccoli"
           />
           <DayTile
+            href="#DayTile"
             day={13}
             stickerId="burgers"
             rating="good"
@@ -163,13 +187,19 @@ export default function Components() {
             label="Jan 14, soup"
           />
           <DayTile
+            href="#DayTile"
             day={15}
             stickerId="ate-out"
             badge="date-night"
             label="Jan 15, eating out, date night"
           />
-          <DayTile day={16} stickerId="pancakes" label="Jan 16, pancakes" />
-          <DayTile day={17} label="Jan 17, open" />
+          <DayTile
+            href="#DayTile"
+            day={16}
+            stickerId="pancakes"
+            label="Jan 16, pancakes"
+          />
+          <DayTile href="#DayTile" day={17} label="Jan 17, open" />
         </div>
       </Example>
 
@@ -217,6 +247,26 @@ export default function Components() {
           <TapeLabel tone="blue">Keep it</TapeLabel>
           <TapeLabel tone="lavender">Our favorite</TapeLabel>
         </div>
+      </Example>
+
+      <Example name="Hearts">
+        <div className={styles.row}>
+          {Object.values(RATINGS).map(({ word, hearts }) => (
+            <Captioned key={word} caption={word}>
+              <Hearts count={hearts} />
+            </Captioned>
+          ))}
+        </div>
+      </Example>
+
+      <Example name="HowDidItGo">
+        <HowDidItGo
+          heading="How did tonight go?"
+          action="#HowDidItGo"
+          was="open"
+          made="1 0"
+          elseHref="#HowDidItGo"
+        />
       </Example>
 
       <Example name="StickyNote">

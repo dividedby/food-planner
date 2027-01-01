@@ -5,15 +5,24 @@ import { redirect, RedirectType } from "next/navigation";
 import { isBadge } from "@/lib/badges";
 import { getDb } from "@/lib/db/client";
 import {
+  answerDisplaced,
   changePlan,
   getNight,
   moveNight,
+  recordNight,
+  saveAnswers,
   setBadge,
   setLocked,
+  undoRecord,
   type PlanChoice,
+  type RecordChoice,
 } from "@/lib/db/nights";
+import { RATINGS } from "@/lib/rating";
+import { MAX } from "@/lib/recipes/categories";
+import { visible, whole, type FormState } from "@/lib/recipes/form";
 import { today } from "@/lib/today";
 import { isPlanDay } from "@/lib/week";
+import { asks, EASE } from "./said";
 
 // The shapes `planWas` and a recipe's button send.
 const WAS = /^(open|leftovers|eating-out|dinner( \d{1,9} \d{1,15})?)$/;
@@ -130,4 +139,171 @@ export async function markNight(date: string, data: FormData) {
 
   setBadge(getDb(), date, badge || null);
   marked(date, "special");
+}
+
+// What shows nights and their ratings.
+function revalidateNights() {
+  revalidatePath("/plan", "layout");
+  revalidatePath("/recipes", "layout");
+}
+
+/** Back to the night, saying what came of it. */
+function toNight(date: string, did: string): never {
+  redirect(`/plan/${date}?did=${did}&at=${Date.now()}`, RedirectType.replace);
+}
+
+function readRecipe(value: unknown): RecordChoice | undefined {
+  const found = RECIPE.exec(String(value));
+  if (!found) return;
+  const [, recipeId, made] = found.map(Number);
+  return { kind: "recipe", recipeId, made };
+}
+
+/** "Made it" sends `made`, and a recipe's row under something else `recipe`. */
+function readRecord(data: FormData): RecordChoice | undefined {
+  const recipe = data.get("made") ?? data.get("recipe");
+  if (recipe !== null) return readRecipe(recipe);
+  const kind = data.get("kind");
+  if (kind === "ate-out" || kind === "leftovers") return { kind };
+  if (kind !== "something-else") return;
+  // Tidied as a recipe's title is.
+  const typed = String(data.get("title") ?? "");
+  const title = visible(typed.replace(/\s+/g, " "));
+  if (title.length > MAX.title) return;
+  return { kind, ...(title && { title }) };
+}
+
+/** How a night went: the tiles, and "Made something else". */
+export async function recordMeal(date: string, data: FormData) {
+  const was = String(data.get("was"));
+  const choice = readRecord(data);
+  if (typeof date !== "string" || !isPlanDay(date)) {
+    redirect("/plan", RedirectType.replace);
+  }
+  if (!WAS.test(was) || !choice) redirect("/plan", RedirectType.replace);
+
+  const result = recordNight(getDb(), date, was, choice, today());
+  revalidateNights();
+  if (result === "saved") {
+    // "Made it" goes on to Rate a meal.
+    if (data.has("made")) {
+      redirect(`/plan/${date}/rate`, RedirectType.replace);
+    }
+    toNight(date, "recorded");
+  }
+  // A night still to come says nothing of how it went.
+  if (result === "fixed") redirect(`/plan/${date}`, RedirectType.replace);
+  toNight(date, result);
+}
+
+/** "Undo it". It sends what was recorded as the page showed it. */
+export async function undoNight(date: string, data: FormData) {
+  const was = data.get("was");
+  if (typeof date !== "string" || !isPlanDay(date)) {
+    redirect("/plan", RedirectType.replace);
+  }
+  if (typeof was !== "string") redirect("/plan", RedirectType.replace);
+
+  const result = undoRecord(getDb(), date, was);
+  revalidateNights();
+  toNight(date, result === "saved" ? "undone" : result);
+}
+
+/** "Make it Friday" sends the night as `to`, and "Drop it" sends `drop`. */
+export async function answerDinner(date: string, data: FormData) {
+  const was = String(data.get("was"));
+  const to = data.get("to");
+  const drop = data.get("drop") === "yes";
+  if (typeof date !== "string" || !isPlanDay(date)) {
+    redirect("/plan", RedirectType.replace);
+  }
+  if (!WAS.test(was) || drop === (to !== null)) {
+    redirect("/plan", RedirectType.replace);
+  }
+  if (to !== null && (typeof to !== "string" || !isPlanDay(to))) {
+    redirect("/plan", RedirectType.replace);
+  }
+
+  const result = answerDisplaced(getDb(), date, was, to, today());
+  revalidateNights();
+  if (result !== "saved") toNight(date, result);
+  toNight(date, to === null ? "dropped" : `moved&to=${to}`);
+}
+
+/** What Rate a meal showed. It comes back from the browser, so trust none of it. */
+function readShown(data: FormData): Record<string, unknown> {
+  try {
+    return Object(JSON.parse(String(data.get("shown"))));
+  } catch {
+    // Not what our form sends.
+    return {};
+  }
+}
+
+const FIELDS = ["rating", "ease", "tookMinutes", "notes"] as const;
+
+/**
+ * Rate a meal. Only the answers changed on the page are written, so two people
+ * rating at once don't undo each other.
+ */
+export async function saveRating(
+  date: string,
+  _prev: FormState,
+  data: FormData,
+): Promise<FormState> {
+  if (typeof date !== "string" || !isPlanDay(date)) {
+    redirect("/plan", RedirectType.replace);
+  }
+  const db = getDb();
+  const asked = asks(getNight(db, date));
+  const shown = readShown(data);
+  /** What's typed or picked, when it isn't what the page showed */
+  const changed = (name: (typeof FIELDS)[number]) => {
+    const value = data.get(name);
+    if (typeof value !== "string") return;
+    // A browser sends a note's new lines as CR LF.
+    const typed = visible(value.replace(/\r\n?/g, "\n"));
+    return typed === shown[name] ? undefined : typed;
+  };
+
+  const answers: Parameters<typeof saveAnswers>[3] = {};
+  const errors: Record<string, string> = {};
+  const rating = changed("rating");
+  if (rating !== undefined) {
+    if (rating && !Object.hasOwn(RATINGS, rating)) {
+      redirect("/plan", RedirectType.replace);
+    }
+    answers.rating = (rating || null) as keyof typeof RATINGS | null;
+  }
+  const ease = asked.ease ? changed("ease") : undefined;
+  if (ease !== undefined) {
+    if (ease && !Object.hasOwn(EASE, ease)) {
+      redirect("/plan", RedirectType.replace);
+    }
+    answers.ease = (ease || null) as keyof typeof EASE | null;
+  }
+  const took = asked.took ? changed("tookMinutes") : undefined;
+  if (took !== undefined) {
+    answers.tookMinutes =
+      whole(errors, "tookMinutes", took, MAX.minutes) ?? null;
+  }
+  const notes = changed("notes");
+  if (notes !== undefined) {
+    if (notes.length > MAX.note) {
+      errors.notes = `Keep it to ${MAX.note} characters.`;
+    }
+    answers.notes = notes || null;
+  }
+
+  if (Object.keys(errors).length) {
+    const values = Object.fromEntries(
+      [...FIELDS, "record"].map((name) => [name, String(data.get(name) ?? "")]),
+    );
+    // With what the person first saw, which a page sent whole would lose.
+    return { errors, values: { ...values, shown: JSON.stringify(shown) } };
+  }
+
+  const result = saveAnswers(db, date, String(data.get("record")), answers);
+  revalidateNights();
+  toNight(date, result === "saved" ? "rated" : result);
 }

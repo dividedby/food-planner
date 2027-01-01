@@ -1,0 +1,12 @@
+.hearts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  fill: var(--color-heart);
+}
+
+.hearts svg {
+  width: 12px;
+  height: 12px;
+}
