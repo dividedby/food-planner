@@ -3,6 +3,7 @@ import type { ChangeEdit, RecipeBody } from "../db/schema";
 export type Version = { title: string; body: RecipeBody };
 type Line = RecipeBody["ingredients"][number];
 type Change = { id: number; edit: ChangeEdit | null };
+type Verdicted = Change & { verdict: "keep" | "not-again" | null };
 
 const TEXT_FIELDS = ["title", "category"];
 const NUMBER_FIELDS = ["servings", "handsOnMinutes", "totalMinutes"];
@@ -11,6 +12,17 @@ const replace = (lines: Line[], id: string, text: string) =>
   lines.map((line) => (line.id === id ? { id, text } : line));
 const remove = (lines: Line[], id: string) =>
   lines.filter((line) => line.id !== id);
+
+/** False for an edit naming a line the version doesn't have. */
+export function fits(body: RecipeBody, edit: ChangeEdit) {
+  const [lines, id] =
+    "line" in edit
+      ? [body.ingredients, edit.line]
+      : "step" in edit
+        ? [body.steps, edit.step]
+        : [];
+  return !lines || lines.some((line) => line.id === id);
+}
 
 /**
  * Folds the changes over a version, oldest first. An unknown op, or an edit
@@ -64,12 +76,25 @@ export function applyChanges(base: Version, changes: Change[]): Version {
 }
 
 /** The Original plus the changes marked Keep it (ADR 0009). */
-export function ourVersion(
-  original: Version,
-  changes: (Change & { verdict: "keep" | "not-again" | null })[],
-): Version {
+export function ourVersion(original: Version, changes: Verdicted[]): Version {
   return applyChanges(
     original,
     changes.filter((change) => change.verdict === "keep"),
   );
+}
+
+/**
+ * The changes that folding would skip, because their line isn't in our version
+ * at that point. Not again changes are judged as if they came at their turn.
+ */
+export function staleChanges(
+  original: Version,
+  changes: Verdicted[],
+): number[] {
+  return changes
+    .filter(({ id, edit }) => {
+      const earlier = changes.filter((change) => change.id < id);
+      return edit && !fits(ourVersion(original, earlier).body, edit);
+    })
+    .map((change) => change.id);
 }

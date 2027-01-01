@@ -53,3 +53,55 @@ export const FIELDS = [
   "sticker",
 ] as const;
 export type Field = (typeof FIELDS)[number];
+
+/** The longest or largest each field takes. */
+export const MAX = {
+  title: 200,
+  sourceName: 100,
+  sourceDetail: 100,
+  url: 2000,
+  servings: 100,
+  minutes: 7 * 24 * 60,
+  ingredients: { lines: 200, length: 500 },
+  steps: { lines: 100, length: 2000 },
+  note: 1000,
+};
+/** What the Change it page offers, one at a time. */
+export const CHANGES = {
+  "add-ingredient": "Add an ingredient",
+  "replace-ingredient": "Swap an ingredient",
+  "remove-ingredient": "Leave out an ingredient",
+  "add-step": "Add a step",
+  "replace-step": "Change a step",
+  "remove-step": "Leave out a step",
+  title: "Rename it",
+  category: "How it’s cooked",
+  servings: "Servings",
+  handsOnMinutes: "Hands-on minutes",
+  totalMinutes: "Total minutes",
+  note: "Just write a note",
+} as const;
+export type ChangeKind = keyof typeof CHANGES;
+
+export const isChangeKind = (value: string): value is ChangeKind =>
+  Object.hasOwn(CHANGES, value);
+
+/** The Change it form's fields, in the order they're on the page. */
+export const CHANGE_VALUES = ["line", "text", "value", "note", "verdict"];
+
+export const VERDICTS = { keep: "Keep it", "not-again": "Not again" } as const;
+export type Verdict = keyof typeof VERDICTS;
+
+export const isVerdict = (value: string): value is Verdict =>
+  Object.hasOwn(VERDICTS, value);
+
+/** The sticker choice on Edit details that leaves it alone. */
+export const SAME_STICKER = "keep";
+
+export function duration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours && `${hours} hr`, rest && `${rest} min`]
+    .filter(Boolean)
+    .join(" ");
+}

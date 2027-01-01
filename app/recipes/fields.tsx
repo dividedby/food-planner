@@ -1,0 +1,214 @@
+"use client";
+
+// What the recipe forms share. All of them work before JavaScript loads: errors
+// keep what was typed and focus goes to the first one.
+//
+// An action for useActionState is bound in the server page, never in these
+// client components: React can't finish rendering a posted form's answer when
+// the binding is new on every render.
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChoiceRadio } from "@/components/ChoiceRadio";
+import { CATEGORIES, SOURCE_KINDS } from "@/lib/recipes/categories";
+import styles from "./recipes.module.css";
+
+/**
+ * Goes up with each answer. As a key, it remounts the fields with what was
+ * typed, since React resets a form after its action, and moves focus.
+ */
+export function useAttempt(state: object) {
+  const [seen, setSeen] = useState({ state, attempt: 0 });
+  if (seen.state !== state) setSeen({ state, attempt: seen.attempt + 1 });
+  return seen.attempt;
+}
+
+/** An alert that belongs to no one field, so it takes focus itself. */
+export function Problem({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      autoFocus
+      className={`${styles.block} ${styles.problem}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function FieldError({
+  name,
+  children,
+}: {
+  name: string;
+  children: ReactNode;
+}) {
+  return (
+    children && (
+      <p id={`${name}-error`} className={styles.error}>
+        {children}
+      </p>
+    )
+  );
+}
+
+/** The props and parts of each field, from what the action answered. */
+export function fieldsFor(
+  errors: Record<string, string>,
+  values: Record<string, string>,
+  /** The first field with an error */
+  wrong: string | undefined,
+) {
+  const invalid = (name: string) => ({
+    autoFocus: name === wrong,
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? `${name}-error` : undefined,
+  });
+  const control = (name: string) => ({
+    name,
+    className: styles.input,
+    defaultValue: values[name],
+    ...invalid(name),
+  });
+  const error = (name: string) => (
+    <FieldError name={name}>{errors[name]}</FieldError>
+  );
+  const text = (name: string, label: string, props?: object) => (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        {label}
+        <input type="text" {...control(name)} {...props} />
+      </label>
+      {error(name)}
+    </div>
+  );
+  const number = (name: string, label: string) =>
+    text(name, label, { inputMode: "numeric" });
+  const area = (name: string, label: string, rows: number, props?: object) => (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        {label}
+        <textarea rows={rows} {...control(name)} {...props} />
+      </label>
+      {error(name)}
+    </div>
+  );
+  const category = (name: string, label: string) => (
+    <div className={styles.field}>
+      <label className={styles.field}>
+        {label}
+        <select {...control(name)}>
+          <option value="">None</option>
+          {Object.entries(CATEGORIES).map(([id, option]) => (
+            <option key={id} value={id}>
+              {option}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error(name)}
+    </div>
+  );
+  return {
+    errors,
+    values,
+    wrong,
+    invalid,
+    control,
+    error,
+    text,
+    number,
+    area,
+    category,
+  };
+}
+type Fields = ReturnType<typeof fieldsFor>;
+
+export function SourceFields({
+  fields: { errors, values, wrong, control, text, error },
+  sources,
+  existingId,
+}: {
+  fields: Fields;
+  /** Names of the sources used before */
+  sources: string[];
+  /** The saved recipe that already has this address */
+  existingId?: number;
+}) {
+  return (
+    <>
+      <fieldset
+        className={styles.group}
+        aria-describedby={errors.sourceKind ? "sourceKind-error" : undefined}
+      >
+        <legend>Where’s it from?</legend>
+        <div className={styles.four}>
+          {Object.entries(SOURCE_KINDS).map(([kind, { label, sticker }], i) => (
+            <ChoiceRadio
+              key={kind}
+              name="sourceKind"
+              value={kind}
+              label={label}
+              stickerId={sticker}
+              defaultChecked={values.sourceKind === kind}
+              autoFocus={i === 0 && wrong === "sourceKind"}
+            />
+          ))}
+        </div>
+        {/* Radios can't be unpicked, so this is how to take a kind back */}
+        {values.sourceKind && (
+          <div className={styles.none}>
+            <ChoiceRadio name="sourceKind" value="" label="No source" />
+          </div>
+        )}
+        {error("sourceKind")}
+      </fieldset>
+
+      <div className={styles.block}>
+        {text("sourceName", "Book, person or site", { list: "used-sources" })}
+        <datalist id="used-sources">
+          {sources.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+        {sources.length > 0 && <small>Used before: {sources.join(", ")}</small>}
+        {text("sourceDetail", "Page or details")}
+        <div className={styles.field}>
+          <label className={styles.field}>
+            Web address
+            <input type="url" {...control("url")} />
+          </label>
+          {errors.url && (
+            <p id="url-error" className={styles.error}>
+              {errors.url}{" "}
+              {existingId !== undefined && (
+                <Link href={`/recipes/${existingId}`} className={styles.link}>
+                  See the saved recipe
+                </Link>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** The title and the facts under it. */
+export function FactFields({ fields }: { fields: Fields }) {
+  return (
+    <>
+      {fields.text("title", "Title", { required: true })}
+      {fields.category("category", "Category")}
+      <div className={styles.three}>
+        {fields.number("servings", "Servings")}
+        {fields.number("handsOnMinutes", "Hands-on minutes")}
+        {fields.number("totalMinutes", "Total minutes")}
+      </div>
+    </>
+  );
+}

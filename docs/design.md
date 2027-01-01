@@ -44,6 +44,8 @@ One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts)
 
 A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has "Fix a mistake", for where the import doesn't match the source.
 
+"Edit details" changes where it's from and its sticker. "Delete recipe" asks first: past dinners keep their record, and upcoming nights open up again.
+
 ### New recipe
 
 Where it's from (website link, book, person or another site) with details such as the page number, and sources used before. Then photo or PDF, type it or tell Claude, and a sticker. Recipe photos stay with the recipe.

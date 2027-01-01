@@ -11,10 +11,15 @@
   font: 700 17px/1.15 var(--font-title);
 }
 
-.two {
+.two,
+.three {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+
+.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .summary {

@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { connection } from "next/server";
+import Link from "next/link";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
 import { MealSticker } from "@/components/MealSticker";
+import { PrimaryButton } from "@/components/PrimaryButton";
 import { getDb } from "@/lib/db/client";
-import { getOurVersion, getRecipe } from "@/lib/db/recipes";
+import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
-import { categoryLabel } from "@/lib/recipes/categories";
+import { categoryLabel, duration } from "@/lib/recipes/categories";
+import { describeChanges } from "@/lib/recipes/changes";
 import styles from "../recipes.module.css";
+import { findRecipe } from "./find";
+import { OurChanges } from "./OurChanges";
 
 const FROM = {
   website: "From a website",
@@ -18,26 +21,11 @@ const FROM = {
   other: "From another site",
 };
 
-async function findRecipe(params: PageProps<"/recipes/[id]">["params"]) {
-  await connection();
-  const { id } = await params;
-  const recipe = /^\d{1,9}$/.test(id) && getRecipe(getDb(), Number(id));
-  return recipe || notFound();
-}
-
 export async function generateMetadata({
   params,
 }: PageProps<"/recipes/[id]">): Promise<Metadata> {
   const recipe = await findRecipe(params);
   return { title: getOurVersion(getDb(), recipe.id).title };
-}
-
-function duration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return [hours && `${hours} hr`, rest && `${rest} min`]
-    .filter(Boolean)
-    .join(" ");
 }
 
 export default async function RecipePage({
@@ -64,6 +52,12 @@ export default async function RecipePage({
     .filter(Boolean)
     .join(", ");
   const { source, sourceDetail, url } = recipe;
+  const changes = original
+    ? []
+    : describeChanges(
+        { title: recipe.title, body: recipe.original },
+        getChanges(getDb(), recipe.id),
+      );
 
   return (
     <>
@@ -115,7 +109,28 @@ export default async function RecipePage({
               </ol>
             </>
           )}
+          {original && (
+            <Link href={`${href}/fix`} className={styles.link}>
+              Fix a mistake
+            </Link>
+          )}
         </FolderCard>
+        {changes.length > 0 && (
+          <OurChanges
+            recipeId={recipe.id}
+            made={recipe.createdAt.getTime()}
+            changes={changes}
+          />
+        )}
+        <PrimaryButton href={`${href}/change`}>Change it</PrimaryButton>
+        <div className={styles.quiet}>
+          <Link href={`${href}/edit`} className={styles.link}>
+            Edit details
+          </Link>
+          <Link href={`${href}/delete`} className={styles.link}>
+            Delete recipe
+          </Link>
+        </div>
       </main>
       <BottomNav current="recipes" />
     </>

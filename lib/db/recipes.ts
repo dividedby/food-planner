@@ -1,6 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { RecipeRow } from "../recipes/browse";
-import { applyChanges, ourVersion } from "../recipes/our-version";
+import { applyChanges, fits, ourVersion } from "../recipes/our-version";
+import { addressKey } from "../recipes/url";
 import type { Db } from "./client";
 import {
   changes,
@@ -54,21 +56,22 @@ function numberLines(
 }
 type Line = RecipeBody["ingredients"][number];
 
+// The id of this source, adding it the first time it's used.
+function sourceIdFor(db: Db, source: Source | undefined) {
+  if (!source) return null;
+  db.insert(sources).values(source).onConflictDoNothing().run();
+  return db
+    .select()
+    .from(sources)
+    .where(and(eq(sources.kind, source.kind), eq(sources.name, source.name)))
+    .get()!.id;
+}
+
 /** Adds a new recipe. It never updates one that's already saved. */
 export function saveRecipe(db: Db, recipe: NewRecipe, now: Date): number {
   const { source, original, ...values } = recipe;
   return db.transaction((tx) => {
-    let sourceId: number | null = null;
-    if (source) {
-      tx.insert(sources).values(source).onConflictDoNothing().run();
-      sourceId = tx
-        .select()
-        .from(sources)
-        .where(
-          and(eq(sources.kind, source.kind), eq(sources.name, source.name)),
-        )
-        .get()!.id;
-    }
+    const sourceId = sourceIdFor(tx, source);
     const { body, lastLineId } = numberLines(original, null, 0);
     return tx
       .insert(recipes)
@@ -154,26 +157,104 @@ export function listSources(db: Db) {
   return db.select().from(sources).orderBy(asc(sources.name)).all();
 }
 
-export function findRecipeByUrl(db: Db, url: string): number | undefined {
+/** The recipe saved with this address, or one that only looks different. */
+export function findRecipeByUrl(
+  db: Db,
+  url: string,
+  exceptId?: number,
+): number | undefined {
+  const key = addressKey(url);
   return db
-    .select({ id: recipes.id })
+    .select({ id: recipes.id, url: recipes.url })
     .from(recipes)
-    .where(eq(recipes.url, url))
-    .get()?.id;
+    .where(isNotNull(recipes.url))
+    .all()
+    .find((row) => row.id !== exceptId && addressKey(row.url!) === key)?.id;
+}
+
+/** What Edit details can change, as it's saved now. */
+export function detailsOf(recipe: NonNullable<ReturnType<typeof getRecipe>>) {
+  const { source, sourceDetail, url, sticker, stickerMissing } = recipe;
+  return {
+    source: source && { kind: source.kind, name: source.name },
+    sourceDetail,
+    url,
+    sticker,
+    stickerMissing,
+  };
+}
+
+/**
+ * Changes where a recipe is from and its sticker, never its title or Original.
+ * `expected` is what the person was looking at: if someone saved something else
+ * since, nothing is written and this returns false.
+ */
+export function updateRecipeDetails(
+  db: Db,
+  recipeId: number,
+  details: {
+    source?: Source;
+    sourceDetail: string | null;
+    url: string | null;
+    sticker?: NewRecipe["sticker"];
+    stickerMissing?: boolean;
+  },
+  expected: ReturnType<typeof detailsOf>,
+): boolean {
+  return db.transaction((tx) => {
+    const current = detailsOf(requireRecipe(tx, recipeId));
+    const next = { ...current, ...details, source: details.source ?? null };
+    // Already so, such as the same form sent twice.
+    if (isDeepStrictEqual(next, current)) return true;
+    if (!isDeepStrictEqual(expected, current)) return false;
+    const { source, ...values } = next;
+    tx.update(recipes)
+      .set({ ...values, sourceId: sourceIdFor(tx, source ?? undefined) })
+      .where(eq(recipes.id, recipeId))
+      .run();
+    return true;
+  });
+}
+
+// A recipe's content apart from line ids, without unset facts.
+function content(title: string, body: RecipeDraft) {
+  const texts = (lines: LineDraft[]) => lines.map((line) => line.text);
+  return JSON.parse(
+    JSON.stringify({
+      ...body,
+      title,
+      ingredients: texts(body.ingredients),
+      steps: texts(body.steps),
+    }),
+  );
 }
 
 /**
  * Fixes an import mistake, so the Original matches its source. This is the only
  * code that updates a saved title or Original (ADR 0009). Nights still to be
  * recorded take the new title; recorded nights stay as they were.
+ *
+ * `expected` is what the person was correcting: if someone saved something else
+ * since, nothing is written and this returns false.
  */
 export function correctOriginal(
   db: Db,
   recipeId: number,
   correction: { title: string; original: RecipeDraft },
-) {
-  db.transaction((tx) => {
+  expected?: { title: string; original: RecipeBody },
+): boolean {
+  return db.transaction((tx) => {
     const recipe = requireRecipe(tx, recipeId);
+    if (expected) {
+      const { title, original } = recipe;
+      // Already so, such as the same form sent twice.
+      const same = isDeepStrictEqual(
+        content(correction.title, correction.original),
+        content(title, original),
+      );
+      if (same) return true;
+      if (!isDeepStrictEqual(expected, { title, original })) return false;
+    }
     const { body, lastLineId } = numberLines(
       correction.original,
       recipe.original,
@@ -189,6 +270,7 @@ export function correctOriginal(
         and(eq(nights.plannedRecipeId, recipeId), isNull(nights.actualKind)),
       )
       .run();
+    return true;
   });
 }
 
@@ -199,14 +281,8 @@ function requireLine(
   edit: ChangeEdit | undefined,
   date: string,
 ) {
-  if (!edit) return;
-  const [lines, id] =
-    "line" in edit
-      ? [meal.ingredients, edit.line]
-      : "step" in edit
-        ? [meal.steps, edit.step]
-        : [];
-  if (lines && !lines.some((line) => line.id === id)) {
+  if (edit && !fits(meal, edit)) {
+    const id = "line" in edit ? edit.line : "step" in edit && edit.step;
     throw new Error(`Line ${id} isn't in the meal on ${date}`);
   }
 }

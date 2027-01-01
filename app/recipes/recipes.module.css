@@ -207,3 +207,137 @@ textarea.input {
   margin: 7px 0 4px;
   padding-left: 22px;
 }
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Forms */
+.problem {
+  font-weight: 700;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.none {
+  display: flex;
+  margin-top: 6px;
+}
+
+.none > * {
+  flex: 1;
+}
+
+/* Picking one line of a recipe */
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 2px;
+  border-bottom: 1.5px dotted var(--color-line);
+  cursor: pointer;
+}
+
+.pick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--color-button);
+}
+
+.pick span {
+  min-width: 0;
+}
+
+/* Fix a mistake */
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Change it */
+.choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choices a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--color-block);
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Our changes */
+.changes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 8px 0;
+  border-top: 1.5px dotted var(--color-line);
+}
+
+.note {
+  white-space: pre-line;
+}
+
+.verdicts {
+  display: flex;
+  gap: 6px;
+}
+
+.verdicts button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px dotted var(--color-rule);
+  border-radius: 14px;
+  background: none;
+}
+
+.verdicts button[aria-pressed="true"] {
+  border: 2px solid var(--color-rule);
+  background: var(--color-tape-blue);
+  color: var(--color-tape-ink);
+  font-weight: 700;
+}
+
+.verdicts button[value="not-again"][aria-pressed="true"] {
+  background: var(--color-tape-pink);
+}
+
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 16px;
+}

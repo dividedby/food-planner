@@ -10,6 +10,7 @@ export function ChoiceRadio({
   stickerId,
   defaultChecked,
   stickerOnly,
+  autoFocus,
 }: {
   name: string;
   value: string;
@@ -18,6 +19,7 @@ export function ChoiceRadio({
   defaultChecked?: boolean;
   /** The label is read out but not shown */
   stickerOnly?: boolean;
+  autoFocus?: boolean;
 }) {
   return (
     <label className={styles.choice} title={stickerOnly ? label : undefined}>
@@ -27,6 +29,7 @@ export function ChoiceRadio({
         name={name}
         value={value}
         defaultChecked={defaultChecked}
+        autoFocus={autoFocus}
       />
       <span className={styles.tile}>
         {stickerId && <MealSticker id={stickerId} size={38} />}

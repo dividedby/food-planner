@@ -1,15 +1,21 @@
-// Reads the New recipe form. Anything can be posted to a server action, so
-// every field is checked and capped here.
+// Reads the recipe forms. Anything can be posted to a server action, so every
+// field is checked and capped here.
 
-import type { saveRecipe } from "../db/recipes";
-import type { sources } from "../db/schema";
+import type { RecipeDraft, saveRecipe } from "../db/recipes";
+import type { ChangeEdit, sources } from "../db/schema";
 import { STICKERS, type StickerId } from "../stickers";
 import {
+  CHANGE_VALUES,
   FIELDS,
   isCategory,
+  isChangeKind,
+  isVerdict,
+  MAX,
   NONE_FIT,
+  SAME_STICKER,
   SOURCE_KINDS,
-  type Field,
+  type ChangeKind,
+  type Verdict,
 } from "./categories";
 import { suggestSticker } from "./sticker";
 
@@ -18,31 +24,64 @@ export type FormState = {
   values: Record<string, string>;
   /** The saved recipe that already has this address */
   existingId?: number;
+  /** What's wrong when it's no one field */
+  message?: string;
 };
 
 type Source = Pick<typeof sources.$inferSelect, "kind" | "name">;
 const isKind = (value: string): value is Source["kind"] =>
   Object.hasOwn(SOURCE_KINDS, value);
 
-export const MAX = {
-  title: 200,
-  sourceName: 100,
-  sourceDetail: 100,
-  url: 2000,
-  servings: 100,
-  minutes: 7 * 24 * 60,
-  ingredients: { lines: 200, length: 500 },
-  steps: { lines: 100, length: 2000 },
-};
+type Errors = Record<string, string>;
+type Refused = { ok: false; errors: Errors };
+
+function read(data: FormData, name: string) {
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
+}
 
 /** What was typed, to give back to the form. */
-export function formValues(data: FormData): Record<string, string> {
-  return Object.fromEntries(
-    FIELDS.map((name) => {
-      const value = data.get(name);
-      return [name, typeof value === "string" ? value : ""];
-    }),
-  );
+export function formValues(
+  data: FormData,
+  names: readonly string[] = FIELDS,
+): Record<string, string> {
+  return Object.fromEntries(names.map((name) => [name, read(data, name)]));
+}
+
+// Spaces, control characters, zero-width and filler characters, and the blank
+// Braille pattern.
+const UNSEEN = /[\s\p{Cc}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+/** Trimmed, and empty when there's nothing in it to see. */
+const visible = (value: string) =>
+  value.replace(UNSEEN, "") ? value.trim() : "";
+
+const oneLine = (value: string) => visible(value.replace(/[\r\n]+/g, " "));
+const linesOf = (value: string) =>
+  value
+    .split(/\r\n|\r|\n/)
+    .map(visible)
+    .filter(Boolean);
+
+function short(
+  errors: Errors,
+  field: string,
+  typed: string,
+  max: number,
+): string {
+  const value = visible(typed.replace(/\s+/g, " "));
+  if (value.length > max) errors[field] = `Keep it to ${max} characters.`;
+  return value;
+}
+
+function whole(errors: Errors, field: string, typed: string, max: number) {
+  const value = typed.trim();
+  if (!value) return undefined;
+  const number = /^\d{1,9}$/.test(value) ? Number(value) : 0;
+  if (number < 1 || number > max) {
+    errors[field] = `Use a whole number from 1 to ${max}.`;
+  }
+  return number;
 }
 
 function webAddress(value: string) {
@@ -54,52 +93,26 @@ function webAddress(value: string) {
   }
 }
 
-export function parseRecipeForm(
-  data: FormData,
-  usedSources: Source[] = [],
-):
-  | { ok: true; recipe: Parameters<typeof saveRecipe>[1] }
-  | { ok: false; errors: Record<string, string> } {
-  const values = formValues(data);
-  const errors: Record<string, string> = {};
-
-  const short = (name: "title" | "sourceName" | "sourceDetail") => {
-    const value = values[name].replace(/\s+/g, " ").trim();
-    if (value.length > MAX[name]) {
-      errors[name] = `Keep it to ${MAX[name]} characters.`;
-    }
-    return value;
-  };
-  const whole = (name: Field, max: number) => {
-    const value = values[name].trim();
-    if (!value) return undefined;
-    const number = /^\d{1,9}$/.test(value) ? Number(value) : 0;
-    if (number < 1 || number > max) {
-      errors[name] = `Use a whole number from 1 to ${max}.`;
-    }
-    return number;
-  };
-  const list = (name: "ingredients" | "steps") => {
-    const lines = values[name]
-      .split(/\r\n|\r|\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const max = MAX[name];
-    if (lines.length > max.lines) {
-      errors[name] = `Keep it to ${max.lines} lines.`;
-    } else if (lines.some((line) => line.length > max.length)) {
-      errors[name] = `Keep each line to ${max.length} characters.`;
-    }
-    return lines;
-  };
-
-  const title = short("title");
-  if (!title) errors.title = "Give it a title.";
-
+/** Where it's from. */
+function readSource(
+  errors: Errors,
+  values: Record<string, string>,
+  usedSources: Source[],
+) {
   const kind = values.sourceKind;
   if (kind && !isKind(kind)) errors.sourceKind = "Pick one of these.";
-  const sourceName = short("sourceName");
-  const sourceDetail = short("sourceDetail");
+  const sourceName = short(
+    errors,
+    "sourceName",
+    values.sourceName,
+    MAX.sourceName,
+  );
+  const sourceDetail = short(
+    errors,
+    "sourceDetail",
+    values.sourceDetail,
+    MAX.sourceDetail,
+  );
 
   const address = values.url.trim();
   const url = address ? webAddress(address) : null;
@@ -110,57 +123,298 @@ export function parseRecipeForm(
         : "Use a web address that starts with https:// or http://";
   }
 
-  const category = values.category;
-  if (category && !isCategory(category))
-    errors.category = "Pick from the list.";
-  const servings = whole("servings", MAX.servings);
-  const handsOnMinutes = whole("handsOnMinutes", MAX.minutes);
-  const totalMinutes = whole("totalMinutes", MAX.minutes);
-  const ingredients = list("ingredients");
-  const steps = list("steps");
-
-  const choice = values.sticker;
-  if (choice && choice !== NONE_FIT && !Object.hasOwn(STICKERS, choice)) {
-    errors.sticker = "Pick one of these.";
-  }
-
-  if (Object.keys(errors).length) return { ok: false, errors };
-
-  // A website needs no name of its own, and a name needs no kind.
+  // A website needs no name of its own.
   const name =
     sourceName ||
     (kind === "website" && url ? url.hostname.replace(/^www\./, "") : "");
-  const source = name
-    ? {
-        kind: isKind(kind)
-          ? kind
-          : (usedSources.find((used) => used.name === name)?.kind ??
-            (url ? "website" : "other")),
-        name,
-      }
-    : undefined;
+  const known = isKind(kind)
+    ? kind
+    : (usedSources.find((used) => used.name === name)?.kind ??
+      (url ? "website" : undefined));
+  if (name && !kind && !known) {
+    errors.sourceKind = "Say what kind of source that name is.";
+  }
+  if (isKind(kind) && !name && !errors.url) {
+    errors.sourceName = "Add a name to go with that, or pick No source.";
+  }
 
+  return {
+    source: name && known ? { kind: known, name } : undefined,
+    sourceDetail: sourceDetail || undefined,
+    url: url?.href,
+  };
+}
+
+/** The title and the facts under it. */
+function readFacts(errors: Errors, values: Record<string, string>) {
+  const title = short(errors, "title", values.title, MAX.title);
+  if (!title) errors.title = "Give it a title.";
+
+  const category = values.category;
+  if (category && !isCategory(category))
+    errors.category = "Pick from the list.";
+
+  const number = (name: string, max: number) =>
+    whole(errors, name, values[name], max);
+  return {
+    title,
+    category: category || undefined,
+    servings: number("servings", MAX.servings),
+    handsOnMinutes: number("handsOnMinutes", MAX.minutes),
+    totalMinutes: number("totalMinutes", MAX.minutes),
+  };
+}
+
+function checkSticker(errors: Errors, choice: string, also?: string) {
+  if (
+    choice &&
+    choice !== NONE_FIT &&
+    choice !== also &&
+    !Object.hasOwn(STICKERS, choice)
+  ) {
+    errors.sticker = "Pick one of these.";
+  }
+}
+
+function chooseSticker(
+  choice: string,
+  title: string,
+  ingredients: string[],
+  category?: string,
+) {
   const suggested = suggestSticker(title, ingredients, category);
   const picked =
     choice && choice !== NONE_FIT ? (choice as StickerId) : undefined;
+  return {
+    sticker: picked ?? suggested.sticker,
+    stickerMissing: choice === NONE_FIT || (!picked && suggested.missing),
+  };
+}
+
+export function parseRecipeForm(
+  data: FormData,
+  usedSources: Source[] = [],
+): { ok: true; recipe: Parameters<typeof saveRecipe>[1] } | Refused {
+  const values = formValues(data);
+  const errors: Errors = {};
+
+  const { source, sourceDetail, url } = readSource(errors, values, usedSources);
+  const { title, ...facts } = readFacts(errors, values);
+
+  const list = (name: "ingredients" | "steps") => {
+    const lines = linesOf(values[name]);
+    const max = MAX[name];
+    if (lines.length > max.lines) {
+      errors[name] = `Keep it to ${max.lines} lines.`;
+    } else if (lines.some((line) => line.length > max.length)) {
+      errors[name] = `Keep each line to ${max.length} characters.`;
+    }
+    return lines;
+  };
+  const ingredients = list("ingredients");
+  const steps = list("steps");
+  checkSticker(errors, values.sticker);
+
+  if (Object.keys(errors).length) return { ok: false, errors };
 
   return {
     ok: true,
     recipe: {
       title,
       source,
-      sourceDetail: sourceDetail || undefined,
-      url: url?.href,
-      sticker: picked ?? suggested.sticker,
-      stickerMissing: choice === NONE_FIT || (!picked && suggested.missing),
+      sourceDetail,
+      url,
+      ...chooseSticker(values.sticker, title, ingredients, facts.category),
       original: {
-        category: category || undefined,
-        servings,
-        handsOnMinutes,
-        totalMinutes,
+        ...facts,
         ingredients: ingredients.map((text) => ({ text })),
         steps: steps.map((text) => ({ text })),
       },
     },
   };
+}
+
+/** The Edit details form, for a recipe as it's saved now. */
+export function parseDetailsForm(
+  data: FormData,
+  usedSources: Source[],
+  recipe: { title: string; ingredients: string[]; category?: string },
+) {
+  const values = formValues(data);
+  const errors: Errors = {};
+  const { source, sourceDetail, url } = readSource(errors, values, usedSources);
+  checkSticker(errors, values.sticker, SAME_STICKER);
+
+  if (Object.keys(errors).length) return { ok: false as const, errors };
+
+  return {
+    ok: true as const,
+    details: {
+      source,
+      sourceDetail: sourceDetail ?? null,
+      url: url ?? null,
+      ...(values.sticker !== SAME_STICKER &&
+        chooseSticker(
+          values.sticker,
+          recipe.title,
+          recipe.ingredients,
+          recipe.category,
+        )),
+    },
+  };
+}
+
+/** A line on Fix a mistake. A new one has no id yet. */
+export type Row = { id: string; text: string };
+export type FixDraft = {
+  values: Record<string, string>;
+  ingredients: Row[];
+  steps: Row[];
+};
+
+const FACTS = [
+  "title",
+  "category",
+  "servings",
+  "handsOnMinutes",
+  "totalMinutes",
+];
+
+/** What's on the Fix a mistake form. Empty "add a line" boxes are left out. */
+export function fixDraft(data: FormData): FixDraft {
+  const rows = (name: "ingredient" | "step") => {
+    const texts = data.getAll(`${name}Text`);
+    return data.getAll(`${name}Id`).flatMap((id, i) => {
+      const text = texts[i];
+      if (typeof id !== "string" || typeof text !== "string") return [];
+      // An emptied line stays in view, so it's clear it will be removed.
+      return id
+        ? [{ id, text: text.replace(/[\r\n]+/g, " ") }]
+        : linesOf(text).map((line) => ({ id, text: line }));
+    });
+  };
+  return {
+    values: formValues(data, FACTS),
+    ingredients: rows("ingredient"),
+    steps: rows("step"),
+  };
+}
+
+export function parseFixForm(
+  draft: FixDraft,
+):
+  { ok: true; correction: { title: string; original: RecipeDraft } } | Refused {
+  const errors: Errors = {};
+  const { title, ...facts } = readFacts(errors, draft.values);
+
+  // Clearing a line removes it.
+  const list = (name: "ingredients" | "steps", field: string) => {
+    const max = MAX[name];
+    const lines = draft[name].flatMap(({ id, text }, i) => {
+      const line = visible(text);
+      if (line.length > max.length) {
+        errors[`${field}-${i}`] = `Keep it to ${max.length} characters.`;
+      }
+      return line ? [{ ...(id && { id }), text: line }] : [];
+    });
+    if (lines.length > max.lines) {
+      errors[name] = `Keep it to ${max.lines} lines.`;
+    }
+    return lines;
+  };
+  const ingredients = list("ingredients", "ingredient");
+  const steps = list("steps", "step");
+
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    correction: { title, original: { ...facts, ingredients, steps } },
+  };
+}
+
+/** The Change it form: one edit, or a note, and what we thought of it. */
+export function parseChangeForm(
+  data: FormData,
+): { ok: true; edit?: ChangeEdit; note?: string; verdict: Verdict } | Refused {
+  const what = read(data, "what");
+  const values = formValues(data, CHANGE_VALUES);
+  const errors: Errors = {};
+  if (!isChangeKind(what)) return { ok: false, errors: { what: "Pick one." } };
+
+  const { verdict } = values;
+  if (!isVerdict(verdict)) errors.verdict = "Keep it, or not again?";
+
+  const edit = what === "note" ? undefined : readEdit(errors, what, values);
+  let note: string | undefined;
+  if (what === "note") {
+    note = visible(values.note);
+    if (!note) errors.note = "Write the note.";
+    else if (note.length > MAX.note) {
+      errors.note = `Keep it to ${MAX.note} characters.`;
+    }
+  }
+
+  if (Object.keys(errors).length || !isVerdict(verdict)) {
+    return { ok: false, errors };
+  }
+  return { ok: true, edit, note, verdict };
+}
+
+function readEdit(
+  errors: Errors,
+  what: Exclude<ChangeKind, "note">,
+  values: Record<string, string>,
+): ChangeEdit {
+  const line = () => {
+    if (!values.line) errors.line = "Pick one.";
+    return values.line;
+  };
+  const text = (list: "ingredients" | "steps") => {
+    const value = oneLine(values.text);
+    const { length } = MAX[list];
+    if (!value) errors.text = "Write what it is now.";
+    else if (value.length > length) {
+      errors.text = `Keep it to ${length} characters.`;
+    }
+    return value;
+  };
+  const set = (value: string | number | undefined, missing: string) => {
+    if (!value && !errors.value) errors.value = missing;
+    return { op: "set" as const, field: what as "title", value: value! };
+  };
+
+  switch (what) {
+    case "add-ingredient":
+      return { op: what, text: text("ingredients") };
+    case "replace-ingredient":
+      return { op: what, line: line(), text: text("ingredients") };
+    case "remove-ingredient":
+      return { op: what, line: line() };
+    case "add-step":
+      return { op: what, text: text("steps") };
+    case "replace-step":
+      return { op: what, step: line(), text: text("steps") };
+    case "remove-step":
+      return { op: what, step: line() };
+    case "title":
+      return set(
+        short(errors, "value", values.value, MAX.title),
+        "Give it a title.",
+      );
+    case "category":
+      return set(
+        isCategory(values.value) ? values.value : undefined,
+        "Pick from the list.",
+      );
+    case "servings":
+      return set(
+        whole(errors, "value", values.value, MAX.servings),
+        "How many?",
+      );
+    default:
+      return set(
+        whole(errors, "value", values.value, MAX.minutes),
+        "How many minutes?",
+      );
+  }
 }
