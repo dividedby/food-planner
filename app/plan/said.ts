@@ -1,7 +1,9 @@
 // The words for a planned night, on the Week and on its own page.
 
+import { badgeName } from "@/lib/badges";
 import type { getNight } from "@/lib/db/nights";
 import type { RecipeRow } from "@/lib/recipes/browse";
+import { isLong } from "@/lib/start-by";
 import type { StickerId } from "@/lib/stickers";
 import { weekdayName } from "@/lib/week";
 
@@ -28,10 +30,31 @@ export function plannedMeal(
   }
 }
 
-/** What's said on the Week after a save, from the night as it is now. */
-export function savedWords(night: Night, recipe: RecipeRow | undefined) {
+/**
+ * How long the planned dinner takes, when it's a long one that's still to be
+ * cooked. `recipe` is as for `plannedMeal`.
+ */
+export function longDinner(
+  night: Night,
+  recipe: RecipeRow | undefined,
+  today: string,
+) {
+  if (night?.plannedKind !== "dinner" || night.actualKind) return;
+  if (night.date >= today && isLong(recipe?.totalMinutes)) {
+    return recipe.totalMinutes;
+  }
+}
+
+/**
+ * What's said on the Week after a save, from the night as it is now. `day` is
+ * what to call it.
+ */
+export function savedWords(
+  night: Night,
+  recipe: RecipeRow | undefined,
+  day = night && weekdayName(night.date),
+) {
   if (!night) return;
-  const day = weekdayName(night.date);
   const meal = plannedMeal(night, recipe);
   if (!meal) return `${day} is open again.`;
   const name =
@@ -39,8 +62,36 @@ export function savedWords(night: Night, recipe: RecipeRow | undefined) {
   return `${day}: ${name}.`;
 }
 
+/** Why a move saved nothing, from the address. */
+export function unmovedWords(did: string | string[] | undefined) {
+  if (did === "move-stale") {
+    return "These nights changed since this page was opened, so nothing was moved. This is the latest.";
+  }
+  if (did === "move-fixed") {
+    return "One of those nights can’t be changed, so nothing was moved.";
+  }
+}
+
+/** What a night's page says was done, from its address and the night now. */
+export function nightWords(
+  did: string | string[] | undefined,
+  date: string,
+  night: Night,
+) {
+  if (did === "lock") {
+    return night?.locked
+      ? "Locked. It stays as it is until you unlock it."
+      : "Unlocked.";
+  }
+  if (did === "special") {
+    const badge = night?.badge ? badgeName(night.badge) : "not special";
+    return `${weekdayName(date)}: ${badge}.`;
+  }
+  return unmovedWords(did) ?? refusedWords(did);
+}
+
 /** Why the night's page saved nothing, from its address. */
-export function refusedWords(did: string | string[] | undefined) {
+function refusedWords(did: string | string[] | undefined) {
   if (did === "stale") {
     return "This night changed since this page was opened, so nothing was saved. This is the latest.";
   }

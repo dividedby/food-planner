@@ -6,28 +6,34 @@ import list from "@/app/recipes/recipes.module.css";
 import { Done } from "@/app/settings/food-rules/Done";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
-import { NightCard } from "@/components/NightCard";
 import { getDb } from "@/lib/db/client";
-import { listNights } from "@/lib/db/nights";
+import { getHousehold } from "@/lib/db/household";
+import { getNight, listNights, planWas } from "@/lib/db/nights";
 import { listRecipes } from "@/lib/db/recipes";
+import { startBy, timeWords } from "@/lib/start-by";
 import { today } from "@/lib/today";
 import {
+  canChange,
   cardDay,
   isPlanDay,
   rangeLabel,
+  longDay,
   readWeek,
+  weekdayName,
   weekDays,
   weeksBeside,
   weekTitle,
 } from "@/lib/week";
+import { movePlan } from "./actions";
+import { Nights } from "./Nights";
 import styles from "./plan.module.css";
-import { plannedMeal, savedWords } from "./said";
+import { longDinner, plannedMeal, savedWords, unmovedWords } from "./said";
 
 export const metadata: Metadata = { title: "Plan" };
 
 export default async function Week({ searchParams }: PageProps<"/plan">) {
   await connection();
-  const { week, saved } = await searchParams;
+  const { week, saved, from, did, at } = await searchParams;
   const now = today();
   const monday = readWeek(week, now);
   const days = weekDays(monday);
@@ -38,29 +44,52 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
   const nights = new Map(
     listNights(db, days[0], days[6]).map((night) => [night.date, night]),
   );
+  // Only a night in the week shown is spoken of.
+  const told = days.find((date) => date === saved);
+  // The night a move left, which can be in another week.
+  const left =
+    told && typeof from === "string" && isPlanDay(from) && from !== told
+      ? getNight(db, from)
+      : undefined;
   const recipes = new Map(
     listRecipes(
       db,
       undefined,
-      [...nights.values()].flatMap((night) => night.plannedRecipeId ?? []),
+      [...nights.values(), ...(left ? [left] : [])].flatMap(
+        (night) => night.plannedRecipeId ?? [],
+      ),
     ).map((recipe) => [recipe.id, recipe]),
   );
-  const recipeOn = (date: string) => {
-    const id = nights.get(date)?.plannedRecipeId;
-    return id ? recipes.get(id) : undefined;
-  };
-  // Only a night in the week shown is spoken of.
-  const told = days.find((date) => date === saved);
+  const recipeFor = (night: ReturnType<typeof getNight>) =>
+    night?.plannedRecipeId ? recipes.get(night.plannedRecipeId) : undefined;
+  const recipeOn = (date: string) => recipeFor(nights.get(date));
+  const { dinnerTime } = getHousehold(db);
+
+  const words =
+    unmovedWords(did) ??
+    [
+      told && savedWords(nights.get(told), recipeOn(told)),
+      left &&
+        savedWords(
+          left,
+          recipeFor(left),
+          days.includes(left.date)
+            ? weekdayName(left.date)
+            : longDay(left.date, now),
+        ),
+    ]
+      .filter(Boolean)
+      .join(" ");
 
   return (
     <>
       <FarmHeader scene="hills" title={title} animal="cow" />
       <main className={list.page}>
         <Done
-          of={`${told} ${JSON.stringify(told && nights.get(told))}`}
+          of={`${did} ${at} ${told} ${JSON.stringify(told && nights.get(told))}`}
           className={kitchen.done}
         >
-          {told && savedWords(nights.get(told), recipeOn(told))}
+          {words}
         </Done>
         <nav className={styles.weeks} aria-label="Weeks">
           {before ? (
@@ -84,29 +113,52 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
             Back to this week
           </Link>
         )}
-        <ul className={styles.nights}>
-          {days.map((date) => {
-            const meal = plannedMeal(nights.get(date), recipeOn(date));
+        <Nights
+          key={monday}
+          move={movePlan}
+          nights={days.map((date) => {
+            const night = nights.get(date);
+            const recipe = recipeOn(date);
+            const meal = plannedMeal(night, recipe);
             const past = date < now;
             const open = !meal;
             // The first and last weeks run past the days that can be planned.
             const linked = isPlanDay(date) && !(open && past);
-            return (
-              <li key={date}>
-                <NightCard
-                  day={cardDay(date)}
-                  stickerId={meal?.stickerId}
-                  name={
-                    meal?.name ?? (linked ? "Pick a dinner" : "Nothing planned")
-                  }
-                  warning={meal && recipeOn(date)?.warning}
-                  tonight={date === now}
-                  href={linked ? `/plan/${date}` : undefined}
-                />
-              </li>
-            );
+            const total = longDinner(night, recipe, now);
+            return {
+              date,
+              weekday: weekdayName(date),
+              was: isPlanDay(date) ? planWas(db, date) : "open",
+              planned: !open,
+              fixed: !canChange(date, night, now),
+              card: {
+                day: cardDay(date),
+                stickerId: meal?.stickerId,
+                name:
+                  meal?.name ??
+                  (linked && !night?.locked
+                    ? "Pick a dinner"
+                    : "Nothing planned"),
+                warning: meal && recipe?.warning,
+                tonight: date === now,
+                href: linked ? `/plan/${date}` : undefined,
+                locked: night?.locked,
+                badge: night?.badge ?? undefined,
+                startBy: dinnerTime
+                  ? startBy(date, dinnerTime, total)
+                  : undefined,
+              },
+            };
           })}
-        </ul>
+        />
+        <Link
+          href="/settings/dinner-time"
+          className={`${list.link} ${styles.dinner}`}
+        >
+          {dinnerTime
+            ? `Dinner is at ${timeWords(dinnerTime)}`
+            : "Set a dinner time"}
+        </Link>
       </main>
       <BottomNav current="plan" />
     </>

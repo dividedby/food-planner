@@ -197,6 +197,34 @@ export function changePlan(
   });
 }
 
+/**
+ * Moves a night's plan to another night, or swaps the two, for a page that
+ * showed both. Nights already left that way count as saved, so a double tap
+ * never swaps back.
+ */
+export function moveNight(
+  db: Db,
+  from: { date: string; was: string },
+  to: { date: string; was: string },
+  today: string,
+): "saved" | "stale" | "fixed" {
+  return db.transaction((tx) => {
+    const fromNow = planWas(tx, from.date);
+    const toNow = planWas(tx, to.date);
+    const movable = from.date !== to.date && from.was !== "open";
+    if (movable && fromNow === to.was && toNow === from.was) return "saved";
+    if (fromNow !== from.was || toNow !== to.was) return "stale";
+
+    const fixed = (date: string) => {
+      const night = getNight(tx, date);
+      return date < today || night?.locked || night?.actualKind;
+    };
+    if (!movable || fixed(from.date) || fixed(to.date)) return "fixed";
+    swapNights(tx, from.date, to.date);
+    return "saved";
+  });
+}
+
 /** "Cooked it": keeps this night's own copy of the meal. The plan stays. */
 export function cookedIt(db: Db, date: string, recipeId: number) {
   db.transaction((tx) => {

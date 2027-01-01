@@ -11,7 +11,7 @@ const LAST = "2100-12-31";
 export const isPlanDay = (text: string) =>
   isDay(text) && text >= FIRST && text <= LAST;
 
-function addDays(day: string, days: number) {
+export function addDays(day: string, days: number) {
   return new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
 }
 
@@ -22,6 +22,21 @@ export function mondayOf(day: string) {
 /** Monday to Sunday. */
 export const weekDays = (monday: string) =>
   Array.from({ length: 7 }, (_, n) => addDays(monday, n));
+
+/** The days of this day's week and the next that can be planned. */
+export function moveDays(day: string) {
+  const monday = mondayOf(day);
+  return [...weekDays(monday), ...weekDays(addDays(monday, 7))].filter(
+    isPlanDay,
+  );
+}
+
+/** Whether a night's plan can be changed or moved. */
+export const canChange = (
+  day: string,
+  night: { locked: boolean; actualKind: string | null } | undefined,
+  today: string,
+) => isPlanDay(day) && day >= today && !night?.locked && !night?.actualKind;
 
 /** The Monday of the week `?week=` asks for, or of this one. */
 export function readWeek(value: string | string[] | undefined, today: string) {

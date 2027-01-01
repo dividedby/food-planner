@@ -9,16 +9,16 @@ import warnings from "@/app/recipes/warnings.module.css";
 import card from "@/components/NightCard.module.css";
 import { CHOICES } from "@/lib/allergy/choices";
 import { notChecked } from "@/lib/allergy/words";
-import { addFoodRule, setGear } from "@/lib/db/household";
+import { addFoodRule, setGear, setHousehold } from "@/lib/db/household";
 import { stockItem } from "@/lib/db/kitchen";
-import { planNight, recordActual, setLocked } from "@/lib/db/nights";
+import { planNight, recordActual, setBadge, setLocked } from "@/lib/db/nights";
 import {
   addChange,
   deleteRecipe,
   listRecipes,
   saveRecipe,
 } from "@/lib/db/recipes";
-import { foodRules } from "@/lib/db/schema";
+import { foodRules, nights } from "@/lib/db/schema";
 import { NOW, testDb } from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -57,13 +57,18 @@ const night = async (date: string, query: Query = {}) =>
 /** The text on the page, one piece for each run between tags. */
 const pieces = (html: string) => html.split(/<[^>]*>/).filter(Boolean);
 const text = (html: string) => pieces(html).join(" ").replace(/\s+/g, " ");
+/** The Move to buttons, as the words on each. */
+const targets = (html: string) =>
+  [...html.matchAll(/<button[^>]*name="to"[^>]*>(.*?)<\/button>/g)].map(
+    ([, inside]) => text(inside),
+  );
 /** The Week's seven cards. */
 const cards = (html: string) =>
   [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, card]) => card);
 
 function save(
   title: string,
-  { ingredients = ["2 slices bread"], category = "" } = {},
+  { ingredients = ["2 slices bread"], category = "", totalMinutes = 0 } = {},
 ) {
   return saveRecipe(
     db(),
@@ -72,6 +77,7 @@ function save(
       sticker: "bread",
       original: {
         ...(category && { category }),
+        ...(totalMinutes && { totalMinutes }),
         ingredients: ingredients.map((line) => ({ text: line })),
         steps: [],
       },
@@ -252,6 +258,19 @@ describe("late in the evening, US Central", () => {
     expect(text(seventh)).not.toContain("Tonight");
   });
 
+  it("still moves, locks, marks and times the 6th", async () => {
+    plan(TODAY, save("Comet Stew", { totalMinutes: 210 }));
+    setHousehold(db(), { dinnerTime: "18:30" });
+
+    const html = await night(TODAY);
+
+    expect(html).toContain("Move to another night");
+    expect(html).toContain("Lock this night");
+    expect(html).toContain("Special night");
+    expect(targets(html)[0]).toBe("Thursday, January 7 Open");
+    expect(text(html)).toContain("Start by 3:00");
+  });
+
   it("still offers to plan the 6th", async () => {
     const html = await night(TODAY);
 
@@ -414,12 +433,6 @@ describe("a night's page", () => {
   it.each([
     ["passed", PAST, () => {}, "This night has passed."],
     [
-      "locked",
-      LATER,
-      () => setLocked(db(), LATER, true),
-      "This night is locked.",
-    ],
-    [
       "recorded",
       TODAY,
       () => recordActual(db(), TODAY, { kind: "ate-out" }),
@@ -486,8 +499,239 @@ describe("a night's page", () => {
 
     const html = (await week()) + (await night(TODAY));
 
-    expect(html).not.toMatch(
-      /Move|Swap|Lock|Month|Cooked it|How did|Draft|Start by|Rate|draggable/,
+    expect(html).not.toMatch(/Month|Cooked it|How did|Draft|Rate/);
+  });
+});
+
+describe("moving", () => {
+  it("is offered for anything planned, and not an open night", async () => {
+    expect(await night(LATER)).not.toContain("Move to another night");
+
+    planNight(db(), LATER, { kind: "eating-out" });
+
+    expect(await night(LATER)).toContain("Move to another night");
+  });
+
+  it("lists this week and the next from today, without fixed nights", async () => {
+    plan(LATER, save("Comet Stew"));
+    planNight(db(), "2027-01-08", { kind: "leftovers" });
+    setLocked(db(), "2027-01-09", true);
+    recordActual(db(), "2027-01-10", { kind: "ate-out" });
+
+    const html = await night(LATER);
+    const offered = targets(html);
+
+    expect(offered.slice(0, 3)).toEqual([
+      "Wednesday, January 6 Open",
+      "Friday, January 8 Swap with Leftovers",
+      "Monday, January 11 Open",
+    ]);
+    // Two this week and all seven of the next.
+    expect(offered).toHaveLength(9);
+    expect(offered.at(-1)).toBe("Sunday, January 17 Open");
+    expect(html).toContain('value="2027-01-08 leftovers"');
+  });
+
+  it("says when there's nowhere to go", async () => {
+    // The last night that can be planned, with the rest of its week locked.
+    planNight(db(), "2100-12-31", { kind: "leftovers" });
+    for (const day of [27, 28, 29, 30]) {
+      setLocked(db(), `2100-12-${day}`, true);
+    }
+    vi.setSystemTime(new Date("2100-12-31T18:00:00Z"));
+
+    expect(text(await night("2100-12-31"))).toContain(
+      "There’s no night to move it to.",
     );
   });
+
+  it("says what moved, naming a night in another week by date", async () => {
+    plan(LATER, save("Comet Stew"));
+    planNight(db(), "2027-01-08", { kind: "leftovers" });
+    planNight(db(), "2027-01-14", { kind: "eating-out" });
+
+    const said = async (query: Query) => pieces(await week(query));
+
+    expect(await said({ saved: LATER, from: "2027-01-08" })).toContain(
+      "Thursday: Comet Stew. Friday: leftovers.",
+    );
+    expect(await said({ saved: LATER, from: TODAY })).toContain(
+      "Thursday: Comet Stew.",
+    );
+    expect(
+      await said({ week: "2027-01-14", saved: "2027-01-14", from: LATER }),
+    ).toContain("Thursday: eating out. Thursday, January 7: Comet Stew.");
+  });
+
+  it("says a night that was left is open", async () => {
+    planNight(db(), LATER, { kind: "leftovers" });
+    db().insert(nights).values({ date: TODAY }).run();
+
+    expect(pieces(await week({ saved: LATER, from: TODAY }))).toContain(
+      "Thursday: leftovers. Wednesday is open again.",
+    );
+  });
+
+  it.each([
+    ["move-stale", "These nights changed since this page was opened"],
+    ["move-fixed", "One of those nights can’t be changed"],
+  ])("says why nothing moved: %s", async (did, words) => {
+    expect(text(await night(LATER, { did }))).toContain(words);
+    expect(text(await week({ did }))).toContain(words);
+  });
+
+  it("puts a grip only on cards that can be picked up", async () => {
+    const id = save("Moon Toast");
+    for (const date of [PAST, TODAY, LATER]) plan(date, id);
+    setLocked(db(), LATER, true);
+
+    const grips = cards(await week()).map((card) => card.includes("data-grip"));
+
+    expect(grips).toEqual([false, false, true, false, false, false, false]);
+  });
+});
+
+describe("a locked night", () => {
+  it.each([
+    ["planned", () => plan(LATER, save("Moon Toast")), "Moon Toast"],
+    ["open", () => {}, "Nothing planned"],
+  ])("when %s, offers only to unlock or mark it", async (_, fill, shown) => {
+    fill();
+    setLocked(db(), LATER, true);
+
+    const html = await night(LATER);
+    const [, , , later] = cards(await week());
+
+    expect(pieces(html)).toContain("This night is locked.");
+    expect(html).toContain("Unlock this night");
+    expect(html).toContain("Special night");
+    expect(html).not.toMatch(/name="(kind|recipe|to|was)"/);
+    expect(text(later)).toContain(shown);
+    expect(later).toContain('aria-label="Locked"');
+    expect(later).toContain(`href="/plan/${LATER}"`);
+  });
+
+  it.each([
+    ["lock", true, "Locked. It stays as it is until you unlock it."],
+    ["lock", false, "Unlocked."],
+  ])("says what was done: %s %s", async (did, locked, words) => {
+    setLocked(db(), LATER, locked);
+
+    expect(pieces(await night(LATER, { did }))).toContain(words);
+  });
+
+  it("can't be locked or marked once past or recorded", async () => {
+    recordActual(db(), TODAY, { kind: "ate-out" });
+
+    for (const html of [await night(PAST), await night(TODAY)]) {
+      expect(html).not.toContain("Lock this night");
+      expect(html).not.toContain("Special night");
+    }
+  });
+});
+
+describe("special nights", () => {
+  it("offers each badge, with the one it has pressed", async () => {
+    const plain = await night(LATER);
+
+    expect(plain).toContain("<details><summary");
+    expect(plain.match(/name="badge"/g)).toHaveLength(8);
+    expect(plain).not.toContain("Not special");
+    expect(plain).not.toContain("busy-night");
+
+    setBadge(db(), LATER, "game-day");
+    const marked = await night(LATER);
+
+    expect(marked).toContain('<details open="">');
+    expect(marked).toMatch(/value="game-day"[^>]*aria-pressed="true"/);
+    expect(marked.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(marked).toContain("Not special");
+  });
+
+  it("shows the badge on the card and the page, past ones too", async () => {
+    setBadge(db(), PAST, "date-night");
+    setBadge(db(), LATER, "busy-night");
+
+    const [, past, , later] = cards(await week());
+
+    expect(past).toContain('aria-label="Date night"');
+    // Not offered, so named from its id.
+    expect(later).toContain('aria-label="Busy night"');
+    expect(await night(PAST)).toContain('aria-label="Date night"');
+    expect(await night(PAST)).not.toContain("Special night");
+  });
+
+  it("says what was done", async () => {
+    setBadge(db(), LATER, "date-night");
+    const said = async () => pieces(await night(LATER, { did: "special" }));
+
+    expect(await said()).toContain("Thursday: Date night.");
+    setBadge(db(), LATER, null);
+    expect(await said()).toContain("Thursday: not special.");
+  });
+});
+
+describe("start by", () => {
+  const LINK = "Set a dinner time to see when to start";
+
+  it("is on the card and the page of a long dinner", async () => {
+    plan(LATER, save("Comet Stew", { totalMinutes: 210 }));
+    setHousehold(db(), { dinnerTime: "18:30" });
+
+    const [, , , later] = cards(await week());
+
+    expect(text(later)).toContain("Start by 3:00");
+    expect(pieces(await night(LATER))).toContain("Start by 3:00");
+    expect(await night(LATER)).not.toContain(LINK);
+    expect(text(await week())).toContain("Dinner is at 6:30");
+    expect(await week()).toContain('href="/settings/dinner-time"');
+  });
+
+  it("goes by our version's total time", async () => {
+    const id = save("Comet Stew", { totalMinutes: 30 });
+    plan(LATER, id);
+    setHousehold(db(), { dinnerTime: "18:30" });
+    addChange(
+      db(),
+      {
+        recipeId: id,
+        edit: { op: "set", field: "totalMinutes", value: 90 },
+        verdict: "keep",
+      },
+      NOW,
+    );
+
+    expect(text(await week())).toContain("Start by 5:00");
+  });
+
+  it("asks for a dinner time when there's none", async () => {
+    plan(LATER, save("Comet Stew", { totalMinutes: 210 }));
+
+    expect(text(await week())).toContain("Set a dinner time");
+    expect(await week()).not.toContain("Start by");
+    expect(await night(LATER)).toContain(LINK);
+  });
+
+  it.each([
+    ["past", PAST, 210, () => {}],
+    ["not long", LATER, 60, () => {}],
+    ["without a total time", LATER, 0, () => {}],
+    [
+      "recorded",
+      TODAY,
+      210,
+      () => recordActual(db(), TODAY, { kind: "ate-out" }),
+    ],
+  ])(
+    "is nothing for a dinner that's %s",
+    async (_, date, totalMinutes, fix) => {
+      plan(date, save("Comet Stew", { totalMinutes }));
+      fix();
+
+      expect(await night(date)).not.toContain(LINK);
+      setHousehold(db(), { dinnerTime: "18:30" });
+      expect(await week()).not.toContain("Start by");
+      expect(await night(date)).not.toContain("Start by");
+    },
+  );
 });

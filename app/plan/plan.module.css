@@ -43,6 +43,38 @@
   list-style: none;
 }
 
+.nights > li {
+  position: relative;
+  display: grid;
+}
+
+.card {
+  display: grid;
+}
+
+/* Over its neighbors while it's carried */
+.nights > .held {
+  z-index: 1;
+}
+
+/* The card under the one carried keeps its room, and the DropSlot fills it */
+.under > .card {
+  visibility: hidden;
+}
+
+/* Over the card carried too, or that would hide where it lands */
+.nights > .under {
+  z-index: 2;
+}
+
+.slot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  border-radius: 12px;
+  background: var(--color-page);
+}
+
 /* A night */
 .title {
   font-size: 23px;
@@ -70,4 +102,50 @@ div.planned {
   border: 0;
   background: none;
   text-align: left;
+}
+
+/* Dinner time, said quietly under the week. Over the link's own color. */
+a.dinner {
+  justify-self: center;
+  color: var(--color-quiet-ink);
+}
+
+.startBy {
+  font-weight: 700;
+}
+
+/* A night's badge beside its day */
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 2px 0 9px;
+}
+
+/* A night to move to, over the padding its outlined button has */
+button.target {
+  display: grid;
+  justify-items: start;
+  width: 100%;
+  padding-block: 6px;
+  text-align: left;
+}
+
+.target small {
+  font: 400 13px/1.35 var(--font-body);
+}
+
+/* Two or more in a row */
+.badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(45%, 5.5em), 1fr));
+  gap: 6px;
+  padding-bottom: 6px;
 }
