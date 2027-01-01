@@ -180,6 +180,88 @@ describe("addRecipe, typed", () => {
   });
 });
 
+describe("addRecipe, with a size of our own", () => {
+  const TOAST = { title: "Moon Toast", servings: "6" };
+  const idOf = (to?: string) => Number(to!.split("/")[2]);
+
+  it("saves the Original as written and the size as a kept change", async () => {
+    const ingredients = "3 cups moon water";
+
+    const { to } = await create({ ...TOAST, ingredients, makeFor: "2" });
+
+    const id = idOf(to);
+    expect(recipe(id).original).toMatchObject({
+      servings: 6,
+      ingredients: [{ text: ingredients }],
+    });
+    expect(getChanges(db(), id)).toMatchObject([
+      { edit: { op: "scale", servings: 2 }, verdict: "keep" },
+    ]);
+  });
+
+  it.each([
+    ["As written", { ...TOAST, makeFor: "" }],
+    ["what it already serves", { ...TOAST, servings: "4", makeFor: "4" }],
+  ])("saves no change for %s", async (_, fields) => {
+    const { to } = await create(fields);
+
+    expect(getChanges(db(), idOf(to))).toEqual([]);
+  });
+
+  it("saves the size once, however often it's sent", async () => {
+    const fields = { ...TOAST, makeFor: "2", token: randomUUID() };
+
+    const { to } = await create(fields);
+    await create(fields);
+
+    expect(listRecipes(db())).toHaveLength(1);
+    expect(getChanges(db(), idOf(to))).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      "with no servings",
+      { servings: "", makeFor: "3" },
+      "servings",
+      "Say how many it serves, so Picnic can work out the amounts for 3. Or pick As written.",
+    ],
+    [
+      "with servings that aren't a number",
+      { servings: "lots", makeFor: "3" },
+      "servings",
+      "Use a whole number from 1 to 100.",
+    ],
+    [
+      "for a size not offered",
+      { servings: "6", makeFor: "7" },
+      "makeFor",
+      "Pick one of these.",
+    ],
+  ])("refuses a save %s, keeping the answer", async (_, typed, field, why) => {
+    const { state } = await create({ ...TOAST, ...typed });
+
+    expect(state).toMatchObject({ values: typed, errors: { [field]: why } });
+    expect(listRecipes(db())).toHaveLength(0);
+  });
+
+  it("is asked the same way on the check screen", async () => {
+    serve(SOUP);
+    const state = await go(LINK);
+
+    const refused = await send(state, { servings: "", makeFor: "2" });
+    const saved = await send(state, { makeFor: "2" });
+
+    expect(refused.state).toMatchObject({
+      view: "check",
+      values: { makeFor: "2" },
+    });
+    expect(refused.state!.errors).toHaveProperty("servings");
+    expect(getChanges(db(), idOf(saved.to))).toMatchObject([
+      { edit: { op: "scale", servings: 2 } },
+    ]);
+  });
+});
+
 const LINK = "https://moonkitchen.example/soup";
 
 /** The page at `finalUrl` holds this made-up recipe. */
@@ -299,11 +381,12 @@ describe("addRecipe, from a link", () => {
       const state = await failed();
       serve(SOUP);
 
-      const { state: read } = await retry(state, { title: "Our Soup" });
+      const typed = { title: "Our Soup", makeFor: "2" };
+      const { state: read } = await retry(state, typed);
 
       expect(read).toMatchObject({
         view: "check",
-        values: { title: "Our Soup", servings: "4", url: LINK },
+        values: { ...typed, servings: "4", url: LINK },
       });
     });
 
@@ -561,6 +644,49 @@ describe("changing a recipe", () => {
     data.set("at", "6");
     await run(addRecipeChange(id, EMPTY, data));
     expect(getChanges(db(), id)).toHaveLength(2);
+  });
+
+  it("keeps a new size of ours, leaving every line", async () => {
+    const id = saveToast(db());
+
+    await run(
+      addRecipeChange(
+        id,
+        EMPTY,
+        change(id, { what: "scale", value: "4", picked: "" }),
+      ),
+    );
+
+    expect(getChanges(db(), id)).toMatchObject([
+      { edit: { op: "scale", servings: 4 }, verdict: "keep" },
+    ]);
+    expect(ours(id)).toEqual(["2 slices bread", "1 moon pear"]);
+  });
+
+  it.each(["", "0", "25", "four"])(
+    "saves no size of ours for %j",
+    async (value) => {
+      const id = saveToast(db());
+
+      const { state } = await run(
+        addRecipeChange(id, EMPTY, change(id, { what: "scale", value })),
+      );
+
+      expect(state!.errors).toHaveProperty("value");
+      expect(getChanges(db(), id)).toEqual([]);
+    },
+  );
+
+  it("saves no size for a recipe with no servings number", async () => {
+    const { to } = await create({ title: "Moon Jam" });
+    const id = Number(to!.split("/")[2]);
+
+    const { state } = await run(
+      addRecipeChange(id, EMPTY, change(id, { what: "scale", value: "4" })),
+    );
+
+    expect(state!.errors.value).toContain("doesn’t say how many it serves");
+    expect(getChanges(db(), id)).toEqual([]);
   });
 
   it("goes back when switched to Not again", async () => {

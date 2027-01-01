@@ -134,7 +134,10 @@ export function ChangeForm({
             {what === "title" &&
               fields.text("value", "New title", { maxLength: MAX.title })}
             {what === "category" && fields.category("value", "Category")}
-            {what === "servings" && fields.number("value", "Servings")}
+            {what === "servings" &&
+              fields.number("value", "Servings the recipe makes")}
+            {what === "scale" &&
+              fields.number("value", "How many we make it for")}
             {what.endsWith("Minutes") &&
               fields.number(
                 "value",

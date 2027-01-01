@@ -1,6 +1,6 @@
-// The size picked on a recipe for the day. It lives in the address, so nothing
-// is saved, and it only changes the amounts shown in our version's ingredients.
-// Checks and stickers read the lines as written.
+// The size a recipe is shown at. A pick for the day lives in the address, and
+// our version can keep one of its own. Either only changes the amounts shown in
+// our version's ingredients: checks and stickers read the lines as written.
 
 import type { RecipeBody } from "../db/schema";
 import { normalise } from "../ingredients/match";
@@ -12,9 +12,9 @@ export const MOST = 24;
 
 /** The choices for a recipe that doesn't say how many it serves */
 export const TIMES = {
-  half: { label: "Half", to: 1, from: 2 },
-  "1.5": { label: "1 1/2", to: 3, from: 2 },
-  double: { label: "Double", to: 2, from: 1 },
+  half: { label: "Half", said: "shown halved", to: 1, from: 2 },
+  "1.5": { label: "1 1/2", said: "shown at 1 1/2 times", to: 3, from: 2 },
+  double: { label: "Double", said: "shown doubled", to: 2, from: 1 },
 };
 
 /** A number of people, or a multiple of a recipe that doesn't give one */
@@ -37,7 +37,20 @@ export function readSize(
   return number >= 1 && number <= MOST ? { for: number } : undefined;
 }
 
-/** The size as it goes in an address, or "" for as written. */
+/**
+ * The size shown: the one in the address, else the one kept for our version.
+ * A kept size means nothing without a servings number, or amounts to change.
+ */
+export function shownSize(
+  asked: Size | undefined,
+  ours: number | undefined,
+  { servings, ingredients }: RecipeBody,
+): Size | undefined {
+  const fits = servings && ingredients.length > 0;
+  return asked ?? (fits && ours ? { for: ours } : undefined);
+}
+
+/** The size as it goes in an address, or "" for none. */
 export function sizeQuery(size?: Size) {
   if (!size) return "";
   return "for" in size ? `for=${size.for}` : `x=${size.x}`;

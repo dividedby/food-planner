@@ -62,6 +62,7 @@ export const FIELDS = [
   "title",
   "category",
   "servings",
+  "makeFor",
   "handsOnMinutes",
   "totalMinutes",
   "ingredients",
@@ -69,6 +70,9 @@ export const FIELDS = [
   "sticker",
 ] as const;
 export type Field = (typeof FIELDS)[number];
+
+/** The sizes adding a recipe offers our version, beside as written */
+export const MAKE_FOR = ["2", "3", "4"];
 
 /** The longest or largest each field takes. */
 export const MAX = {
@@ -93,7 +97,8 @@ export const CHANGES = {
   "remove-step": "Leave out a step",
   title: "Rename it",
   category: "How it’s cooked",
-  servings: "Servings",
+  servings: "Servings the recipe makes",
+  scale: "Make it a different size",
   handsOnMinutes: "Hands-on minutes",
   totalMinutes: "Total minutes",
   note: "Just write a note",

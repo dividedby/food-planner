@@ -2,7 +2,7 @@
 
 import type { ChangeEdit } from "../db/schema";
 import { categoryLabel, duration, type Verdict } from "./categories";
-import { ourVersion, staleChanges, type Version } from "./our-version";
+import { ourSize, ourVersion, staleChanges, type Version } from "./our-version";
 
 type Change = {
   id: number;
@@ -36,6 +36,8 @@ function words(edit: ChangeEdit, was: string | undefined) {
         : `Changed a step to ${quote(edit.text)}`;
     case "remove-step":
       return was ? `Left out the step ${quote(was)}` : "Left out a step";
+    case "scale":
+      return `Make it for ${edit.servings}`;
     case "set":
       switch (edit.field) {
         case "title":
@@ -52,13 +54,24 @@ function words(edit: ChangeEdit, was: string | undefined) {
   }
 }
 
-/** Oldest first. `stale` means its line is gone, so it does nothing now. */
+/** Oldest first. `idle` says why a change does nothing now. */
 export function describeChanges(original: Version, changes: Change[]) {
   const stale = new Set(staleChanges(original, changes));
+  const size = ourSize(changes);
+  const { servings } = ourVersion(original, changes).body;
+  const idle = ({ id, edit, verdict }: Change) => {
+    if (stale.has(id)) return "This change no longer fits: its line is gone.";
+    if (edit?.op !== "scale" || verdict !== "keep") return undefined;
+    if (id !== size?.id) return "A newer size replaces this.";
+    return servings
+      ? undefined
+      : "Does nothing now: the recipe doesn’t say how many it serves.";
+  };
   return [...changes]
     .sort((a, b) => a.id - b.id)
-    .map(({ id, edit, note, verdict }) => {
-      const earlier = changes.filter((change) => change.id < id);
+    .map((change) => {
+      const { id, edit, note, verdict } = change;
+      const earlier = changes.filter((other) => other.id < id);
       const named =
         edit && ("line" in edit ? edit.line : "step" in edit && edit.step);
       const was = [ourVersion(original, earlier), original]
@@ -69,7 +82,7 @@ export function describeChanges(original: Version, changes: Change[]) {
         words: edit ? words(edit, was) : null,
         note,
         verdict,
-        stale: stale.has(id),
+        idle: idle(change),
       };
     });
 }

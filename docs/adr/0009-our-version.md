@@ -15,6 +15,8 @@ Amended 2026-12-31: an import mistake is corrected in the original, so it matche
 
 Amended 2027-01-01: cooking for a different number is not a change. It is picked on the recipe, kept only in the address and applied as the page is shown, so stored text is never rewritten. A line added or swapped while a size is picked records that size, and is worked out from it. Allergy checks, notes and stickers read the text as written.
 
+Amended 2027-01-01: our version can have a size of its own, such as a recipe for 6 that we make for 2. It is a change like any other, marked Keep it or Not again, and the latest kept one wins. It rewrites no line: it sets the size our version is shown at, worked out as the page is shown, and a size picked for the day still comes first. It does nothing while our version has no servings number.
+
 ## Consequences
 
 - Matching, the List and allergy checks use our version when there is one.

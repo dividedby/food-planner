@@ -153,6 +153,12 @@ textarea.input {
   gap: 6px;
 }
 
+/* The tiles sit in a block of their own color, so they're drawn as inputs */
+.makeFor input:not(:checked) + span {
+  background: var(--color-page);
+  box-shadow: inset 0 0 0 1.5px var(--color-rule);
+}
+
 .three {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

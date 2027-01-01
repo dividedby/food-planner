@@ -7,9 +7,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
+import { ChoiceRadio } from "@/components/ChoiceRadio";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickerPicker } from "@/components/StickerPicker";
-import { FIELDS, NO_SOURCE } from "@/lib/recipes/categories";
+import { FIELDS, MAKE_FOR, NO_SOURCE } from "@/lib/recipes/categories";
 import type { AddState } from "@/lib/recipes/form";
 import type { sources as sourceTable } from "@/lib/db/schema";
 import { addRecipe } from "../actions";
@@ -210,6 +211,7 @@ function Recipe({
               </div>
             )}
           </FactFields>
+          <MakeFor fields={fields} />
           {lists}
         </div>
         <StickerPicker
@@ -229,6 +231,36 @@ function Recipe({
         </a>
       )}
     </>
+  );
+}
+
+/** The size our version is made for. The Original is saved as written. */
+function MakeFor({
+  fields: { errors, values, wrong, error },
+}: {
+  fields: ReturnType<typeof fieldsFor>;
+}) {
+  const picked = values.makeFor ?? "";
+  return (
+    <fieldset
+      className={`${styles.group} ${styles.makeFor}`}
+      aria-describedby={errors.makeFor ? "makeFor-error" : undefined}
+    >
+      <legend>Make our version for</legend>
+      <div className={styles.four}>
+        {["", ...MAKE_FOR].map((value, i) => (
+          <ChoiceRadio
+            key={value}
+            name="makeFor"
+            value={value}
+            label={value || "As written"}
+            defaultChecked={picked === value}
+            autoFocus={i === 0 && wrong === "makeFor"}
+          />
+        ))}
+      </div>
+      {error("makeFor")}
+    </fieldset>
   );
 }
 

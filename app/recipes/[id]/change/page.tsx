@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { getDb } from "@/lib/db/client";
-import { getOurVersion } from "@/lib/db/recipes";
+import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import {
   categoryLabel,
   CHANGES,
@@ -12,7 +12,8 @@ import {
   isChangeKind,
   type ChangeKind,
 } from "@/lib/recipes/categories";
-import { readSize, sizedLine, sizeQuery } from "@/lib/recipes/size";
+import { ourSize } from "@/lib/recipes/our-version";
+import { readSize, shownSize, sizedLine, sizeQuery } from "@/lib/recipes/size";
 import { addRecipeChange } from "../../actions";
 import styles from "../../recipes.module.css";
 import { findRecipe } from "../find";
@@ -27,14 +28,18 @@ export default async function Change({
   const recipe = await findRecipe(params);
   const { title, body } = getOurVersion(getDb(), recipe.id);
   const query = await searchParams;
-  const asked = query.what;
   const what =
-    typeof asked === "string" && isChangeKind(asked) ? asked : undefined;
+    typeof query.what === "string" && isChangeKind(query.what)
+      ? query.what
+      : undefined;
 
   const href = `/recipes/${recipe.id}`;
   // The size picked on the recipe comes along, to every screen here.
-  const size = readSize(query, body);
-  const picked = sizeQuery(size);
+  const asked = readSize(query, body);
+  const picked = sizeQuery(asked);
+  const kept = ourSize(getChanges(getDb(), recipe.id))?.servings;
+  // Amounts typed here are for the size the recipe showed.
+  const size = shownSize(asked, kept, body);
   const writes = what === "add-ingredient" || what === "replace-ingredient";
   const people = writes && size && "for" in size ? size.for : undefined;
   const amounts =
@@ -56,14 +61,18 @@ export default async function Change({
     title,
     category: categoryLabel(body.category),
     servings: body.servings,
+    scale: body.servings && (kept ?? body.servings),
     handsOnMinutes: minutes(body.handsOnMinutes),
     totalMinutes: minutes(body.totalMinutes),
   };
-  const offered = (Object.keys(CHANGES) as ChangeKind[]).filter(
-    (kind) =>
+  const offered = (Object.keys(CHANGES) as ChangeKind[]).filter((kind) => {
+    // A size is worked out from how many the recipe makes.
+    if (kind === "scale") return Boolean(body.servings);
+    return (
       !/^(replace|remove)-/.test(kind) ||
-      (kind.endsWith("-step") ? body.steps : body.ingredients).length > 0,
-  );
+      (kind.endsWith("-step") ? body.steps : body.ingredients).length > 0
+    );
+  });
 
   return (
     <>
@@ -85,7 +94,8 @@ export default async function Change({
               lines={lines}
               amounts={amounts}
               at={people}
-              picked={picked}
+              // A new size of ours should be what shows on the way back.
+              picked={what === "scale" ? "" : picked}
             />
             <Link
               href={`${href}/change${picked && `?${picked}`}`}

@@ -37,7 +37,12 @@ type NewRecipe = Pick<
   | "sticker"
   | "stickerMissing"
   | "photo"
-> & { source?: Source; original: RecipeDraft };
+> & {
+  source?: Source;
+  original: RecipeDraft;
+  /** The size to make our version for, when it isn't as written */
+  makeFor?: number;
+};
 type Verdict = (typeof changes.$inferSelect)["verdict"];
 
 // Lines without an id are new and take the next number. A line with an id must
@@ -77,11 +82,11 @@ function sourceIdFor(db: Db, source: Source | undefined) {
 
 /** Adds a new recipe. It never updates one that's already saved. */
 export function saveRecipe(db: Db, recipe: NewRecipe, now: Date): number {
-  const { source, original, ...values } = recipe;
+  const { source, original, makeFor, ...values } = recipe;
   return db.transaction((tx) => {
     const sourceId = sourceIdFor(tx, source);
     const { body, lastLineId } = numberLines(original, null, 0);
-    return tx
+    const { id } = tx
       .insert(recipes)
       .values({
         ...values,
@@ -91,7 +96,12 @@ export function saveRecipe(db: Db, recipe: NewRecipe, now: Date): number {
         createdAt: now,
       })
       .returning()
-      .get().id;
+      .get();
+    if (makeFor) {
+      const edit = { op: "scale" as const, servings: makeFor };
+      addChange(tx, { recipeId: id, edit, verdict: "keep" }, now);
+    }
+    return id;
   });
 }
 
