@@ -44,6 +44,8 @@ One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts)
 
 A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has "Fix a mistake", for where the import doesn't match the source.
 
+Under the facts, Our version asks who we're "Cooking for" today: 2, 3, 4, as written, or another number up to 24. A recipe that doesn't say how many it serves offers Half, As written, 1 1/2 and Double instead. Only the ingredient amounts change, and the page says so above them and marks a step that names an amount. An amount that can't be worked out is shown as written and marked. The pick is saved nowhere: both tabs and "Change it" carry it, there and back, and leaving the recipe resets it. The Original is never resized.
+
 With allergies or foods to avoid on the list, the recipe says what the check found: a summary above the ingredients, allergies first, and a note on each affected line. Each row of the Recipes list shows only the worst result. It's always in words, never color alone, and nothing is ever called safe. While allergies are not set, the recipe links to where they're entered.
 
 "Edit details" changes where it's from and its sticker. "Delete recipe" asks first: past dinners keep their record, and upcoming nights open up again.

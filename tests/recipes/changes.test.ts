@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeEdit } from "@/lib/db/schema";
 import { describeChanges } from "@/lib/recipes/changes";
-import { staleChanges } from "@/lib/recipes/our-version";
+import { ourVersion, staleChanges } from "@/lib/recipes/our-version";
 
 const original = {
   title: "Moon Toast",
@@ -54,6 +54,24 @@ describe("staleChanges", () => {
     ],
   ])("finds %s", (_, changes, stale) => {
     expect(staleChanges(original, changes)).toEqual(stale);
+  });
+});
+
+describe("ourVersion", () => {
+  it("keeps the size each line was typed for, until it's swapped", () => {
+    const { body } = ourVersion(original, [
+      change(1, { op: "replace-ingredient", line: "i1", text: "rye", at: 4 }),
+      change(2, { op: "add-ingredient", text: "jam", at: 6 }),
+    ]);
+    expect(body.ingredients).toEqual([
+      { id: "i1", text: "rye", at: 4 },
+      { id: "c2", text: "jam", at: 6 },
+    ]);
+
+    const swapped = ourVersion({ title: original.title, body }, [
+      change(3, { op: "replace-ingredient", line: "c2", text: "honey" }),
+    ]);
+    expect(swapped.body.ingredients[1]).toEqual({ id: "c2", text: "honey" });
   });
 });
 

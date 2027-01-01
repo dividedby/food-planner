@@ -46,6 +46,7 @@ import {
   type FixDraft,
   type FormState,
 } from "@/lib/recipes/form";
+import { readSize, sizeQuery } from "@/lib/recipes/size";
 import { suggestSticker } from "@/lib/recipes/sticker";
 import { today } from "@/lib/today";
 
@@ -273,13 +274,24 @@ export async function addRecipe(
   return createRecipe(prev.view === "check" ? "check" : "typed", data);
 }
 
+/** A recipe's page at the size the form came from, read like any address. */
+function atSize(id: number, data: FormData) {
+  const picked = new URLSearchParams(String(data.get("picked") ?? ""));
+  // Sent again after someone deleted it: the page says it's gone.
+  if (!getRecipe(getDb(), id)) return `/recipes/${id}`;
+  const { body } = getOurVersion(getDb(), id);
+  const size = sizeQuery(readSize(Object.fromEntries(picked), body));
+  return `/recipes/${id}${size && `?${size}`}`;
+}
+
 export async function addRecipeChange(
   recipeId: number,
   _prev: FormState,
   data: FormData,
 ): Promise<FormState> {
   const values = formValues(data, CHANGE_VALUES);
-  const key = sendKey(data, [recipeId, data.get("what"), values]);
+  const said = [recipeId, data.get("what"), data.get("at"), values];
+  const key = sendKey(data, said);
 
   // Checked first: sent again, a removed line is no longer there to check.
   let id = key ? sent.get(key) : undefined;
@@ -310,13 +322,18 @@ export async function addRecipeChange(
         return { errors: { line: problem }, values: { ...values, line: "" } };
       }
     }
+    // A line only records its size when that isn't what the recipe makes.
+    if (edit && "at" in edit) {
+      const { servings } = getOurVersion(db, recipe.id).body;
+      if (!servings || edit.at === servings) delete edit.at;
+    }
     id = recipe.id;
     addChange(db, { recipeId: id, edit, note, verdict }, new Date());
     remember(key, id);
   }
 
   revalidatePath("/recipes");
-  redirect(`/recipes/${id}`);
+  redirect(atSize(id, data));
 }
 
 export async function setChangeVerdict(

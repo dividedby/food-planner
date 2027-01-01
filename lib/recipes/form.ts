@@ -430,7 +430,10 @@ export function parseChangeForm(
   const { verdict } = values;
   if (!isVerdict(verdict)) errors.verdict = "Keep it, or not again?";
 
-  const edit = what === "note" ? undefined : readEdit(errors, what, values);
+  const edit =
+    what === "note"
+      ? undefined
+      : readEdit(errors, what, { ...values, at: read(data, "at") });
   let note: string | undefined;
   if (what === "note") {
     note = visible(values.note);
@@ -464,6 +467,11 @@ function readEdit(
     }
     return value;
   };
+  // The size the form said its amounts are for, if it said one.
+  const at = () => {
+    const size = whole(errors, "at", values.at, MAX.servings);
+    return size ? { at: size } : {};
+  };
   const set = (value: string | number | undefined, missing: string) => {
     if (!value && !errors.value) errors.value = missing;
     return { op: "set" as const, field: what as "title", value: value! };
@@ -471,9 +479,9 @@ function readEdit(
 
   switch (what) {
     case "add-ingredient":
-      return { op: what, text: text("ingredients") };
+      return { op: what, text: text("ingredients"), ...at() };
     case "replace-ingredient":
-      return { op: what, line: line(), text: text("ingredients") };
+      return { op: what, line: line(), text: text("ingredients"), ...at() };
     case "remove-ingredient":
       return { op: what, line: line() };
     case "add-step":

@@ -21,6 +21,9 @@ export function ChangeForm({
   token,
   what,
   lines,
+  amounts,
+  at,
+  picked,
 }: {
   /** The action, bound to the recipe by the page (see fields.tsx) */
   save: (prev: FormState, data: FormData) => Promise<FormState>;
@@ -28,19 +31,28 @@ export function ChangeForm({
   made: number;
   token: string;
   what: ChangeKind;
-  /** Our version's lines, when the change picks one */
-  lines: { id: string; text: string }[];
+  /**
+   * Our version's lines, when the change picks one. `shown` is a line at the
+   * size picked; the action compares what's written.
+   */
+  lines: { id: string; text: string; shown?: string }[];
+  /** What to say about the size an ingredient's amounts are typed for */
+  amounts?: string;
+  /** That size, when it's a number of people */
+  at?: number;
+  /** The size picked, as in an address, to go back to it */
+  picked: string;
 }) {
   const [state, action, pending] = useActionState(save, EMPTY);
   const attempt = useAttempt(state);
   const { errors, values, message } = state;
   const wrong = CHANGE_VALUES.find((name) => errors[name]);
-  const hints: Record<string, string> =
-    what === "note"
-      ? {
-          note: "Added or swapped a food? Use Add or Swap so Picnic can check it.",
-        }
-      : {};
+  const hints: Record<string, string> = {
+    ...(what === "note" && {
+      note: "Added or swapped a food? Use Add or Swap so Picnic can check it.",
+    }),
+    ...(amounts && { text: amounts }),
+  };
   const fields = fieldsFor(errors, values, wrong, hints);
 
   const picks = /^(replace|remove)-/.test(what);
@@ -54,13 +66,17 @@ export function ChangeForm({
       <input type="hidden" name="token" defaultValue={token} />
       <input type="hidden" name="made" value={state.gone ?? made} />
       <input type="hidden" name="what" value={what} />
+      {at && <input type="hidden" name="at" value={at} />}
+      <input type="hidden" name="picked" value={picked} />
       <div key={attempt} className={styles.form}>
         {message ? (
           <Problem>{message}</Problem>
         ) : (
-          (wrong || errors.what) && (
+          (wrong || errors.what || errors.at) && (
             <p role="alert" className={`${styles.block} ${styles.error}`}>
-              Not saved yet. Check the marked fields.
+              {errors.at
+                ? "Not saved yet. Pick the size on the recipe again."
+                : "Not saved yet. Check the marked fields."}
             </p>
           )
         )}
@@ -82,7 +98,7 @@ export function ChangeForm({
                   defaultChecked={values.line === line.id}
                   autoFocus={i === 0 && wrong === "line"}
                 />
-                <span>{line.text}</span>
+                <span>{line.shown ?? line.text}</span>
               </label>
             ))}
           </fieldset>
