@@ -440,6 +440,78 @@ describe("lines it must not claim to know", () => {
   });
 });
 
+describe("common lines", () => {
+  it.each([
+    ["2 russet potatoes", "russet-potato"],
+    ["1 lb Yukon Gold potatoes", "yukon-gold-potato"],
+    ["1 cup old-fashioned rolled oats", "rolled-oats"],
+    ["1 1/2 lbs flank steak", "flank-steak"],
+    ["4 cups vegetable stock", "vegetable-stock"],
+    ["1 cup shredded Mexican cheese blend", "mexican-cheese-blend"],
+    ["2 tsp fresh thyme leaves", "thyme"],
+    ["1 (14.5 oz) can diced tomatoes, undrained", "diced-tomatoes"],
+    ["1 lb Italian sausage, casings removed", "italian-sausage"],
+    ["1-inch piece fresh ginger", "ginger"],
+    ["2 T olive oil", "olive-oil"],
+    ["2T. olive oil", "olive-oil"],
+  ])("reads %s", (line, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(ids(parsed)).toEqual([food]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it.each([
+    ["2 T olive oil", "tbsp"],
+    ["2 t olive oil", "tsp"],
+    ["1½ T olive oil", "tbsp"],
+  ])("tells a tablespoon from a teaspoon in %s", (line, unit) => {
+    expect(parseIngredient(line).quantity?.unit).toBe(unit);
+  });
+
+  it.each([
+    "1-inch piece fresh ginger",
+    "1 inch piece of ginger",
+    "1/2-inch knob ginger",
+  ])("does not count the inches as ginger in %s", (line) => {
+    const parsed = parseIngredient(line);
+
+    expect(parsed.quantity).toBeNull();
+    expect(parsed.preparation.join(" ")).toContain("inch");
+    expect(ids(parsed)).toEqual(["ginger"]);
+  });
+
+  it("counts the pieces of ginger", () => {
+    const parsed = parseIngredient("2 1-inch pieces ginger");
+
+    expect(parsed.quantity).toEqual(quantity(2, null));
+    expect(parsed.preparation).toEqual(["1 inch pieces"]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it.each(["garlic and kosher salt", "garlic and sea salt"])(
+    "keeps both foods in %s, not garlic salt",
+    (line) => {
+      const parsed = parseIngredient(line);
+
+      expect(ids(parsed)).toEqual([
+        "garlic",
+        line.includes("kosher") ? "kosher-salt" : "sea-salt",
+      ]);
+      expect(parsed.recognised).toBe(true);
+    },
+  );
+
+  it.each([
+    "1-inch piece salmon",
+    "1 inch ginger",
+    "milk, casings removed",
+    "1 T-bone steak",
+  ])("does not claim to know %s", (line) => {
+    expect(parseIngredient(line).recognised).toBe(false);
+  });
+});
+
 describe("long and hostile lines", () => {
   it.each([
     ["words", "flour ".repeat(2000)],

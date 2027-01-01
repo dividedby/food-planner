@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Basket } from "@/components/Basket";
 import { BasketCount } from "@/components/BasketCount";
 import { BottomNav } from "@/components/BottomNav";
+import { ChoiceRadio } from "@/components/ChoiceRadio";
 import { ChoiceTile } from "@/components/ChoiceTile";
 import { DayTile } from "@/components/DayTile";
 import { DinnerPlate } from "@/components/DinnerPlate";
@@ -21,6 +22,7 @@ import { Podium } from "@/components/Podium";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RuledRow } from "@/components/RuledRow";
 import { SettingsTile } from "@/components/SettingsTile";
+import { StickerPicker } from "@/components/StickerPicker";
 import { ShelfFood } from "@/components/ShelfFood";
 import { StateChip } from "@/components/StateChip";
 import { StickyNote } from "@/components/StickyNote";
@@ -176,6 +178,31 @@ export default function Components() {
             selected={false}
           />
         </div>
+      </Example>
+
+      <Example name="ChoiceRadio">
+        {/* A form each, so the two themes don't share one radio group */}
+        <form className={styles.four}>
+          <ChoiceRadio
+            name="from"
+            value="book"
+            label="A book"
+            stickerId="from-a-book"
+            defaultChecked
+          />
+          <ChoiceRadio
+            name="from"
+            value="person"
+            label="A person"
+            stickerId="from-a-person"
+          />
+        </form>
+      </Example>
+
+      <Example name="StickerPicker">
+        <form>
+          <StickerPicker name="sticker" />
+        </form>
       </Example>
 
       <Example name="TapeLabel">
@@ -419,7 +446,11 @@ export default function Components() {
       </Example>
 
       <Example name="PrimaryButton">
-        <PrimaryButton>Cooked it</PrimaryButton>
+        <div className={styles.stack}>
+          <PrimaryButton>Cooked it</PrimaryButton>
+          <PrimaryButton href="#PrimaryButton">Add a recipe</PrimaryButton>
+          <PrimaryButton disabled>Saving…</PrimaryButton>
+        </div>
       </Example>
 
       <Example name="BottomNav" flush>

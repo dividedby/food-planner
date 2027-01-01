@@ -44,7 +44,7 @@ const TABS = [
 export function BottomNav({
   current,
 }: {
-  current: (typeof TABS)[number]["id"];
+  current?: (typeof TABS)[number]["id"];
 }) {
   return (
     <>

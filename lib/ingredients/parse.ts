@@ -28,6 +28,7 @@ const EITHER_END = [
   ..."crumbled toasted packed divided thawed cooled chilled".split(" "),
   ..."deveined shelled stemmed washed torn zested juiced".split(" "),
   ..."shaved flaked cooked uncooked optional organic warmed".split(" "),
+  "undrained",
   ..."large small medium jumbo big".split(" "),
   "extra large",
 ];
@@ -86,6 +87,8 @@ const LIMITED = new Map<string, Group[]>([
   ["bone in", ["meat", "seafood"]],
   ["skin on", ["meat", "seafood"]],
   ["thick cut", ["meat"]],
+  ["casing removed", ["meat"]],
+  ["casings removed", ["meat"]],
 ]);
 const LONGEST_PHRASE = 6;
 const CUT_VERBS = new Set(["cut", "sliced", "chopped", "diced", "torn"]);
@@ -122,7 +125,7 @@ const ALONE_BEFORE = new Map(
     broth: "water stock white-wine red-wine",
     stock: "water broth white-wine red-wine",
     juice: "vinegar",
-    salt: "salt black-pepper",
+    salt: "salt black-pepper garlic",
     sauce: "tamari",
   }).map(([ending, ids]) => [ending, new Set(ids.split(" "))]),
 );
@@ -279,6 +282,8 @@ const isComplete = (words: string[]) =>
 function borrow(part: string[], name: string[]): Match | null {
   const own = matchPhrase(part)?.words;
   if (own && isComplete(own)) return null;
+  // "garlic and kosher salt" is garlic and salt, not garlic salt.
+  if (own && SALTS.has(lookup(name)?.id ?? "")) return null;
   const from = Math.max(1, name.length - LONGEST_NAME);
   for (let at = from; at < name.length; at += 1) {
     const ending = name.slice(at);
@@ -393,6 +398,19 @@ function readSizedContainer(words: string[], at: number, amount?: Amount) {
     : null;
 }
 
+const PIECES = new Set(["piece", "pieces", "knob", "knobs"]);
+
+/** "1 inch piece of" says how much ginger, and isn't a count of it. */
+function readPiece(words: string[], at: number) {
+  const amount = readAmount(words, at);
+  if (!amount || words[amount.next] !== "inch") return null;
+  const end = amount.next + 2;
+  if (!PIECES.has(words[end - 1])) return null;
+  const text = words.slice(at, end).join(" ").replace(" - ", " ");
+  const prep: Prep = { text, only: ["produce"] };
+  return { prep, next: words[end] === "of" ? end + 1 : end };
+}
+
 /** Reads the amounts at the front of a line and returns the words left. */
 function readQuantities(words: string[], found: Found) {
   let at = 0;
@@ -412,6 +430,12 @@ function readQuantities(words: string[], found: Found) {
     at += 1;
   }
 
+  let piece = readPiece(words, at);
+  if (piece) {
+    found.preps.push(piece.prep);
+    at = piece.next;
+  }
+
   // "five spice powder" starts with a number word but is a food.
   const named = !/^[\d.]/.test(words[at] ?? "") && lookup(words.slice(at));
   // "2-15 oz cans" is two cans of that size, not a range.
@@ -420,7 +444,7 @@ function readQuantities(words: string[], found: Found) {
     words[at + 1] === "-" &&
     !words[at + 2]?.includes("/") &&
     readSizedContainer(words, at + 2);
-  const first = named || dashed ? null : readAmount(words, at);
+  const first = piece || named || dashed ? null : readAmount(words, at);
   let count = first?.amount ?? null;
   if (dashed) {
     found.size = dashed.size;
@@ -433,7 +457,12 @@ function readQuantities(words: string[], found: Found) {
     at = first.next;
     // "14.5 oz can" is one can of that size.
     const sized = readSizedContainer(words, first.next - 1, first.amount);
-    if (sized) {
+    // "2 1 inch pieces"
+    piece = readPiece(words, at);
+    if (piece) {
+      found.preps.push(piece.prep);
+      at = piece.next;
+    } else if (sized) {
       found.size = sized.size;
       count = { min: 1, max: 1 };
       at = sized.next;
@@ -653,8 +682,15 @@ function readBracket(content: string, found: Found) {
   }
 }
 
+// A capital T is a tablespoon and a small t a teaspoon, so they are told apart
+// before the line is lowercased.
+const spellSpoons = (line: string) =>
+  line.replace(/(?<=[\d¼-¾⅐-⅞] ?)[Tt](?=\.?\s)/g, (letter) =>
+    letter === "T" ? " tbsp" : " tsp",
+  );
+
 function readLine(line: string, found: Found) {
-  let text = normalise(line).replace(/^(?:[*•▢□☐·] ?|- )+/, "");
+  let text = normalise(spellSpoons(line)).replace(/^(?:[*•▢□☐·] ?|- )+/, "");
   while (/[.,; ]$/.test(text)) text = text.slice(0, -1);
   // "For the sauce:" is a heading, not a food.
   if (text.endsWith(":")) {

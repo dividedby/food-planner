@@ -58,6 +58,8 @@
 
 :root {
   color-scheme: light dark;
+  /* Keeps a focused field clear of the fixed BottomNav */
+  scroll-padding-bottom: 90px;
   --font-title: var(--font-grandstander), cursive;
   --font-body: var(--font-nunito-sans), sans-serif;
   --font-hand: var(--font-mali), cursive;

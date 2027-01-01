@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { suggestSticker } from "@/lib/recipes/sticker";
+
+describe("suggestSticker", () => {
+  it.each([
+    // The dish in the title comes first
+    ["Chicken tacos", [], undefined, "tacos"],
+    ["Taco soup", ["1 lb ground beef"], undefined, "soup"],
+    ["White chicken chili", [], "slow-cooker", "chili"],
+    ["Chicken pot pie", [], undefined, "pot-pie"],
+    ["Mac and cheese", [], undefined, "mac-cheese"],
+    ["Meatball soup with noodles", [], undefined, "soup"],
+    ["Lantern noodle bowl", ["8 oz rice noodles"], undefined, "noodle-bowl"],
+    ["Chicken noodle soup", [], undefined, "soup"],
+    ["Tuna noodle casserole", [], undefined, "casserole"],
+    // Then the main ingredient, protein first
+    ["Chili lime shrimp", [], undefined, "shrimp"],
+    [
+      "Weeknight skillet",
+      ["1 onion", "2 chicken breasts"],
+      "one-pan",
+      "chicken",
+    ],
+    ["Creamy mushroom chicken", [], undefined, "chicken"],
+    ["Garlic bread", [], undefined, "bread"],
+    [
+      "Friday bake",
+      ["1 onion", "2 potatoes", "1 tsp salt"],
+      "oven",
+      "potatoes",
+    ],
+    // Then how it's cooked
+    ["Friday bake", ["1 onion", "1 tsp salt"], "sheet-pan", "sheet-pan"],
+  ])("picks for %s with %j", (title, lines, category, sticker) => {
+    expect(suggestSticker(title, lines, category)).toEqual({
+      sticker,
+      missing: false,
+    });
+  });
+
+  it("falls back to the wooden spoon and says nothing fits", () => {
+    expect(suggestSticker("Moon surprise", ["1 moon pear"])).toEqual({
+      sticker: "something-else",
+      missing: true,
+    });
+  });
+});
