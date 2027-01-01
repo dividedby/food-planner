@@ -29,10 +29,13 @@
 .button {
   position: absolute;
   inset: 0;
+  display: block;
   padding: 0;
   border: 0;
   border-radius: var(--radius);
   background: none;
+  color: inherit;
+  text-decoration: none;
   container-type: size;
 }
 
@@ -119,6 +122,13 @@
   background: var(--color-white);
   color: var(--color-tape-ink);
   font: 600 14px/1.4 var(--font-hand);
+}
+
+.label small {
+  margin-left: 6px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .panel .label {

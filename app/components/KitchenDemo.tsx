@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KitchenDoor } from "@/components/KitchenDoor";
 import { KitchenInside, type KitchenPlace } from "@/components/KitchenInside";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import room from "../kitchen/kitchen.module.css";
 import { Peek, Shelves } from "./kitchenSample";
 import styles from "./page.module.css";
 
@@ -41,10 +42,10 @@ export function KitchenDemo() {
   );
 
   return (
-    <div className={styles.kitchen}>
-      <div className={styles.freezerSpot}>{door("freezer")}</div>
-      <div className={styles.fridgeSpot}>{door("fridge")}</div>
-      <div className={styles.pantrySpot}>{door("pantry")}</div>
+    <div className={room.kitchen}>
+      <div className={room.freezerSpot}>{door("freezer")}</div>
+      <div className={room.fridgeSpot}>{door("fridge")}</div>
+      <div className={room.pantrySpot}>{door("pantry")}</div>
     </div>
   );
 }

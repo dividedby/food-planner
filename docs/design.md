@@ -58,7 +58,14 @@ Start with a link (largest), or type or paste it in. A link is read by code and 
 
 ### Kitchen
 
-A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first. Tapping a door swings it open to KitchenShelves; Close goes back. With reduced motion on, it opens without the swing. PrimaryButton: "Snap a photo or tell Claude" on the closed kitchen, "Add food" in the Fridge and Pantry, and "Freeze something" in the Freezer.
+A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first, each food with its day and place; past six, the rest are folded away. The Fridge and Pantry doors are links to their own pages: a door swings open and goes there, and with reduced motion it goes at once. Close comes back, and the keyboard lands on that door. PrimaryButton: "Add food", in the Fridge and Pantry too. An empty kitchen offers "Fill your kitchen" first, and a full one keeps a quiet link to it at the bottom.
+
+The freezer comes next: until then its door stays shut and says "soon". "Snap a photo or tell Claude" takes over as the PrimaryButton on the closed kitchen with step 10, and "Freeze something" is the Freezer's.
+
+- **Run out:** food that's out leaves the shelf and waits in a closed list under it, where "Got more" restocks it
+- **A food's page:** Have it, Low or Out; the use-by day, saying whether it's our guess or ours to keep; and Remove, which doesn't ask first, since the food can be added again
+- **Add food:** the name and Fridge or Pantry. It stays open for the next one. Adding a food that's there restocks it
+- **Fill your kitchen:** about 40 everyday foods to tick, added in one go. What's already in has no tickbox
 
 What holds a food says where it is, here and anywhere places are mixed:
 
@@ -67,7 +74,7 @@ What holds a food says where it is, here and anywhere places are mixed:
 - **Tub:** loose fruit and vegetables in the fridge
 - **IceCube:** everything in the freezer
 
-In the Fridge and Pantry, each food has its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Tapping a food changes its level or use-by day, or offers "Freeze some". In the Freezer, it changes the amount or the day it was frozen.
+In the Fridge and Pantry, each food has its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Packaging comes first and loose fruit and vegetables sit on the lowest shelves. Tapping a food changes its level or use-by day, and will offer "Freeze some" once the freezer is built. In the Freezer, it changes the amount or the day it was frozen.
 
 The Freezer is oldest first: Use these first (a month or more), A few weeks (two weeks or more), Just frozen. Each IceCube shows its amount and the day it was frozen, with light frost after two weeks and heavy frost after a month.
 

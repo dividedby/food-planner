@@ -7,7 +7,12 @@ import { linesOf } from "../recipes/form";
 export type Place = "fridge" | "pantry";
 export type Level = "have" | "low" | "out";
 
-const LONGEST_NAME = 80;
+export const PLACES = ["fridge", "pantry"] as const satisfies Place[];
+export const LEVELS = ["have", "low", "out"] as const satisfies Level[];
+export const isPlace = (value: unknown): value is Place =>
+  PLACES.some((place) => place === value);
+
+export const LONGEST_NAME = 80;
 
 /** A typed name, tidied, or null when it can't be kept. */
 export function cleanName(text: string) {

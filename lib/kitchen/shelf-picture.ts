@@ -85,3 +85,13 @@ export function shelfPicture(
   if (!loose) return { kind: "packaging", sticker };
   return { kind: place === "fridge" ? "tub" : "basket", sticker };
 }
+
+/** Packaging first, then the loose produce, each in the order given. */
+export function shelfOrder<T extends { name: string }>(
+  items: readonly T[],
+  place: Place,
+) {
+  const loose = (item: T) =>
+    Number(shelfPicture(item.name, place).kind !== "packaging");
+  return [...items].sort((a, b) => loose(a) - loose(b));
+}
