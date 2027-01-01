@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { RATINGS, type Rating } from "@/lib/rating";
 import type { StickerId } from "@/lib/stickers";
 import { MealSticker } from "./MealSticker";
@@ -9,25 +10,25 @@ export function DayTile({
   rating,
   today,
   badge,
+  href,
   label,
-  onClick,
 }: {
   day: number;
   stickerId?: StickerId;
   rating?: Rating;
   today?: boolean;
   badge?: StickerId;
+  /** Without one it's a plain box */
+  href?: string;
   label: string;
-  onClick?: () => void;
 }) {
-  return (
-    <button
-      type="button"
-      className={`${styles.tile} ${rating ? styles[rating] : ""} ${today ? styles.today : ""}`}
-      aria-label={rating ? `${label}, ${RATINGS[rating].word}` : label}
-      aria-current={today ? "date" : undefined}
-      onClick={onClick}
-    >
+  const props = {
+    className: `${styles.tile} ${rating ? styles[rating] : ""} ${today ? styles.today : ""}`,
+    "aria-label": rating ? `${label}, ${RATINGS[rating].word}` : label,
+    "aria-current": today ? ("date" as const) : undefined,
+  };
+  const content = (
+    <>
       <span className={styles.day}>{day}</span>
       {stickerId && <MealSticker id={stickerId} size={34} />}
       {badge && (
@@ -52,6 +53,16 @@ export function DayTile({
           )}
         </svg>
       )}
-    </button>
+    </>
+  );
+  return href ? (
+    <Link href={href} {...props}>
+      {content}
+    </Link>
+  ) : (
+    // A plain box can't be named, so it's read as one picture.
+    <div role="img" {...props}>
+      {content}
+    </div>
   );
 }

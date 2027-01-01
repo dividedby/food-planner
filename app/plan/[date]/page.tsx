@@ -25,6 +25,7 @@ import { getNight, listNights, planWas } from "@/lib/db/nights";
 import { listRecipes } from "@/lib/db/recipes";
 import { gearNotes } from "@/lib/gear";
 import { toGetNotes } from "@/lib/kitchen/stock";
+import { monthHref, monthOf } from "@/lib/month";
 import {
   filterRecipes,
   groupRecipes,
@@ -327,6 +328,9 @@ export default async function Night({
 
         <Link href={`/plan?week=${date}`} className={list.link}>
           Back to the week
+        </Link>
+        <Link href={monthHref(monthOf(date))} className={list.link}>
+          See the month
         </Link>
       </main>
       <BottomNav current="plan" />

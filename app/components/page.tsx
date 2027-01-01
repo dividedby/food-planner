@@ -155,7 +155,13 @@ export default function Components() {
             rating="good"
             label="Jan 13, burgers"
           />
-          <DayTile day={14} stickerId="soup" today label="Jan 14, soup" />
+          <DayTile
+            day={14}
+            stickerId="soup"
+            today
+            href="#DayTile"
+            label="Jan 14, soup"
+          />
           <DayTile
             day={15}
             stickerId="ate-out"

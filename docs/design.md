@@ -24,7 +24,9 @@ Every page has a FarmHeader and PicnicBlanket on top, with the settings gear at 
 
 ### Month (Plan)
 
-DayTiles for the whole month. Past days are colored by rating, with a heart for loved and a cross for not again. Future days show what's planned. A small badge sticker marks a special night, such as busy (v1.1), date night, birthday or from the freezer. Today has the Sun ring, and tonight's meal is below. Tapping a day opens it.
+DayTiles for the whole month, seven to a row from Monday, with the month before and after a tap away and "Back to this month" on any other. Days of other months are left empty. Today and the days to come show what's planned. A recorded night shows what really happened, colored by its rating, with a heart for loved and a cross for not again. A past night that wasn't recorded shows what was planned, with no color, and an open night is just its number. A small badge sticker marks a special night, such as busy (v1.1), date night, birthday or from the freezer. Today has the Sun ring, and on the current month tonight's meal is below, with its warning and "Start by".
+
+Tapping a day opens it. A past night with nothing planned, nothing recorded and no badge isn't a link. Each tile is named in words: its day and meal, its badge, that it's locked, the planned dinner's allergy or avoid warning, and its rating.
 
 ### Week (Plan)
 
@@ -46,7 +48,7 @@ A dinner is planned by hand on the night's own page. Tap a night, then a saved r
 
 "How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers. Made it is the same action as "Cooked it" on a recipe: it opens Rate a meal and suggests what's now low or out. If we cooked something other than the plan, the displaced dinner is offered the next open night, or dropped.
 
-Month and Week are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. The tabs arrive with Month. Plan opens on Week. The Month grid starts on Monday too.
+Week and Month are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. Plan opens on Week. Month opens the month holding today when the week shown does, otherwise the month of the week's Thursday. Week opens this week from the current month, otherwise the week holding the month's first day. A night's page has no tabs, and links to its week and its month.
 
 ### Rate a meal
 

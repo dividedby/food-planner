@@ -512,7 +512,7 @@ describe("a night's page", () => {
 
     const html = (await week()) + (await night(TODAY));
 
-    expect(html).not.toMatch(/Month|Cooked it|How did|Draft|Rate/);
+    expect(html).not.toMatch(/Cooked it|How did|Draft|Rate/);
   });
 });
 

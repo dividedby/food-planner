@@ -1,4 +1,4 @@
-// The words for a planned night, on the Week and on its own page.
+// The words for a night, on the Week, the Month and its own page.
 
 import { badgeName } from "@/lib/badges";
 import type { getNight } from "@/lib/db/nights";
@@ -29,6 +29,28 @@ export function plannedMeal(
       };
   }
 }
+
+/** What really happened on a night, as it's shown, once it's recorded. */
+export function recordedMeal(
+  night: Night,
+): { stickerId: StickerId; name: string } | undefined {
+  switch (night?.actualKind) {
+    case "made-it":
+    case "something-else":
+      return {
+        stickerId: night.actualSticker ?? "something-else",
+        name: night.actualTitle ?? "Something else",
+      };
+    case "leftovers":
+      return { stickerId: "leftovers", name: "Leftovers" };
+    case "ate-out":
+      return { stickerId: "ate-out", name: "Ate out" };
+  }
+}
+
+/** What's said of a night with no meal to show. */
+export const emptyWords = (canPick: boolean) =>
+  canPick ? "Pick a dinner" : "Nothing planned";
 
 /**
  * How long the planned dinner takes, when it's a long one that's still to be

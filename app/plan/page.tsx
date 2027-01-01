@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db/client";
 import { getHousehold } from "@/lib/db/household";
 import { getNight, listNights, planWas } from "@/lib/db/nights";
 import { listRecipes } from "@/lib/db/recipes";
+import { monthHref, monthOfWeek } from "@/lib/month";
 import { startBy, timeWords } from "@/lib/start-by";
 import { today } from "@/lib/today";
 import {
@@ -26,8 +27,15 @@ import {
 } from "@/lib/week";
 import { movePlan } from "./actions";
 import { Nights } from "./Nights";
+import { PlanTabs } from "./PlanTabs";
 import styles from "./plan.module.css";
-import { longDinner, plannedMeal, savedWords, unmovedWords } from "./said";
+import {
+  emptyWords,
+  longDinner,
+  plannedMeal,
+  savedWords,
+  unmovedWords,
+} from "./said";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -85,6 +93,16 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
     <>
       <FarmHeader scene="hills" title={title} animal="cow" />
       <main className={list.page}>
+        <PlanTabs
+          current="week"
+          week={
+            title === "This week"
+              ? "/plan"
+              : // The first week starts before the days that can be asked for.
+                `/plan?week=${days.find(isPlanDay)}`
+          }
+          month={monthHref(monthOfWeek(monday, now))}
+        />
         <Done
           of={`${did} ${at} ${told} ${JSON.stringify(told && nights.get(told))}`}
           className={kitchen.done}
@@ -134,11 +152,7 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
               card: {
                 day: cardDay(date),
                 stickerId: meal?.stickerId,
-                name:
-                  meal?.name ??
-                  (linked && !night?.locked
-                    ? "Pick a dinner"
-                    : "Nothing planned"),
+                name: meal?.name ?? emptyWords(linked && !night?.locked),
                 warning: meal && recipe?.warning,
                 tonight: date === now,
                 href: linked ? `/plan/${date}` : undefined,

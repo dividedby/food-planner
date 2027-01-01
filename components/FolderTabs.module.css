@@ -6,7 +6,7 @@
 
 .tab {
   position: relative;
-  height: 26px;
+  min-height: 26px;
   padding: 4px 11px;
   border-radius: 9px 9px 0 0;
   background: var(--color-good);
