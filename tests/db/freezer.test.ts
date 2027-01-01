@@ -44,6 +44,7 @@ const change = (id: number, next: object, was: WasFrozen = frozen(id)) =>
 const BAD = [
   ["no amount", { quantity: 0 }],
   ["less than nothing", { quantity: -1 }],
+  ["too little", { quantity: 0.009 }],
   ["too much", { quantity: 1000 }],
   ["not a number", { quantity: NaN }],
   ["a unit it doesn't know", { unit: "stone" }],

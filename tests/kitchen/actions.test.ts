@@ -296,6 +296,28 @@ describe("filling the kitchen", () => {
 });
 
 const FOUR = { amount: "4", unit: "", day: "2026-01-05" };
+const ALREADY = "This was already frozen earlier, so nothing was added.";
+
+const hidden = ({ name, quantity, unit, frozenOn }: FrozenItem) =>
+  JSON.stringify({ name, quantity, unit, frozenOn });
+const used = (food: FrozenItem) =>
+  sentTo(usedItAll(food.id, form({ was: hidden(food) })));
+
+/** Takes the only frozen food out, and maybe gives its id to another. */
+async function useUp(reused: boolean) {
+  const [food] = listFrozen(db());
+  await used(food);
+  if (reused) {
+    const beef = { name: "beef", quantity: 2, unit: "lb" };
+    const day = { frozenOn: "2026-01-05" };
+    expect(freezeNew(db(), { ...beef, ...day }, today())).toBe(food.id);
+  }
+  return listFrozen(db());
+}
+const GONE = [
+  ["it's used up", false],
+  ["its id went to another food", true],
+] as const;
 
 describe("Freeze some", () => {
   /** The form as one page sends it: the same token and hidden fields. */
@@ -335,6 +357,23 @@ describe("Freeze some", () => {
 
       expect(await sentTo(send())).toBe(first);
       expect(listFrozen(db())).toHaveLength(1);
+    },
+  );
+
+  it.each(GONE)(
+    "says nothing was added when resent after %s",
+    async (_, reused) => {
+      const send = filled(stocked("ham"));
+      await sentTo(send());
+      const left = await useUp(reused);
+
+      // And again: the form is still remembered.
+      for (const time of [1, 2]) {
+        expect(await sentTo(send()), `resend ${time}`).toBe(
+          "/kitchen/freezer?did=already",
+        );
+      }
+      expect(listFrozen(db())).toEqual(left);
     },
   );
 
@@ -430,6 +469,20 @@ describe("Freeze something", () => {
     expect(listFrozen(db())).toHaveLength(1);
   });
 
+  it.each(GONE)(
+    "says nothing was added when resent after %s",
+    async (_, reused) => {
+      const fields = typed({ food: "peas" });
+      await send(fields);
+      const left = await useUp(reused);
+
+      for (const time of [1, 2]) {
+        expect((await send(fields)).message, `resend ${time}`).toBe(ALREADY);
+      }
+      expect(listFrozen(db())).toEqual(left);
+    },
+  );
+
   it("adds the same food again with the token it hands back", async () => {
     const fields = typed();
     const { token } = await send(fields);
@@ -459,16 +512,12 @@ describe("a frozen food's page", () => {
     const id = freezeNew(db(), { ...food, ...day }, today());
     return getFrozen(db(), id)!;
   }
-  const hidden = ({ name, quantity, unit, frozenOn }: FrozenItem) =>
-    JSON.stringify({ name, quantity, unit, frozenOn });
   const save = (food: FrozenItem, fields: Record<string, string> = {}) =>
     saveFrozen(
       food.id,
       EMPTY,
       form({ was: hidden(food), ...FOUR, unit: "cup", ...fields }),
     );
-  const used = (food: FrozenItem) =>
-    sentTo(usedItAll(food.id, form({ was: hidden(food) })));
 
   it("saves what was changed", async () => {
     const food = frozen();
@@ -509,6 +558,18 @@ describe("a frozen food's page", () => {
     expect(await used(food)).toBe(done);
     expect(await used(food)).toBe(done);
     expect(await sentTo(save(food))).toBe("/kitchen/freezer?did=gone");
+  });
+
+  it("says it's used up when its id has gone to another food", async () => {
+    const food = frozen();
+    await used(food);
+    const peas = { name: "peas", quantity: 1, unit: null };
+    const day = { frozenOn: "2026-01-05" };
+    expect(freezeNew(db(), { ...peas, ...day }, today())).toBe(food.id);
+
+    // No id: the page would have that food to answer for.
+    expect(await used(food)).toBe("/kitchen/freezer?did=used");
+    expect(listFrozen(db())).toMatchObject([{ name: "peas" }]);
   });
 
   it.each(["", "{", "null", '{"name":"soup","quantity":"2"}'])(

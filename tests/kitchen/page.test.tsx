@@ -263,6 +263,15 @@ describe("the freezer", () => {
     expect(made).not.toContain("is in the freezer");
   });
 
+  it("says a resent form added nothing, naming no food", async () => {
+    freeze("peas");
+
+    const html = await freezer({ did: "already" });
+
+    expect(html).toContain("already frozen earlier, so nothing was added.");
+    expect(html).not.toContain("Peas is in the freezer");
+  });
+
   it("only says it's used up once it's gone", async () => {
     const id = freeze("peas");
 

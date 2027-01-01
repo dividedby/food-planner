@@ -21,10 +21,16 @@ export const UNITS = Object.keys(PLURALS) as Unit[];
 export const isUnit = (value: unknown): value is Unit =>
   UNITS.some((unit) => unit === value);
 
+export const LEAST = 0.01;
 export const MOST = 999;
-export const isQuantity = (value: number) => value > 0 && value <= MOST;
+export const isQuantity = (value: number) => value >= LEAST && value <= MOST;
 
+const TOO_SMALL = `Type ${LEAST} or more.`;
 const TOO_BIG = `Keep it to ${MOST} or less.`;
+// "1,000", which can only be over the most.
+const THOUSANDS = /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/;
+// "7/4" too, which the ingredient reader leaves, as "80/20" isn't a number there.
+const FRACTION = /^(\d{1,3})\/(\d{1,3})$/;
 // Never broken across two lines
 const ONE_AND_A_HALF = "1\u00a01/2";
 
@@ -32,7 +38,8 @@ const ONE_AND_A_HALF = "1\u00a01/2";
 export function readQuantity(
   typed: string,
 ): { quantity: number } | { problem: string } {
-  const text = typed.trim();
+  // "5." is 5.
+  const text = typed.trim().replace(/(\d)\.$/, "$1");
   if (!text) {
     return { problem: `Type how much, such as 2 or ${ONE_AND_A_HALF}.` };
   }
@@ -40,21 +47,33 @@ export function readQuantity(
   if (Number(text) <= 0 || /^0+\/0*[1-9]\d*$/.test(text)) {
     return { problem: "Type more than zero." };
   }
-  if (Number(text) > MOST) return { problem: TOO_BIG };
-  const words = normalise(text).split(" ");
-  const read = readAmount(words, 0);
-  // All of it, and one number: not "2 lb" or "2 or 3".
-  if (read?.next !== words.length || read.amount.min !== read.amount.max) {
+  if (Number(text) < LEAST) return { problem: TOO_SMALL };
+  if (Number(text) > MOST || THOUSANDS.test(text)) return { problem: TOO_BIG };
+
+  const quantity = readNumber(normalise(text));
+  if (quantity === undefined) {
     return {
       problem: `Type a number, such as 2, 1/2 or ${ONE_AND_A_HALF}.`,
     };
   }
-  const quantity = read.amount.min;
+  if (quantity < LEAST) return { problem: TOO_SMALL };
   return quantity > MOST ? { problem: TOO_BIG } : { quantity };
 }
 
+function readNumber(text: string) {
+  const [, top, bottom] = FRACTION.exec(text) ?? [];
+  if (Number(bottom) > 0) return Number(top) / Number(bottom);
+  const words = text.split(" ");
+  const read = readAmount(words, 0);
+  // All of it, and one number: not "2 lb" or "2 or 3".
+  if (read?.next === words.length && read.amount.min === read.amount.max) {
+    return read.amount.min;
+  }
+}
+
+// A whole number of parts, and at least one, so nothing is written as "0".
 const isWhole = (value: number) =>
-  Math.abs(value - Math.round(value)) < 0.000000001;
+  Math.round(value) > 0 && Math.abs(value - Math.round(value)) < 0.000000001;
 const asFraction = (value: number, parts: number) =>
   writeFraction(rat(Math.round(value * parts), parts));
 

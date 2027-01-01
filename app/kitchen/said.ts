@@ -5,6 +5,9 @@ import type { Place } from "@/lib/kitchen/items";
 import { dayLabel, shortDay } from "@/lib/kitchen/use-soon";
 
 const GONE = "Someone removed this, so nothing was saved.";
+/** For a form sent again after what it froze has gone. */
+export const ALREADY_FROZEN =
+  "This was already frozen earlier, so nothing was added.";
 const staleWords = (name: string) =>
   `${name} changed since this page was opened, so nothing was saved. This is the latest.`;
 
@@ -18,6 +21,7 @@ export function frozenHappened(
   today: string,
 ) {
   if (did === "gone") return GONE;
+  if (did === "already") return ALREADY_FROZEN;
   if (!item) {
     return did === "used" ? "Used up. It’s out of the freezer." : undefined;
   }

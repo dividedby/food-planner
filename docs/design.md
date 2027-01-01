@@ -78,7 +78,7 @@ In the Fridge and Pantry, each food has its name, then "Low" or its use-by day w
 
 The Freezer is oldest first: Use these first (30 days or more), A few weeks (14 or more), Just frozen. Each IceCube shows its name, amount and the day it was frozen, with light frost after two weeks and heavy frost after a month. A food Picnic doesn't know gets the wooden spoon in its cube.
 
-An amount is a number above 0 and up to 999, typed as 2, 1.5, 1/2 or 1 1/2, with a unit or none: lb, oz, cup, bag, bowl or loaf. The day is today unless changed, and can't be after today or before 2000. Every freezing is its own cube, even of one food on one day.
+An amount is a number from 0.01 to 999, typed as 2, 1.5, 1/2 or 1 1/2, with a unit or none: lb, oz, cup, bag, bowl or loaf. The day is today unless changed, and can't be after today or before 2000. Every freezing is its own cube, even of one food on one day.
 
 - **Freeze something:** food, amount, unit and day. It stays open for the next one, and takes a food Picnic doesn't know
 - **Freeze some:** amount, unit, day and "What's left in the fridge?" (or pantry): Have some (already picked), A little or None, which set have, low or out. The use-by day stays. Then the Freezer says what went in

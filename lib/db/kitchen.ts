@@ -180,8 +180,7 @@ export function listFrozen(db: Db) {
 }
 
 function checkFrozen({ quantity, unit, frozenOn }: Frozen, today: string) {
-  if (!isQuantity(quantity))
-    throw new Error("An amount has to be above 0 and at most 999");
+  if (!isQuantity(quantity)) throw new Error("An amount has to be 0.01 to 999");
   if (unit !== null && !isUnit(unit)) throw new Error("That isn’t a unit");
   const problem = frozenDayProblem(frozenOn, today);
   if (problem) throw new Error(problem);

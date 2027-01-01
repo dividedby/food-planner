@@ -36,12 +36,17 @@ import { isDay } from "@/lib/kitchen/use-soon";
 import { formValues, linesOf, type FormState } from "@/lib/recipes/form";
 import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
-import { frozeWords, whatHappened } from "./said";
+import { ALREADY_FROZEN, frozeWords, whatHappened } from "./said";
 
 // Only freezing needs a token, since it adds a row each time. Adding a food
 // restocks it, and a repeated save changes nothing. No freezing waits.
-const froze = sendOnce<number>();
-const added = sendOnce<string>();
+const froze = sendOnce<Made>();
+const added = sendOnce<Made & { message: string }>();
+
+/** The row a form added. Its id can be another food's when it's sent again. */
+type Made = { id: number; name: string };
+const stillThere = ({ id, name }: Made) =>
+  getFrozen(getDb(), id)?.name === name;
 
 /** To a page that says what happened, in place of this one in the history. */
 function go(path: string, query: Record<string, string | number> = {}): never {
@@ -225,8 +230,8 @@ export async function freezeFromShelf(
   const values = formValues(data, [...FROZEN, "left"]);
   // Checked first: sent again, the item no longer looks as the form showed it.
   const key = froze.key(data, [id, data.get("was"), values]);
-  let row = froze.get(key);
-  if (row === undefined) {
+  let made = froze.get(key);
+  if (!made) {
     const db = getDb();
     const item = getItem(db, id);
     if (item?.place !== was.place || item.name !== was.name) {
@@ -245,10 +250,12 @@ export async function freezeFromShelf(
       if (result.saved === "stale") go(freezePage(id), { did: "stale" });
       go(placePage(was.place), { did: "gone" });
     }
-    row = result.id;
-    froze.remember(key, row);
+    made = { id: result.id, name: was.name };
+    froze.remember(key, made);
   }
-  go("/kitchen/freezer", { did: "froze", id: row });
+  // Remembered even once it's gone, so it isn't frozen a second time.
+  if (!stillThere(made)) go("/kitchen/freezer", { did: "already" });
+  go("/kitchen/freezer", { did: "froze", id: made.id });
 }
 
 /** What "Freeze something" answers, with the token for the next one. */
@@ -260,8 +267,9 @@ export async function freezeSomething(
 ): Promise<FreezeState> {
   const values = formValues(data, ["food", ...FROZEN]);
   const key = added.key(data, values);
-  let message = added.get(key);
-  if (message === undefined) {
+  const made = added.get(key);
+  let message = made && (stillThere(made) ? made.message : ALREADY_FROZEN);
+  if (!message) {
     const { name, problem } = readFood(values.food);
     const { errors, frozen } = readFrozen(values);
     if (problem) errors.food = problem;
@@ -269,10 +277,10 @@ export async function freezeSomething(
       // Still the token it came with: an earlier one may be spent.
       return { errors, values, token: String(data.get("token")) };
     }
-    freezeNew(getDb(), { name, ...frozen }, today());
+    const id = freezeNew(getDb(), { name, ...frozen }, today());
     message = frozeWords({ name, ...frozen });
     if (!matchFood(name)) message += UNKNOWN;
-    added.remember(key, message);
+    added.remember(key, { id, name, message });
   }
 
   revalidatePath("/kitchen", "layout");
@@ -329,8 +337,11 @@ export async function saveFrozen(
 
 export async function usedItAll(id: number, data: FormData) {
   const was = sentFrozen(id, data);
-  const result = takeOut(getDb(), id, was);
+  const db = getDb();
+  const result = takeOut(db, id, was);
   if (result === "stale") go(frozenPage(id), { did: "stale" });
-  // Already gone is what was asked for, as with Remove.
-  go("/kitchen/freezer", { did: "used", id });
+  // Already gone is what was asked for, as with Remove. The id may be another
+  // food's by now, and then the page is told nothing about it.
+  const taken = result === "gone" && getFrozen(db, id);
+  go("/kitchen/freezer", taken ? { did: "used" } : { did: "used", id });
 }

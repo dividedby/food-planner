@@ -22,6 +22,10 @@ describe("a typed amount", () => {
     ["1½", 1.5],
     ["2 ¾", 2.75],
     ["999", 999],
+    ["7/4", 1.75],
+    ["5.", 5],
+    ["0.01", 0.01],
+    ["1/100", 0.01],
   ])("reads %j", (typed, quantity) => {
     expect(readQuantity(typed)).toEqual({ quantity });
   });
@@ -43,6 +47,12 @@ describe("a typed amount", () => {
     ["999.5", /999 or less/],
     ["999 1/2", /999 or less/],
     ["1".repeat(400), /999 or less/],
+    ["1,000", /999 or less/],
+    ["12,500.5", /999 or less/],
+    ["1,5", /Type a number/],
+    ["0.009", /0\.01 or more/],
+    ["1/999", /0\.01 or more/],
+    ["0.0000001", /0\.01 or more/],
   ])("refuses %j", (typed, problem) => {
     expect(readQuantity(typed)).toEqual({
       problem: expect.stringMatching(problem),
@@ -74,16 +84,21 @@ describe("an amount as shown", () => {
     "1/8",
     "1/6",
     "5/12",
-    "1/999",
+    "1/99",
     "1.35",
     "0.333",
-    "0.000001",
+    "0.01",
     "998 7/8",
   ])("reads %j back as the same amount", (typed) => {
     const read = readQuantity(typed) as { quantity: number };
 
     expect(readQuantity(showQuantity(read.quantity))).toEqual(read);
   });
+});
+
+// Only a row written by hand could hold one this small.
+it.each([1e-10, 4e-7, 0.001])("never shows %d as nothing", (quantity) => {
+  expect(showQuantity(quantity)).not.toBe("0");
 });
 
 describe("the freezer's groups", () => {
