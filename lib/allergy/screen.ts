@@ -107,7 +107,7 @@ const WORDS: [FoodId | Tags, string][] = [
   ["tomato", "beef tomato, beefsteak tomato"],
   ["peach", "doughnut peach, donut peach"],
   ["pickle", "bread and butter pickle"],
-  [{}, "water chestnut, tiger nut, cocoa butter, apple butter, shea butter, butter bean, pumpkin butter, sunflower butter, sunflower seed butter, sun butter, creme of tartar, cream of rice, crab apple, milk thistle, lady finger okra, rice milk, hemp milk, pea milk, flax milk, rice vermicelli, glass noodle, cellophane noodle, bean thread noodle, mung bean noodle, bean noodle, shirataki noodle, konjac noodle, kelp noodle, zucchini noodle, sweet potato noodle, rice cake, rice paper, rice paper roll, lettuce wrap, potato flour, tapioca flour, cassava flour, sorghum flour, buckwheat flour, millet flour, teff flour, root beer, ginger beer, ginger ale, sherry vinegar, champagne vinegar, white wine vinegar, wine vinegar, scotch bonnet, cauliflower steak, portobello steak, steak seasoning, seafood seasoning, burger seasoning, pizza seasoning, broccoli slaw, slaw mix, sushi rice, sushi grade, swiss chard, cauliflower crust, speck of, chuck it, chocolate brown"],
+  [{}, "water chestnut, tiger nut, cocoa butter, apple butter, shea butter, butter bean, pumpkin butter, sunflower butter, sunflower seed butter, sun butter, creme of tartar, cream of rice, crab apple, milk thistle, lady finger okra, rice milk, hemp milk, pea milk, flax milk, rice vermicelli, glass noodle, cellophane noodle, bean thread noodle, mung bean noodle, bean noodle, shirataki noodle, konjac noodle, kelp noodle, zucchini noodle, sweet potato noodle, rice cake, rice paper, rice paper roll, lettuce wrap, potato flour, tapioca flour, cassava flour, sorghum flour, buckwheat flour, millet flour, teff flour, root beer, ginger beer, ginger ale, sherry vinegar, champagne vinegar, white wine vinegar, wine vinegar, scotch bonnet, cauliflower steak, portobello steak, steak seasoning, seafood seasoning, burger seasoning, pizza seasoning, broccoli slaw, slaw mix, apple pie spice, sushi rice, sushi grade, swiss chard, cauliflower crust, speck of, chuck it, chocolate brown"],
   [{ may: ["tree-nut"] }, "coconut flour, coconut meat, coconut butter"],
 
   // Kitchen things that steps name
@@ -227,9 +227,9 @@ const DISHES: [Tags, string][] = [
   [{ may: ["wheat"] }, "dough, crumb, sandwich, burrito, wraps, spring roll, rice pasta, chickpea pasta, lentil pasta, corn pasta"],
   [{ may: ["wheat", "soy", "sesame"] }, "rice cracker"],
   // "a wrap" and "a roll" are the food: "wrap in foil" is something to do.
-  [{ may: ["wheat"] }, "a roll, the roll, each roll, a sub, the crumble, a wrap, the wrap, each wrap, dredge, dredged, dredging"],
+  [{ may: ["wheat"] }, "a sub, the sub, the crumble, a wrap, the wrap, each wrap, dredge, dredged, dredging"],
   [{ may: ["wheat", "egg"] }, "batter, battered, fritter"],
-  [{ may: ["wheat", "egg", "milk", "soy"] }, "cake, cupcake, muffin, rolls, cornbread, corn bread, stuffing, blondie, snickerdoodle"],
+  [{ may: ["wheat", "egg", "milk", "soy"] }, "cake, cupcake, muffin, rolls, a roll, the roll, each roll, cornbread, corn bread, stuffing, blondie, snickerdoodle"],
   [{ may: ["wheat", "egg", "milk", "soy", "tree-nut", "peanut"] }, "cookie, brownie"],
   [{ may: ["wheat", "milk", "tree-nut"] }, "streusel, apple crumble, fruit crumble, berry crumble, rhubarb crumble, crumble topping, apple crisp, fruit crisp"],
   [{ may: ["wheat", "milk"] }, "roux, gravy"],
