@@ -58,9 +58,9 @@ Start with a link (largest), or type or paste it in. A link is read by code and 
 
 ### Kitchen
 
-A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first, each food with its day and place; past six, the rest are folded away. The Fridge and Pantry doors are links to their own pages: a door swings open and goes there, and with reduced motion it goes at once. Close comes back, and the keyboard lands on that door. PrimaryButton: "Add food", in the Fridge and Pantry too. An empty kitchen offers "Fill your kitchen" first, and a full one keeps a quiet link to it at the bottom.
+A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon sits above them, soonest first, each food with its day and place; past six, the rest are folded away. Each door is a link to its own page: it swings open and goes there, and with reduced motion it goes at once. Close comes back, and the keyboard lands on that door. PrimaryButton: "Add food", in the Fridge and Pantry too, and "Freeze something" in the Freezer. An empty kitchen, with nothing in any of the three, offers "Fill your kitchen" first, and a full one keeps a quiet link to it at the bottom.
 
-The freezer comes next: until then its door stays shut and says "soon". "Snap a photo or tell Claude" takes over as the PrimaryButton on the closed kitchen with step 10, and "Freeze something" is the Freezer's.
+"Snap a photo or tell Claude" takes over as the PrimaryButton on the closed kitchen with step 10.
 
 - **Run out:** food that's out leaves the shelf and waits in a closed list under it, where "Got more" restocks it
 - **A food's page:** Have it, Low or Out; the use-by day, saying whether it's our guess or ours to keep; and Remove, which doesn't ask first, since the food can be added again
@@ -74,9 +74,15 @@ What holds a food says where it is, here and anywhere places are mixed:
 - **Tub:** loose fruit and vegetables in the fridge
 - **IceCube:** everything in the freezer
 
-In the Fridge and Pantry, each food has its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Packaging comes first and loose fruit and vegetables sit on the lowest shelves. Tapping a food changes its level or use-by day, and will offer "Freeze some" once the freezer is built. In the Freezer, it changes the amount or the day it was frozen.
+In the Fridge and Pantry, each food has its name, then "Low" or its use-by day when there is one. No word means we have it. Something that's out isn't on the shelf. Packaging comes first and loose fruit and vegetables sit on the lowest shelves. Tapping a food changes its level or use-by day, and offers "Freeze some" unless it's out. In the Freezer, it changes the amount, unit or day it was frozen.
 
-The Freezer is oldest first: Use these first (a month or more), A few weeks (two weeks or more), Just frozen. Each IceCube shows its amount and the day it was frozen, with light frost after two weeks and heavy frost after a month.
+The Freezer is oldest first: Use these first (30 days or more), A few weeks (14 or more), Just frozen. Each IceCube shows its name, amount and the day it was frozen, with light frost after two weeks and heavy frost after a month. A food Picnic doesn't know gets the wooden spoon in its cube.
+
+An amount is a number above 0 and up to 999, typed as 2, 1.5, 1/2 or 1 1/2, with a unit or none: lb, oz, cup, bag, bowl or loaf. The day is today unless changed, and can't be after today or before 2000. Every freezing is its own cube, even of one food on one day.
+
+- **Freeze something:** food, amount, unit and day. It stays open for the next one, and takes a food Picnic doesn't know
+- **Freeze some:** amount, unit, day and "What's left in the fridge?" (or pantry): Have some (already picked), A little or None, which set have, low or out. The use-by day stays. Then the Freezer says what went in
+- **A frozen food's page:** amount, unit and day with Save, and "Used it all", which doesn't ask first
 
 ### Kitchen gear
 

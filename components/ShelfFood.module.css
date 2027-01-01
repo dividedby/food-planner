@@ -37,6 +37,24 @@
   overflow-wrap: anywhere;
 }
 
+/* On one line when it fits, or the amount under a long name */
+.counted {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.25em;
+  max-width: 100%;
+}
+
+.counted .name {
+  padding: 0;
+}
+
+.amount {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .day,
 .low {
   line-height: 1.2;

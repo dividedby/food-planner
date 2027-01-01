@@ -19,25 +19,22 @@ const NAMES = { fridge: "Fridge", freezer: "Freezer", pantry: "Pantry" };
 // The .42s swing in the stylesheet, plus a beat
 const SWING_MS = 460;
 
-type Props = { place: KitchenPlace } & (
-  | { href: string; onOpen?: never; soon?: never; children: ReactNode }
-  | { onOpen: () => void; href?: never; soon?: never; children: ReactNode }
-  | { soon: true; href?: never; onOpen?: never; children?: never }
+type Props = { place: KitchenPlace; children: ReactNode } & (
+  { href: string; onOpen?: never } | { onOpen: () => void; href?: never }
 );
 
 /**
  * A closed door that fills its box and swings open on tap, showing `children`
- * (KitchenShelves) behind it, then goes to `href` or calls `onOpen`. A `soon`
- * door stays shut.
+ * (KitchenShelves) behind it, then goes to `href` or calls `onOpen`.
  */
-export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
+export function KitchenDoor({ place, href, onOpen, children }: Props) {
   const router = useRouter();
   const [swinging, setSwinging] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const link = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     // Close brought us back: focus its door.
-    if (place !== "freezer" && arrived(`shut ${place}`)) link.current?.focus();
+    if (arrived(`shut ${place}`)) link.current?.focus();
   }, [place]);
   useEffect(() => {
     // Back can bring a page back just as it was left, door open.
@@ -71,8 +68,8 @@ export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
   }
 
   function follow(event: MouseEvent) {
-    // A new tab or window is the browser's to open, and the freezer has no page.
-    if (!isPlain(event) || place === "freezer") return;
+    // A new tab or window is the browser's to open.
+    if (!isPlain(event)) return;
     const spot = `open ${place}` as const;
     if (still()) {
       setOff(spot, event.currentTarget);
@@ -88,12 +85,7 @@ export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
     });
   }
 
-  const label = (
-    <span className={styles.label}>
-      {NAMES[place]}
-      {soon && <small>soon</small>}
-    </span>
-  );
+  const label = <span className={styles.label}>{NAMES[place]}</span>;
   const face =
     place === "pantry" ? (
       <>
@@ -126,35 +118,29 @@ export function KitchenDoor({ place, href, onOpen, soon, children }: Props) {
     <div
       className={`${styles.door} ${styles[place]} ${swinging ? styles.swing : ""}`}
     >
-      {soon ? (
-        <div className={styles.button}>{face}</div>
+      <div className={styles.behind} inert>
+        <KitchenInside place={place}>{children}</KitchenInside>
+      </div>
+      {href ? (
+        <Link
+          ref={link}
+          href={href}
+          className={styles.button}
+          aria-label={`Open the ${place}`}
+          data-door={place}
+          onClick={follow}
+        >
+          {face}
+        </Link>
       ) : (
-        <>
-          <div className={styles.behind} inert>
-            <KitchenInside place={place}>{children}</KitchenInside>
-          </div>
-          {href ? (
-            <Link
-              ref={link}
-              href={href}
-              className={styles.button}
-              aria-label={`Open the ${place}`}
-              data-door={place}
-              onClick={follow}
-            >
-              {face}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              className={styles.button}
-              aria-label={`Open the ${place}`}
-              onClick={open}
-            >
-              {face}
-            </button>
-          )}
-        </>
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={`Open the ${place}`}
+          onClick={open}
+        >
+          {face}
+        </button>
       )}
     </div>
   );

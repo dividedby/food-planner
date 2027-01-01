@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Done } from "@/app/settings/food-rules/Done";
@@ -107,6 +108,15 @@ export default async function Item({
             </div>
             <small id="guess">{guessWords(item)}</small>
           </form>
+        )}
+
+        {item.level !== "out" && (
+          <Link
+            href={`/kitchen/item/${item.id}/freeze`}
+            className={styles.outlined}
+          >
+            Freeze some
+          </Link>
         )}
 
         <form action={remove.bind(null, item.id)}>

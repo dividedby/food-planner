@@ -5,7 +5,7 @@
 import type { Place } from "./items";
 
 /** A place's own page, or its closed door in the kitchen. */
-type Spot = `${"open" | "shut"} ${Place}`;
+type Spot = `${"open" | "shut"} ${Place | "freezer"}`;
 
 let next: { spot: Spot; forget: () => void } | undefined;
 

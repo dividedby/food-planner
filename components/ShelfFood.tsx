@@ -5,6 +5,7 @@ import styles from "./ShelfFood.module.css";
 export function ShelfFood({
   picture,
   name,
+  amount,
   low,
   day,
   href,
@@ -13,10 +14,12 @@ export function ShelfFood({
   /** A MealSticker of its packaging, a Basket, a Tub or an IceCube */
   picture: ReactNode;
   name: string;
+  /** How much is frozen. It follows the name and is never cut off. */
+  amount?: string;
   /** Shown instead of the day. No word means we have it. */
   low?: boolean;
   /** The use-by or frozen day, as shown */
-  day?: string;
+  day?: ReactNode;
   /** Makes it a link to the food */
   href?: string;
   onClick?: () => void;
@@ -24,7 +27,14 @@ export function ShelfFood({
   const food = (
     <>
       <span className={styles.picture}>{picture}</span>
-      <span className={styles.name}>{name}</span>
+      {amount ? (
+        <span className={styles.counted}>
+          <span className={styles.name}>{name},</span>{" "}
+          <span className={styles.amount}>{amount}</span>
+        </span>
+      ) : (
+        <span className={styles.name}>{name}</span>
+      )}
       {low ? (
         <span className={styles.low}>Low</span>
       ) : (

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import type { KitchenPlace } from "@/components/KitchenInside";
 import { arrived, isPlain, setOff } from "@/lib/kitchen/arriving";
-import type { Place } from "@/lib/kitchen/items";
 
 /**
  * Takes focus when a door led here, and sends it back to that door. Without
@@ -13,7 +13,7 @@ export function CloseLink({
   place,
   className,
 }: {
-  place: Place;
+  place: KitchenPlace;
   className: string;
 }) {
   const ref = useRef<HTMLAnchorElement>(null);

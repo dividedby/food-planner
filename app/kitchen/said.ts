@@ -1,7 +1,38 @@
 import { capital } from "@/lib/allergy/choices";
-import type { ShelfItem } from "@/lib/db/kitchen";
+import type { FrozenItem, ShelfItem } from "@/lib/db/kitchen";
+import { showAmount } from "@/lib/kitchen/freezer";
 import type { Place } from "@/lib/kitchen/items";
-import { dayLabel } from "@/lib/kitchen/use-soon";
+import { dayLabel, shortDay } from "@/lib/kitchen/use-soon";
+
+const GONE = "Someone removed this, so nothing was saved.";
+const staleWords = (name: string) =>
+  `${name} changed since this page was opened, so nothing was saved. This is the latest.`;
+
+export const frozeWords = ({ name, quantity, unit }: Omit<FrozenItem, "id">) =>
+  `${capital(name)} is in the freezer, ${showAmount(quantity, unit)}.`;
+
+/** As `whatHappened`, for frozen food. */
+export function frozenHappened(
+  did: string | string[] | undefined,
+  item: FrozenItem | undefined,
+  today: string,
+) {
+  if (did === "gone") return GONE;
+  if (!item) {
+    return did === "used" ? "Used up. It’s out of the freezer." : undefined;
+  }
+  const name = capital(item.name);
+  switch (did) {
+    case "froze":
+      return frozeWords(item);
+    case "saved": {
+      const amount = showAmount(item.quantity, item.unit);
+      return `Saved: ${name}, ${amount}, frozen ${shortDay(item.frozenOn, today)}.`;
+    }
+    case "stale":
+      return staleWords(name);
+  }
+}
 
 /**
  * The words for something done, from the address. The name comes from the row
@@ -14,7 +45,7 @@ export function whatHappened(
   place: Place,
   today: string,
 ) {
-  if (did === "gone") return "Someone removed this, so nothing was saved.";
+  if (did === "gone") return GONE;
   if (!item) {
     return did === "removed" ? `Removed it from the ${place}.` : undefined;
   }
@@ -34,7 +65,10 @@ export function whatHappened(
       return day ? `Saved: ${name}, ${day}.` : `Saved: no day for ${name}.`;
     case "badday":
       return "That isn’t a day. Pick one, then tap Save.";
+    case "nofreeze":
+      if (item.level !== "out") return;
+      return `${name} is out, so there’s nothing to freeze.`;
     case "stale":
-      return `${name} changed since this page was opened, so nothing was saved. This is the latest.`;
+      return staleWords(name);
   }
 }

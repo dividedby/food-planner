@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
+import { frozenDayProblem, isQuantity, isUnit } from "../kitchen/freezer";
 import { cleanName, identity, type Level, type Place } from "../kitchen/items";
 import { guessFor } from "../kitchen/shelf-life";
+import { isDay } from "../kitchen/use-soon";
 import type { Db } from "./client";
 import { kitchenItems } from "./schema";
 
@@ -86,14 +88,6 @@ const outOfDate = (item: ShelfItem, was: Was) =>
   item.useBy !== was.useBy ||
   item.useBySetByHand !== was.useBySetByHand;
 
-/** A day on the calendar, written YYYY-MM-DD. */
-export function isDay(text: string) {
-  const time = Date.parse(text);
-  return (
-    !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === text
-  );
-}
-
 /** Saves a level, or a use-by day set by hand. Null clears the day. */
 export function changeItem(
   db: Db,
@@ -135,6 +129,145 @@ export function removeItem(db: Db, id: number, was: Was): Saved {
     const item = shown(tx, id, was);
     if (!item) return "gone";
     if (outOfDate(item, was)) return "stale";
+    tx.delete(kitchenItems).where(eq(kitchenItems.id, id)).run();
+    return "saved";
+  });
+}
+
+/** Something in the freezer: how much, and the day it went in. */
+export type FrozenItem = {
+  id: number;
+  name: string;
+  quantity: number;
+  unit: string | null;
+  frozenOn: string;
+};
+export type Frozen = Pick<FrozenItem, "quantity" | "unit" | "frozenOn">;
+/** What a form for frozen food showed when it was filled in. */
+export type WasFrozen = Frozen & Pick<FrozenItem, "name">;
+
+// The database sees that a freezer row has an amount and a day.
+const toFrozen = (row: typeof kitchenItems.$inferSelect): FrozenItem => ({
+  id: row.id,
+  name: row.name,
+  quantity: row.frozenQuantity!,
+  unit: row.frozenUnit,
+  frozenOn: row.frozenOn!,
+});
+
+/** Frozen food. A Fridge or Pantry row is never given out here. */
+export function getFrozen(db: Db, id: number) {
+  const row = db
+    .select()
+    .from(kitchenItems)
+    .where(eq(kitchenItems.id, id))
+    .get();
+  return row?.place === "freezer" ? toFrozen(row) : undefined;
+}
+
+/** Everything in the freezer, oldest first, then by name. */
+export function listFrozen(db: Db) {
+  return db
+    .select()
+    .from(kitchenItems)
+    .where(eq(kitchenItems.place, "freezer"))
+    .all()
+    .map(toFrozen)
+    .sort(
+      (a, b) =>
+        a.frozenOn.localeCompare(b.frozenOn) || a.name.localeCompare(b.name),
+    );
+}
+
+function checkFrozen({ quantity, unit, frozenOn }: Frozen, today: string) {
+  if (!isQuantity(quantity))
+    throw new Error("An amount has to be above 0 and at most 999");
+  if (unit !== null && !isUnit(unit)) throw new Error("That isn’t a unit");
+  const problem = frozenDayProblem(frozenOn, today);
+  if (problem) throw new Error(problem);
+}
+
+const frozenColumns = ({ quantity, unit, frozenOn }: Frozen) => ({
+  frozenQuantity: quantity,
+  frozenUnit: unit,
+  frozenOn,
+});
+
+/** Every freezing is its own row, even of one food on one day. */
+export function freezeNew(
+  db: Db,
+  { name, ...frozen }: WasFrozen,
+  today: string,
+) {
+  const clean = cleanName(name);
+  if (!clean) throw new Error("A food needs a name");
+  checkFrozen(frozen, today);
+  const row = { place: "freezer" as const, name: clean };
+  return addItem(db, { ...row, ...frozenColumns(frozen) });
+}
+
+/**
+ * Freezes some of a Fridge or Pantry item, and marks what's left of it. Its
+ * use-by day stays. Food that's out has nothing to take, so it's "gone".
+ */
+export function freezeSome(
+  db: Db,
+  id: number,
+  was: Was,
+  { left, ...frozen }: Frozen & { left: Level },
+  today: string,
+): { saved: "saved"; id: number } | { saved: "stale" | "gone" } {
+  checkFrozen(frozen, today);
+  return db.transaction((tx) => {
+    const item = shown(tx, id, was);
+    if (!item || item.level === "out") return { saved: "gone" as const };
+    if (outOfDate(item, was)) return { saved: "stale" as const };
+    const added = freezeNew(tx, { name: item.name, ...frozen }, today);
+    tx.update(kitchenItems)
+      .set({ level: left })
+      .where(eq(kitchenItems.id, id))
+      .run();
+    return { saved: "saved" as const, id: added };
+  });
+}
+
+// As with `shown`, a removed row's id can go to another food.
+function shownFrozen(db: Db, id: number, was: WasFrozen) {
+  const item = getFrozen(db, id);
+  return item?.name === was.name ? item : undefined;
+}
+
+const sameFrozen = (a: Frozen, b: Frozen) =>
+  a.quantity === b.quantity && a.unit === b.unit && a.frozenOn === b.frozenOn;
+
+export function changeFrozen(
+  db: Db,
+  id: number,
+  was: WasFrozen,
+  next: Frozen,
+  today: string,
+): Saved {
+  checkFrozen(next, today);
+  return db.transaction((tx) => {
+    const item = shownFrozen(tx, id, was);
+    if (!item) return "gone";
+    // A form sent twice, or two people saying the same thing.
+    if (sameFrozen(item, next)) return "saved";
+    if (!sameFrozen(item, was)) return "stale";
+    tx.update(kitchenItems)
+      .set(frozenColumns(next))
+      .where(eq(kitchenItems.id, id))
+      .run();
+    return "saved";
+  });
+}
+
+/** Takes it out of the freezer. */
+export function useAllFrozen(db: Db, id: number, was: WasFrozen): Saved {
+  return db.transaction((tx) => {
+    const item = shownFrozen(tx, id, was);
+    if (!item) return "gone";
+    if (!sameFrozen(item, was)) return "stale";
     tx.delete(kitchenItems).where(eq(kitchenItems.id, id)).run();
     return "saved";
   });

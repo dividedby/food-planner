@@ -15,6 +15,11 @@
   font-weight: 700;
 }
 
+/* What was said before would sit oddly over what's wrong now */
+.page:has([aria-invalid="true"]) > .done {
+  display: none;
+}
+
 .done:empty {
   /* Takes no gap until there's something to say */
   position: absolute;
@@ -168,10 +173,12 @@ details.block {
   flex: 1;
 }
 
-.close {
+.close,
+.outlined {
   display: inline-flex;
   flex: none;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0 16px;
   border-radius: 16px;
@@ -207,7 +214,8 @@ details.block {
   text-align: center;
 }
 
-.food h1 {
+.food h1,
+.food h2 {
   max-width: 100%;
   font-size: 27px;
   line-height: 1.1;
@@ -271,6 +279,13 @@ details.block {
   gap: 10px;
 }
 
+.amount {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+}
+
 .where,
 .group {
   min-width: 0;
@@ -299,6 +314,7 @@ details.block {
   padding: 0 12px;
   border: 1.5px solid var(--color-rule);
   border-radius: 14px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
