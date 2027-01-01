@@ -116,6 +116,8 @@ describe("another food", () => {
       ["allergen:fish", "allergen:shellfish"],
       "Saved as fish and shellfish, two of the allergens.",
     ],
+    ["avoid", "Cow’s milk", ["food:milk"], "Added milk."],
+    ["avoid", "cow milk", ["food:milk"], "Added milk."],
     ["avoid", "dairy", ["allergen:milk"], saved("milk")],
     ["avoid", "gluten", ["allergen:gluten"], "Added gluten."],
     [

@@ -31,7 +31,7 @@ const GROUP_NAMES: Record<Group, string> = {
 const EVERYDAY: [Allergen[], string][] = [
   [
     ["milk"],
-    "dairy, dairy free, dairy product, dairy products, milk product, milk products, cow milk, cows milk, cow's milk, lactose, lactose intolerant, lactose intolerance, casein, whey",
+    "dairy, dairy free, dairy product, dairy products, milk product, milk products, lactose, lactose intolerant, lactose intolerance, casein, whey",
   ],
   [["egg"], "albumen, albumin"],
   [["soy"], "soya, soya bean, soya beans"],
