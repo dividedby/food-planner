@@ -28,13 +28,17 @@ DayTiles for the whole month. Past days are colored by rating, with a heart for 
 
 ### Week (Plan)
 
-A NightCard for each night, Monday to Sunday, plus a StickyNote for thaw notes. Pick up a NightCard and a DropSlot shows where it lands. Dropping on a planned night swaps the two; a locked night has to be unlocked first. "Move to" does the same without dragging.
+A NightCard for each night, Monday to Sunday, plus a StickyNote for thaw notes. The page shows this week, with the week before and after a tap away, and "Back to this week" on any other. It is where the app opens.
+
+A dinner is planned by hand on the night's own page. Tap a night, then a saved recipe (searched and grouped as in Recipes), "Leftovers" or "Eating out". "Clear this night" doesn't ask first, since it can be planned again. A card shows the recipe's current title, or the saved one once the recipe is deleted, with the same allergy or avoid warning as its row in Recipes. The night's page also says what the planned dinner still needs, unless the night has passed, and names any food on our list that Picnic can't check for. A recipe or planned dinner whose category is gear marked Ask first or Don't have says so, and picking it anyway is the asking. Nothing is said about gear until someone has answered that page. A past, locked or recorded night can't be changed, and its page says why. A past night with nothing planned isn't a link. A save from an out-of-date page is refused.
+
+Pick up a NightCard and a DropSlot shows where it lands. Dropping on a planned night swaps the two; a locked night has to be unlocked first. "Move to" does the same without dragging.
 
 "Draft our week" asks Claude for a draft, which fills only open, unlocked nights and becomes the plan once accepted. If there aren't enough saved recipes that fit, nights stay open. A long recipe shows "Start by 3:00", counted back from the household's dinner time.
 
 "How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers. Made it is the same action as "Cooked it" on a recipe: it opens Rate a meal and suggests what's now low or out. If we cooked something other than the plan, the displaced dinner is offered the next open night, or dropped.
 
-Month and Week are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. Plan opens on Week. The Month grid starts on Monday too.
+Month and Week are two folder tabs under the PicnicBlanket, like the ones on a FolderCard. The tabs arrive with Month. Plan opens on Week. The Month grid starts on Monday too.
 
 ### Rate a meal
 
@@ -165,7 +169,7 @@ One page, linked from Recipes until Settings exists: allergies first, then foods
 - **Loved, but it's been a while:** Loved it, and not made recently. How long counts as a while is a setting
 - **Categories:** a recipe can have more than one. When none fits, Claude suggests a new one, and it's added once we approve it
 - **Servings:** code changes the amounts for the day, or for our version. The Original never changes, and an amount it can't fully read is marked and left as written
-- **Kitchen gear:** "A lot" is favored, "Sometimes" shows up less, "Ask first" is never put in the week without asking, and "Don't have" only appears if there's another way to cook it
+- **Kitchen gear:** in a draft, "A lot" is favored, "Sometimes" shows up less, "Ask first" is never put in the week without asking, and "Don't have" only appears if there's another way to cook it. Planning by hand notes "Ask first" and "Don't have" and leaves the pick to us
 - **Another way to cook it:** the ask-first choices are use it, make it with gear we like, or pick another recipe. Claude suggests the new time and temperature, and keeps the same safe internal temperature for meat
 - **Busy nights (v1.1):** only quick or slow cooker meals
 - **Repeats (v1.1):** pinned favorites come back on schedule; everything else waits a set time

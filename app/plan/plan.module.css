@@ -1,0 +1,73 @@
+/* The week before, its dates and the week after */
+.weeks {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Two short lines, which leaves the dates room on a narrow screen */
+.beside {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min-content;
+  min-width: 44px;
+  min-height: 44px;
+  overflow-wrap: normal;
+  color: inherit;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: underline;
+}
+
+.dates {
+  font: 700 17px/1.15 var(--font-title);
+  text-align: center;
+}
+
+.back {
+  justify-self: center;
+}
+
+/* Two columns, and one once the text is too big for two */
+.nights {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(9em, calc(50% - 3px))), 1fr)
+  );
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A night */
+.title {
+  font-size: 23px;
+  line-height: 1.1;
+}
+
+.tonight {
+  display: block;
+  font-size: 17px;
+}
+
+/* Over the one column of the block it sits in, whichever stylesheet loads last */
+div.planned {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+
+.group {
+  margin-top: 6px;
+}
+
+/* A recipe's whole row is the button */
+.choice {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+}

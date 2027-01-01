@@ -6,7 +6,7 @@ import styles from "./recipes/recipes.module.css";
 
 export const metadata: Metadata = { title: "Nothing here" };
 
-// Plan, Kitchen and List land here until they're built.
+// List lands here until it’s built.
 export default function NotFound() {
   return (
     <>

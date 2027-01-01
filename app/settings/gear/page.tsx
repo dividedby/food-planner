@@ -37,9 +37,10 @@ export default async function KitchenGear({
           {whatHappened(saved, stored)}
         </Done>
         <p>
-          This is for later, when Picnic plans your week. It’ll use <b>A lot</b>{" "}
-          most and <b>Sometimes</b> less, check with you before <b>Ask first</b>
-          , and work around what you <b>Don’t have</b>.
+          A night’s page already notes <b>Ask first</b> and <b>Don’t have</b>{" "}
+          gear. When Picnic plans your week, it’ll use <b>A lot</b> most and{" "}
+          <b>Sometimes</b> less, check with you before <b>Ask first</b>, and
+          work around what you <b>Don’t have</b>.
         </p>
         <p>
           You can skip this. Picnic starts with an oven, a stovetop and a sheet

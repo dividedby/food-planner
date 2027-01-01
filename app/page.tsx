@@ -1,11 +1,6 @@
-import { BottomNav } from "@/components/BottomNav";
-import { FarmHeader } from "@/components/FarmHeader";
+import { redirect } from "next/navigation";
 
+// The installed app opens here.
 export default function Home() {
-  return (
-    <>
-      <FarmHeader scene="full" title="Picnic" />
-      <BottomNav current="plan" />
-    </>
-  );
+  redirect("/plan");
 }

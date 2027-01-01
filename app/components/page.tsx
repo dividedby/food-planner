@@ -278,6 +278,22 @@ export default function Components() {
             name="Breakfast for dinner"
           />
           <NightCard day="Sun" stickerId="chicken" name="Roast chicken" />
+          <NightCard
+            day="Mon 4"
+            stickerId="tacos"
+            name="Fajitas"
+            href="#NightCard"
+            tonight
+          />
+          <NightCard day="Tue 5" name="Pick a dinner" href="#NightCard" />
+          <NightCard
+            day="Wed 6"
+            stickerId="pasta"
+            name="Noodle bake"
+            warning={{ text: "Has wheat", allergy: true }}
+            href="#NightCard"
+          />
+          <NightCard day="Thu 7" name="Nothing planned" />
         </div>
       </Example>
 

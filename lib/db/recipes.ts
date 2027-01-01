@@ -137,11 +137,20 @@ export function getOurVersion(db: Db, id: number) {
 
 /**
  * Every recipe as our version has it, A to Z, each checked against our rules,
- * and against what's in the kitchen when there's anything in it.
+ * and against what's in the kitchen when there's anything in it. With `ids`,
+ * only those.
  */
-export function listRecipes(db: Db, kitchen = getKitchen(db)): RecipeRow[] {
+export function listRecipes(
+  db: Db,
+  kitchen = getKitchen(db),
+  ids?: number[],
+): RecipeRow[] {
   const changed = Map.groupBy(
-    db.select().from(changes).where(isNotNull(changes.recipeId)).all(),
+    db
+      .select()
+      .from(changes)
+      .where(ids ? inArray(changes.recipeId, ids) : isNotNull(changes.recipeId))
+      .all(),
     (change) => change.recipeId,
   );
   // Oldest first, so the latest rating of each recipe is the one kept.
@@ -160,6 +169,7 @@ export function listRecipes(db: Db, kitchen = getKitchen(db)): RecipeRow[] {
     .select()
     .from(recipes)
     .leftJoin(sources, eq(sources.id, recipes.sourceId))
+    .where(ids && inArray(recipes.id, ids))
     .all()
     .map(({ recipes: recipe, sources: source }) => {
       const own = changed.get(recipe.id) ?? [];
@@ -181,6 +191,7 @@ export function listRecipes(db: Db, kitchen = getKitchen(db)): RecipeRow[] {
         );
       return {
         id: recipe.id,
+        made: recipe.createdAt.getTime(),
         title,
         categories: categoryIds(body),
         sticker: recipe.sticker,
