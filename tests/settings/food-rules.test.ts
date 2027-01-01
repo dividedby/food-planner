@@ -101,6 +101,9 @@ describe("another food", () => {
     ],
     ["allergy", "Dairy", ["allergen:milk"], saved("milk")],
     ["allergy", "lactose", ["allergen:milk"], saved("milk")],
+    ["allergy", "Cow’s milk", ["allergen:milk"], saved("milk")],
+    ["allergy", "milk products", ["allergen:milk"], saved("milk")],
+    ["allergy", "sesame allergy", ["allergen:sesame"], "Added sesame."],
     ["allergy", "whey", ["allergen:milk"], saved("milk")],
     ["allergy", "soya", ["allergen:soy"], saved("soy")],
     ["allergy", "groundnuts", ["allergen:peanut"], saved("peanuts")],
@@ -138,6 +141,12 @@ describe("another food", () => {
       "nuts",
       ["allergen:peanut", "allergen:tree-nut"],
       "Saved as tree nuts and peanuts, since “nuts” could mean either.",
+    ],
+    [
+      "allergy",
+      "Nut allergy",
+      ["allergen:peanut", "allergen:tree-nut"],
+      "Saved as tree nuts and peanuts, since “nut” could mean either.",
     ],
     ["avoid", "egg whites", ["food:egg-white"], "Added egg whites."],
     ["allergy", "tree nut", ["allergen:tree-nut"], "Added tree nuts."],
@@ -255,6 +264,24 @@ describe("what an allergy covers", () => {
       "Your allergies already cover shrimp, so it isn’t listed twice.",
     );
     expect(rules().avoid).toEqual([]);
+  });
+});
+
+describe("an address nobody was sent to", () => {
+  it("doesn't say a listed allergy is gone", () => {
+    const params = {
+      did: "removed",
+      list: "allergy",
+      key: "allergen:sesame:x",
+    };
+
+    expect(whatHappened(params, ["allergen:sesame"], [])).toBe("Removed it.");
+  });
+
+  it("says nothing about allergies under foods to avoid", () => {
+    const params = { did: "none", list: "avoid", key: "" };
+
+    expect(whatHappened(params, [], [])).toBeUndefined();
   });
 });
 

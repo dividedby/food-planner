@@ -548,6 +548,7 @@ const MAY_HOLD: Partial<Record<FoodId, FoodId[]>> = {
   corn: ["oil", "vegetable-oil", "vinegar", "white-vinegar"],
   mozzarella: ["shredded-cheese"],
   olive: ["olive-oil", "extra-virgin-olive-oil"],
+  "red-wine": ["red-wine-vinegar"],
   soybean: ["bean-sprout"],
   "sunflower-seed": ["oil", "vegetable-oil"],
   yeast: ["beer", "red-wine", "sherry", "white-wine"],

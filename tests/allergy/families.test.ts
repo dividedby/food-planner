@@ -7,10 +7,11 @@ import { wordsOf } from "@/lib/allergy/screen";
 import { FOODS } from "@/lib/ingredients";
 
 const OTHERWISE: Record<string, string> = {
-  // An oil or a spray made from it isn't the food to skip. An allergy still gets
-  // "may have", since the spray is a made food.
+  // An oil, spray or vinegar made from it isn't the food to skip. An allergy
+  // still gets "may have".
   avocado: "avocado-oil cooking-spray",
   olive: "cooking-spray extra-virgin-olive-oil olive-oil",
+  "red-wine": "red-wine-vinegar",
   "avocado-oil": "cooking-spray",
   "canola-oil": "cooking-spray",
   "olive-oil": "cooking-spray",
@@ -28,7 +29,6 @@ const OTHERWISE: Record<string, string> = {
   steak: "tuna",
   "hot-dog": "hot-dog-bun",
   ice: "ice-cream water",
-  "red-wine": "red-wine-vinegar",
   // Surimi is fish that imitates it
   crab: "imitation-crab",
   "crab-meat": "imitation-crab",

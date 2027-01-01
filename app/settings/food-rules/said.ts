@@ -11,7 +11,9 @@ export function whatHappened(
 ) {
   if (list !== "allergy" && list !== "avoid") return;
   if (did === "none") {
-    return allergies?.length === 0 ? "Saved: no allergies here." : undefined;
+    return list === "allergy" && allergies?.length === 0
+      ? "Saved: no allergies here."
+      : undefined;
   }
   if (typeof key !== "string" || !key) return;
   const name = ruleName(key);

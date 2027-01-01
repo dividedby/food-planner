@@ -31,7 +31,7 @@ const GROUP_NAMES: Record<Group, string> = {
 const EVERYDAY: [Allergen[], string][] = [
   [
     ["milk"],
-    "dairy, dairy free, lactose, lactose intolerant, lactose intolerance, casein, whey",
+    "dairy, dairy free, dairy product, dairy products, milk product, milk products, cow milk, cows milk, cow's milk, lactose, lactose intolerant, lactose intolerance, casein, whey",
   ],
   [["egg"], "albumen, albumin"],
   [["soy"], "soya, soya bean, soya beans"],
@@ -78,7 +78,8 @@ export const capital = (text: string) =>
 
 /** A stored key in words. One that means nothing here is shown as it is. */
 export function ruleName(key: string): string {
-  const [type, name = ""] = key.split(":");
+  const [type, name = "", ...more] = key.split(":");
+  if (more.length) return key;
   const names: Record<string, string> =
     type === "allergen" ? ALLERGEN_NAMES : type === "group" ? GROUP_NAMES : {};
   if (Object.hasOwn(names, name)) return names[name];
@@ -106,7 +107,8 @@ export function typedRules(
   typed: string,
   taken: readonly string[] = [],
 ): { keys: RuleKey[]; note?: string } | undefined {
-  const said = normalise(typed);
+  // "Nut allergy" is nuts.
+  const said = normalise(typed).replace(/ allerg(?:y|ies)$/, "");
   // "tree nut" is the button "tree nuts".
   const button = CHOICES[kind].find((key) =>
     [said, `${said}s`].includes(ruleName(key)),
@@ -116,7 +118,7 @@ export function typedRules(
     words.split(", ").includes(said),
   );
   if (everyday) return asAllergens(everyday[0]);
-  const food = matchFood(typed);
+  const food = matchFood(said);
   if (!food) {
     // To avoid, an allergen with no button and no food of that name: "gluten".
     const allergen = ALLERGENS.find((a) =>
@@ -131,7 +133,7 @@ export function typedRules(
   if (id === "nut") {
     return {
       keys: ["allergen:tree-nut", "allergen:peanut"],
-      note: `Saved as tree nuts and peanuts, since “${typed.trim()}” could mean either.`,
+      note: `Saved as tree nuts and peanuts, since “${said}” could mean either.`,
     };
   }
   const whole = ALLERGEN_FOODS[id];
