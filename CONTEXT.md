@@ -37,7 +37,8 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Level**: have, low or out, for Fridge and Pantry items. Never an amount.
 - **Frozen amount**: how much of a Freezer item there is, such as "4 thighs", with the day it was frozen. The only amount the kitchen tracks.
 - **Use-by**: the day a perishable item should be used. A guess from typical shelf life until someone changes it. Freezer items don't have one.
-- **Staple**: a basic that doesn't count toward a recipe's ingredient total.
+- **Staple**: a basic that doesn't count toward a recipe's ingredient total. The kitchen takes it to be there until it says low or out.
+- **Stand-in**: a food we have that does for the one a recipe asks for. It never counts for allergies or foods to avoid.
 
 ## Plan
 
@@ -58,7 +59,7 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 
 ## Shopping
 
-- **Buy**: an ingredient a planned recipe needs that is low or out, isn't in the kitchen, or is short in the freezer.
+- **Buy**: an ingredient a planned recipe needs that is low or out, isn't in the kitchen, or is short in the freezer. On a recipe's lines, Low marks one that's low and Buy the rest; "Buy:" in the Recipes list names both.
 - **List**: the in-app shopping list: every Buy in the week with its total and the dinners it's for, plus anything added by hand.
 - **Check off**: mark a food on the List bought, by tapping it or with Add all for a whole dinner. It goes in the basket and the kitchen, and offers to freeze what the week won't use.
 - **Basket**: what's been checked off on this shop. The Basket that holds loose pantry food is a component, not this.

@@ -1,5 +1,6 @@
 import type { Note } from "../allergy/words";
 import { normalise } from "../ingredients/match";
+import type { Group, RecipeStock } from "../kitchen/stock";
 import { RATINGS, type Rating } from "../rating";
 import type { StickerId } from "../stickers";
 import { shownCategories, type Category } from "./categories";
@@ -13,6 +14,8 @@ export type RecipeRow = {
   sticker: StickerId | null;
   /** The worst of what the allergy check found */
   warning?: Note;
+  /** How the kitchen stands for it. Left out while the kitchen is empty. */
+  stock?: RecipeStock;
   source: { id: number; name: string } | null;
   /** From the latest night it was rated */
   rating: Rating | null;
@@ -62,4 +65,19 @@ export function filterRecipes(
       (!rating || row.rating === rating)
     );
   });
+}
+
+const HEADINGS: [Group, string][] = [
+  ["everything", "We have everything"],
+  ["few", "Just need a thing or two"],
+  ["rest", "Everything else"],
+];
+
+/** The rows under each heading, in their order, with empty ones left out. */
+export function groupRecipes(rows: RecipeRow[]) {
+  return HEADINGS.map(([group, heading]) => ({
+    group,
+    heading,
+    rows: rows.filter((row) => row.stock?.group === group),
+  })).filter((found) => found.rows.length > 0);
 }

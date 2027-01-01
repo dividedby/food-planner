@@ -2,17 +2,21 @@ import { isDeepStrictEqual } from "node:util";
 import { and, asc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { checkRecipe } from "../allergy/check";
 import { rowWarning } from "../allergy/words";
+import { recipeStock } from "../kitchen/stock";
 import type { RecipeRow } from "../recipes/browse";
 import { categoryIds, withCategories } from "../recipes/categories";
 import {
   applyChanges,
   fits,
   keptNotes,
+  ourSize,
   ourVersion,
 } from "../recipes/our-version";
+import { shownSize, sizedLine } from "../recipes/size";
 import { addressKey } from "../recipes/url";
 import type { Db } from "./client";
 import { getAllergies, getFoodsToAvoid } from "./household";
+import { getKitchen } from "./kitchen";
 import {
   changes,
   listLines,
@@ -131,8 +135,11 @@ export function getOurVersion(db: Db, id: number) {
   return ourVersion({ title, body: original }, getChanges(db, id));
 }
 
-/** Every recipe as our version has it, A to Z, each checked against our rules. */
-export function listRecipes(db: Db): RecipeRow[] {
+/**
+ * Every recipe as our version has it, A to Z, each checked against our rules,
+ * and against what's in the kitchen when there's anything in it.
+ */
+export function listRecipes(db: Db, kitchen = getKitchen(db)): RecipeRow[] {
   const changed = Map.groupBy(
     db.select().from(changes).where(isNotNull(changes.recipeId)).all(),
     (change) => change.recipeId,
@@ -162,6 +169,16 @@ export function listRecipes(db: Db): RecipeRow[] {
       );
       const result =
         anyRules && checkRecipe({ title, body, notes: keptNotes(own) }, rules);
+      // The lines as the recipe's page opens: at our own size.
+      const size = shownSize(undefined, ourSize(own)?.servings, body);
+      const stock =
+        kitchen &&
+        recipeStock(
+          kitchen,
+          body.ingredients.map(
+            (line) => sizedLine(line, body.servings, size).text,
+          ),
+        );
       return {
         id: recipe.id,
         title,
@@ -170,6 +187,7 @@ export function listRecipes(db: Db): RecipeRow[] {
         source,
         rating: ratings.get(recipe.id) ?? null,
         warning: result ? rowWarning(result, rules) : undefined,
+        stock,
       };
     })
     .sort((a, b) =>

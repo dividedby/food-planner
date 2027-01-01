@@ -105,7 +105,7 @@ const OPTIONAL = [
   /^[^,(]*\boptional\s*$/i,
   /[,(]\s*(optional|if desired|if you like)\s*(\)\s*)?$/i,
 ];
-const isOptional = (text: string) =>
+export const isOptional = (text: string) =>
   !/\bplus\b/i.test(text) && OPTIONAL.some((pattern) => pattern.test(text));
 
 function readLine({ id, text }: { id: string; text: string }) {

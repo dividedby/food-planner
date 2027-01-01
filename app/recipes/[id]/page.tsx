@@ -5,13 +5,16 @@ import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
 import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
+import { StateChip } from "@/components/StateChip";
 import { checkRecipe, isHeading } from "@/lib/allergy/check";
 import { lineNotes, summarise, type Note } from "@/lib/allergy/words";
 import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
+import { getKitchen } from "@/lib/db/kitchen";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
+import { lineStock, stockNotes, type Kitchen } from "@/lib/kitchen/stock";
 import {
   categoryIds,
   categoryNames,
@@ -107,6 +110,8 @@ export default async function RecipePage({
   const result = checkRecipe({ title, body, notes: keptNotes(saved) }, rules);
   const summary = summarise(result, rules, body);
   const notes = lineNotes(result, rules, body);
+  // The Original is the source's recipe, with nothing of ours on it.
+  const kitchen = original ? undefined : getKitchen(getDb());
 
   return (
     <>
@@ -189,6 +194,7 @@ export default async function RecipePage({
                         : sizedLine(line, body.servings, size)
                     }
                     notes={notes.get(line.id)}
+                    kitchen={kitchen}
                   />
                 ))}
               </ul>
@@ -241,17 +247,24 @@ export default async function RecipePage({
 
 /**
  * The line, with the sticker of the first food Picnic knows. `text` is as typed,
- * and what the sticker and the notes go by. `sized` is what's shown.
+ * and what the sticker and the notes go by. `sized` is what's shown, and what's
+ * looked for in the `kitchen`, since amounts matter in the freezer.
  */
 function Ingredient({
   text,
   sized,
   notes = [],
+  kitchen,
 }: {
   text: string;
   sized?: Scaled;
   notes?: Note[];
+  kitchen?: Kitchen;
 }) {
+  const shown = sized?.text ?? text;
+  const line = kitchen && lineStock(kitchen, shown);
+  // A line Picnic can't read gets no mark: the notes already say so.
+  const stock = line && line.state !== "check" ? line : undefined;
   const said = [
     ...notes.map((note) => (
       <small
@@ -271,8 +284,12 @@ function Ingredient({
         Beat an egg and use half.
       </small>
     ),
+    ...(stock ? stockNotes(stock) : []).map((note) => (
+      <small key={note} className={styles.stock}>
+        {note}
+      </small>
+    )),
   ];
-  const shown = sized?.text ?? text;
   // "For the sauce:"
   if (isHeading(text)) {
     return (
@@ -295,7 +312,14 @@ function Ingredient({
         <span className={styles.noSticker} />
       )}
       <span>
-        {shown}
+        {stock ? (
+          <span className={styles.said}>
+            <span>{shown}</span>
+            <StateChip state={stock.state} />
+          </span>
+        ) : (
+          shown
+        )}
         {said}
       </span>
     </li>
