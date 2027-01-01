@@ -123,6 +123,8 @@ describe("scaling a line", () => {
     "cooking spray, for a 9-inch pan",
     // Unit words that are part of a food or what is done with it.
     "cinnamon sticks, for garnish",
+    "hearts of palm, sliced",
+    "bread of your choice",
     "butter, for greasing a large pan",
     "cream of tartar",
     "New York strip steak, for serving",
@@ -180,6 +182,9 @@ describe("scaling a line", () => {
     "2-3 lb whole chickens",
     // Only one whole container can be sized after the word.
     "1/2 can (7 oz) coconut milk",
+    "1-14.5 oz diced tomatoes",
+    "Hunk of cheese",
+    "small bag rocket",
     "Fresh ginger (1-inch)",
     "Salmon fillets (6 oz each)",
     "2 packages (16 oz) frozen spinach",
