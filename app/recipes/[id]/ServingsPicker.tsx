@@ -66,9 +66,7 @@ export function ServingsPicker({
       <Form action={href} replace scroll={false} className={styles.another}>
         <label>
           Another number
-          {/* The key empties it once the size has changed. */}
           <input
-            key={people}
             type="number"
             name="for"
             min={1}

@@ -84,6 +84,7 @@ describe("holdsAmount", () => {
     "Add the remaining 2 tablespoons butter.",
     "Pour in two cups water.",
     "Add a pinch of salt.",
+    "Add a quarter cup of milk.",
     "Whisk in 1 heaping tbsp flour.",
     "Drain one 14-oz can.",
     "Toss with 2 T oil.",

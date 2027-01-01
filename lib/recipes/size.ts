@@ -64,7 +64,7 @@ export function sizedLine(
 }
 
 const NUMBER =
-  /^(?:\d+(?:[./]\d+)*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|half)$/;
+  /^(?:\d+(?:[./]\d+)*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|half|third|quarter)$/;
 const BEFORE_UNIT = new Set(
   "- heaping heaped scant level rounded generous good more large full".split(
     " ",

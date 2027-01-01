@@ -43,12 +43,13 @@ export default async function Change({
         ? `Amounts are for ${people}.`
         : "Write amounts as the recipe has them."
       : undefined;
-  // Ingredients are listed as the recipe page shows them at this size.
+  // Ingredients are listed as the recipe page shows them for this many people.
+  // Half or double is typed as the recipe has it, so it's listed that way too.
   const lines = what?.endsWith("-step")
     ? body.steps
     : body.ingredients.map((line) => ({
         ...line,
-        shown: sizedLine(line, body.servings, size).text,
+        shown: body.servings ? sizedLine(line, body.servings, size) : undefined,
       }));
   const minutes = (value?: number) => value && duration(value);
   const now: Partial<Record<ChangeKind, string | number>> = {

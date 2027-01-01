@@ -6,12 +6,15 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import {
   CHANGE_VALUES,
   MAX,
+  NOT_CHANGED,
   VERDICTS,
   type ChangeKind,
 } from "@/lib/recipes/categories";
 import type { FormState } from "@/lib/recipes/form";
+import type { Scaled } from "@/lib/scale/line";
 import { fieldsFor, Problem, useAttempt } from "../../fields";
 import styles from "../../recipes.module.css";
+import warnings from "../../warnings.module.css";
 
 const EMPTY: FormState = { errors: {}, values: {} };
 
@@ -35,7 +38,7 @@ export function ChangeForm({
    * Our version's lines, when the change picks one. `shown` is a line at the
    * size picked; the action compares what's written.
    */
-  lines: { id: string; text: string; shown?: string }[];
+  lines: { id: string; text: string; shown?: Scaled }[];
   /** What to say about the size an ingredient's amounts are typed for */
   amounts?: string;
   /** That size, when it's a number of people */
@@ -98,7 +101,12 @@ export function ChangeForm({
                   defaultChecked={values.line === line.id}
                   autoFocus={i === 0 && wrong === "line"}
                 />
-                <span>{line.shown ?? line.text}</span>
+                <span>
+                  {line.shown?.text ?? line.text}
+                  {line.shown?.status === "not-changed" && (
+                    <small className={warnings.note}>{NOT_CHANGED}</small>
+                  )}
+                </span>
               </label>
             ))}
           </fieldset>

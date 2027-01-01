@@ -137,5 +137,20 @@ describe("a recipe at another size", () => {
       expect.arrayContaining(["4 cups milk", "1 cup rice"]),
     );
     expect(html).toContain('value="2 cups milk"');
+    expect(pieces(html)).toContain("Not changed. Check this amount.");
+    // On the recipe, the change says what size it was typed for.
+    expect(pieces(await open(id)).join()).toContain("“1 cup rice” (for 4)");
+  });
+
+  it("lists lines as written where amounts are typed that way", async () => {
+    const id = save(undefined, LINES);
+
+    const html = renderToStaticMarkup(
+      await Change(props(id, { what: "replace-ingredient", x: "double" })),
+    );
+
+    expect(html).toContain("Write amounts as the recipe has them.");
+    expect(pieces(html)).toEqual(expect.arrayContaining(LINES));
+    expect(html).not.toContain('name="at"');
   });
 });

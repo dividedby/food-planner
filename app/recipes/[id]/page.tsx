@@ -11,7 +11,7 @@ import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
-import { categoryLabel, duration } from "@/lib/recipes/categories";
+import { categoryLabel, duration, NOT_CHANGED } from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
 import { keptNotes } from "@/lib/recipes/our-version";
 import {
@@ -108,7 +108,8 @@ export default async function RecipePage({
             <MealSticker id={recipe.sticker ?? "something-else"} size="large" />
             <div>
               <h1>{title}</h1>
-              {facts && <small>{facts}</small>}
+              {/* Reads out the new size when it's picked. */}
+              {facts && <small role="status">{facts}</small>}
             </div>
           </div>
           {!original && body.ingredients.length > 0 && (
@@ -243,7 +244,7 @@ function Ingredient({
     )),
     sized?.status === "not-changed" && (
       <small key="not-changed" className={warnings.note}>
-        Not changed. Check this amount.
+        {NOT_CHANGED}
       </small>
     ),
     sized?.halfEgg && (
