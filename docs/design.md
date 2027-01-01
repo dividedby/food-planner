@@ -12,8 +12,8 @@ Visual source of truth: [design reference](https://claude.ai/artifact/7SASJVYMD8
 
 ## Scope
 
-- **v1:** recipe import by website, photo, PDF, typing and chat; recipe source; fridge, pantry and freezer; kitchen gear; weekly dinner plan; month calendar; moving meals; "How did tonight go?"; ratings, notes and changes; "our version"; real cooking time; stickers; in-app shopping list; setup flow; Delish links and saving one at a time; thaw notes; holiday farm scenes; backup
-- **v1.1:** online recipe finding on the trusted sites, Stats, learning, busy nights, repeats. Most of these need some history first
+- **v1:** recipe import by website, photo, PDF, typing and chat; Ask Claude, with online recipe finding; recipe source; fridge, pantry and freezer; kitchen gear; weekly dinner plan; month calendar; moving meals; "How did tonight go?"; ratings, notes and changes; "our version"; real cooking time; stickers; in-app shopping list; setup flow; Delish links and saving one at a time; thaw notes; holiday farm scenes; backup
+- **v1.1:** Stats, learning, busy nights, repeats. Most of these need some history first
 - **v1.2:** H-E-B plug-in, other prep reminders, leftover servings, Claude drawing missing stickers
 - **Later:** other stores (Kroger, Instacart)
 - **Not planned until Delish's terms are read:** storing a signed-in Delish session (ADR 0007)
@@ -122,7 +122,7 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 - **Levels:** have, low, out for the fridge and pantry. Perishables also get a use-by day guessed from typical shelf life. Only the freezer has amounts (ADR 0002)
 - **Frozen food:** counts as in stock. A night that uses it gets a thaw note on the Week page the day before, and the List only asks for what's missing
 - **Plan priorities:** allergies and foods to avoid always apply, then expiring food, frozen food, leftover ingredients, and variety
-- **Online finds (v1.1):** trusted sites first, then about 4.5+ stars with 100+ reviews. Allrecipes only counts when highly rated
+- **Online finds:** trusted sites first, then about 4.5+ stars with 100+ reviews. Allrecipes only counts when highly rated
 
 ## Learning us (v1.1)
 
@@ -135,7 +135,8 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 - **Website import:** the TypeScript recipe-scrapers library, with Claude as the fallback for pages it can't read. If a site refuses, ask for a photo or pasted text
 - **Photo, PDF, typing and chat import:** Claude turns it into the same recipe shape, shown for a quick check before saving
 - **Kitchen:** checked-off list items, photos of receipts or the fridge, and chat
-- **Online finding (v1.1):** Claude's web search, trusted sites first
+- **Ask Claude:** one button on every page, for adding a recipe from memory, finding one by criteria, updating the kitchen, and asking for a feature or a sticker. Requests go on a private list in the app
+- **Online finding:** part of Ask Claude. Saved recipes first, then Claude's web search, trusted sites first. Nothing is saved until we pick it
 - **Trusted sites (editable in setup):** [RecipeTin Eats](https://www.recipetineats.com/), [Budget Bytes](https://www.budgetbytes.com/), [Delish](https://www.delish.com/), [Damn Delicious](https://damndelicious.net/), [Once Upon a Chef](https://www.onceuponachef.com/), [Spend With Pennies](https://www.spendwithpennies.com/), [Smitten Kitchen](https://smittenkitchen.com/), [Allrecipes](https://www.allrecipes.com/) (highly rated only), [One Dish Kitchen](https://onedishkitchen.com/), and [NYT Cooking](https://cooking.nytimes.com/) and [America's Test Kitchen](https://www.americastestkitchen.com/), whose paid recipes are skipped without a subscription
 - **Left off on purpose:** Serious Eats, Bon Appétit, Epicurious and Food Network
 - **History:** every night keeps what was planned and what really happened
@@ -144,9 +145,9 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 
 - Next.js + TypeScript on the VPS with docker compose, at picnic.dvdby.cc behind a Cloudflare Tunnel and Cloudflare Access
 - SQLite for storage. Recipe photos are kept; receipt and fridge photos are deleted once confirmed
-- **Claude's jobs:** reading recipes and photos, estimating hands-on time, suggesting what cooking used up, drafting the week, suggesting a sticker, noticing missing ones, and suggesting another way to cook something. A cheaper model for imports, a stronger one for planning
+- **Claude's jobs:** reading recipes and photos, estimating hands-on time, suggesting what cooking used up, drafting the week, finding recipes when asked, noting feature and sticker requests, suggesting a sticker, noticing missing ones, and suggesting another way to cook something. A cheaper model for imports, a stronger one for planning
 - Ordinary code, not Claude, matches ingredients, counts what to buy, works out stats, and checks every plan against allergies and foods to avoid
-- An API key, with spend tracked per call: warn at $8, pause Claude's jobs at $10 a month, and a matching limit on the API account. Everything else keeps working
+- An API key, with spend tracked per call: warn at $60, pause Claude's jobs at $80 a month, and a matching limit on the API account. The owner's plan includes $100 of API credits a month, which pay for it. Everything else keeps working
 - **Backup:** one-tap export of recipes and history in an open format. Also a nightly encrypted copy off the VPS, photos included
 - **Stores (v1.2):** one small store interface. The in-app list is always there, and H-E-B is a separate plug-in that fills the list or cart. Never checks out
 
