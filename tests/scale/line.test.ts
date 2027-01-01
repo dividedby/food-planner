@@ -91,6 +91,31 @@ describe("scaling a line", () => {
     });
   });
 
+  it.each([
+    "3 whole eggs",
+    "3 free-range eggs",
+    "3 brown eggs, beaten",
+    "1 whole egg",
+  ])("says when %s comes to half an egg", (line) => {
+    expect(scale(line, "1/2").halfEgg).toBe(true);
+  });
+
+  it.each(["1 egg roll wrapper", "3 oz egg noodles"])(
+    "doesn't take %s for eggs",
+    (line) => {
+      expect(scale(line, "1/2").halfEgg).toBe(false);
+    },
+  );
+
+  it.each([
+    ["1/4 onion", "1/2"],
+    ["1/4 oz yeast", "1/2"],
+    ["0.5 g saffron", "1/2"],
+    ["1/4 tsp flour", "3/4"],
+  ])("won't round %s at %s so far", (line, factor) => {
+    expect(scale(line, factor).status).toBe("not-changed");
+  });
+
   it("refuses two measures that would read the same", () => {
     expect(scale("4 cups (1 quart) broth", "1/2").status).toBe("not-changed");
   });
@@ -112,6 +137,9 @@ describe("scaling a line", () => {
     "cooking spray",
     "potatoes, cut into 1-inch cubes",
     "cooking spray, for a 9-inch pan",
+    // Unit words that are part of a food or what is done with it.
+    "cinnamon sticks, for garnish",
+    "butter, for greasing a large pan",
   ])("has nothing to change in %s", (line) => {
     expect(scale(line, "2")).toEqual({
       text: line,
@@ -148,6 +176,18 @@ describe("scaling a line", () => {
     "①  cup milk",
     "1/0 cup milk",
     "3-2 cups milk",
+    // A second food counted by "a" or a unit word.
+    "1 onion, carrot, and bunch of parsley",
+    "1 cup sugar and a vanilla bean",
+    "1 cup rice, cooked in a can of broth",
+    // An amount with no number.
+    "packet taco seasoning",
+    "butter, a stick",
+    // A count, then the size of each.
+    "2-8 oz steaks",
+    "1-14 oz block tofu",
+    // Only one whole container can be sized after the word.
+    "1/2 can (7 oz) coconut milk",
     "Fresh ginger (1-inch)",
     "Fresh ginger, about 2 inches",
     "Salmon fillets (6 oz each)",
@@ -240,7 +280,30 @@ describe("scaling a line", () => {
       "4 potatoes, cut into 1-inch cubes",
     ],
     ["1 onion, cut in half", "2", "2 onions, cut in half"],
-    ["2 3-inch cinnamon sticks", "2", "4 3-inch cinnamon sticks"],
+    ["2 3-inch cinnamon sticks", "2", "4 (3-inch) cinnamon sticks"],
+    ["2 9-inch pie crust", "1/2", "1 (9-inch) pie crust"],
+    ["2 cinnamon sticks", "2", "4 cinnamon sticks"],
+    [
+      "1 can beans, drained, can reserved",
+      "2",
+      "2 cans beans, drained, can reserved",
+    ],
+    ["4-5 lb whole chicken", "2", "8-10 lb whole chicken"],
+    ["2-3 lb boneless chicken thighs", "2", "4-6 lb boneless chicken thighs"],
+    [
+      "1 cup cheddar, grated on a box grater",
+      "2",
+      "2 cups cheddar, grated on a box grater",
+    ],
+    ["1/2 (8 oz) package cream cheese", "2", "1 (8 oz) package cream cheese"],
+    // "about" stays when rounding lands back on the number written.
+    ["1/2 onion", "5/6", "about 1/2 onion"],
+    ["1 clove garlic", "1/3", "1 clove garlic"],
+    // From 2 lb, pounds don't turn into ounces.
+    ["1 kg (2.2 lb) potatoes", "2", "2 kg (about 4 1/3 lb) potatoes"],
+    // Capitals are the author's.
+    ["1 ONION", "2", "2 ONIONS"],
+    ["2 CUPS FLOUR", "1/2", "1 CUP FLOUR"],
     ["8 oz (225 g) cheddar", "1/2", "4 oz (about 115 g) cheddar"],
     ["▢ 1 tsp cumin", "2", "▢ 2 tsp cumin"],
     ["1 tsp each salt and pepper", "2", "2 tsp each salt and pepper"],

@@ -58,6 +58,10 @@ function nearest(value: Rat, allowed: Rat[]) {
   return best;
 }
 
+/** Rounding may move an amount by a quarter of it, and no more. */
+const near = (written: Rat, wanted: Rat) =>
+  Math.abs(num(written) - num(wanted)) <= num(wanted) / 4;
+
 // US volume is worked in teaspoons.
 const TSP: Partial<Record<Unit, number>> = {
   tsp: 1,
@@ -173,7 +177,11 @@ function volume(tsp: Rat): Measured | null {
       (a, b) => miss(a) - miss(b),
     )) {
       const terms = n > 0 ? exactly(rat(n, 8)) : null;
-      if (terms) return { terms, approx: true };
+      if (!terms) continue;
+      const written = inTeaspoons(
+        terms.map((t) => ({ value: t.min, unit: t.unit! })),
+      )!;
+      return near(written, tsp) ? { terms, approx: true } : null;
     }
   }
   return null;
@@ -203,10 +211,7 @@ function volumeRange(low: Rat, high: Rat): Measured | null {
   const unit = num(low) >= 12 ? "cup" : num(high) <= 12 ? "tsp" : "tbsp";
   const ends = [low, high].map((end) => inSpoon(end, unit));
   const [min, max] = ends.map((end) => nearest(end, SPOONS[unit]));
-  // Rounding both ends of a range mustn't move either by much.
-  const close = [min, max].every(
-    (end, i) => Math.abs(num(end) - num(ends[i])) <= num(ends[i]) / 10,
-  );
+  const close = near(min, ends[0]) && near(max, ends[1]);
   return close ? ranged(unit, min, max, true) : null;
 }
 
@@ -268,8 +273,10 @@ export function measure(
     const [low, high] = [min, max].map((end) => times(end, rat(TSP[unit]!)));
     return same(low, high) ? volume(low) : volumeRange(low, high);
   }
+  // Under 2 lb, what isn't a quarter or third of a pound is weighed in ounces.
   if (
     unit === "lb" &&
+    num(min) < 2 &&
     !(num(min) >= 1 / 4 && fits(min, COUNTS) && fits(max, COUNTS))
   ) {
     return keep
@@ -278,10 +285,10 @@ export function measure(
   }
   const low = rounded(min, unit);
   const high = rounded(max, unit);
-  if (!low.n) return null;
-  // Whole cloves and pinches aren't called "about".
-  const approx =
-    !(unit && WHOLE.has(unit)) && !(same(low, min) && same(high, max));
+  // Whole cloves and pinches are at least 1, and aren't called "about".
+  const counted = !!unit && WHOLE.has(unit);
+  if (!counted && !(near(low, min) && near(high, max))) return null;
+  const approx = !counted && !(same(low, min) && same(high, max));
   return { terms: [{ min: low, max: high, unit }], approx };
 }
 

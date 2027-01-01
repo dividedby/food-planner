@@ -32,8 +32,12 @@ function allowed(
   if (kind === "spoons") {
     return Math.max(wanted * (range ? 0.1 : 0.05), 1 / 8);
   }
-  // Whole ounces from 8, else the nearest quarter or third.
-  if (kind === "ounces") return wanted >= 8 ? 0.5 : 1 / 8;
+  if (kind === "ounces") {
+    // From 2 lb, pounds go to the nearest quarter or third: 2 oz at most.
+    if (unit === "lb" && wanted >= 32) return 2;
+    // Whole ounces from 8, else the nearest quarter or third.
+    return wanted >= 8 ? 0.5 : 1 / 8;
+  }
   if (unit === "g" || unit === "ml") {
     return wanted >= 100 ? 2.5 : wanted >= 10 ? 0.5 : 0.25;
   }
@@ -58,6 +62,7 @@ const FACTORS = [
 ];
 // Metric amounts are bigger: a quarter of 1/4 g is nothing to weigh.
 const METRIC = ["5", "15", "30", "75", "100", "125", "250", "400"];
+const OUNCES = ["2", "3", "4", "6", "8", "12", "16", "24"];
 const UNITS = ["tsp", "tbsp", "cup", "quart", "oz", "lb", "g", "ml", "kg"];
 
 function check(line: string, to: number, from: number) {
@@ -86,9 +91,10 @@ function check(line: string, to: number, from: number) {
       continue;
     }
     const got = total(after, end);
-    expect(Math.abs(got - wanted), at).toBeLessThanOrEqual(
-      allowed(unit, wanted, got, line.includes(" to ")) + 1e-9,
-    );
+    const most = allowed(unit, wanted, got, line.includes(" to "));
+    // Whatever the unit, no more than a quarter off. Cloves are at least 1.
+    const limit = unit === "clove" ? most : Math.min(most, wanted / 4);
+    expect(Math.abs(got - wanted), at).toBeLessThanOrEqual(limit + 1e-9);
   }
   return true;
 }
@@ -101,7 +107,13 @@ describe("scaled amounts", () => {
     let tried = 0;
     names.forEach((name, index) => {
       for (const [n, [to, from]] of FACTORS.entries()) {
-        const amounts = unit === "g" || unit === "ml" ? METRIC : AMOUNTS;
+        // A quarter of 1/4 oz is nothing to weigh either.
+        const amounts =
+          unit === "g" || unit === "ml"
+            ? METRIC
+            : unit === "oz"
+              ? OUNCES
+              : AMOUNTS;
         const amount = amounts[(index + n) % amounts.length];
         const line = `${amount} ${unit} ${name}, divided`;
         tried += 1;

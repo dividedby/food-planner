@@ -76,11 +76,28 @@ const VAGUE = words(
   "handful handfuls few couple several splash splashes another spoonful spoonfuls cupful cupfuls",
 );
 const PIECES = words("piece knob knobs x ×");
-const VAGUE_AFTER_A = words("drizzle squeeze dollop glug sprinkle");
 // What "plus" may say without an amount.
 const UNMEASURED = words("more extra additional some a");
 // One of these after a weight or volume makes it the size of each one.
 const PACKS = words("tin tins carton cartons tub tubs container containers");
+// "2-8 oz steaks" may be two steaks of 8 oz, where one of these follows.
+const PIECE_OR_PACK = new Set(
+  "block tin tub carton container envelope tube log loaf steak chop fillet filet breast thigh drumstick link tail"
+    .split(" ")
+    .flatMap((word) => [word, `${word}s`]),
+);
+// Pounds aren't here: "2-3 lb chicken thighs" is a range.
+const SIZE_UNITS = new Set<Unit>(["oz", "g", "ml"]);
+// After one of these, "a" is a tool or a place: "grated on a box grater".
+const PLACES = words("on in into through using");
+// What may stand before "a" where it starts a clause, as in "parsley, a bunch".
+const CLAUSE_STARTS = new Set(["", ",", "(", "and", "or", "plus"]);
+// What may follow "eggs" where they are the thing counted, not "egg noodles".
+const AFTER_EGGS = new Set([
+  "",
+  ..."for at and or plus".split(" "),
+  ...", ; ( ) . +".split(" "),
+]);
 const MODIFIERS = words(
   "heaping heaped scant level rounded generous large small medium jumbo big extra good full packed lightly firmly",
 );
@@ -176,7 +193,7 @@ const COUNT_WORDS = new Map<string, [string, string]>();
 for (const one of [
   ..."envelope sleeve block sheet loaf ear rib wedge strip fillet".split(" "),
   ..."filet breast thigh drumstick link ball log tube recipe".split(" "),
-  ..."container carton tub tin egg".split(" "),
+  ..."container carton tub tin".split(" "),
 ]) {
   const more = one === "loaf" ? "loaves" : `${one}s`;
   COUNT_WORDS.set(one, [one, more]).set(more, [one, more]);
@@ -440,6 +457,11 @@ class Line {
     const afterSize = next;
     next = skipModifiers(next);
     const unit = this.unit(next);
+    const dashed = this.word(read.joiner ?? -1) === "-";
+    const whole = read.min.d === 1 && read.max.d === 1;
+    if (unit && dashed && whole && SIZE_UNITS.has(unit.unit)) {
+      if (this.packFollows(unit.next)) return null;
+    }
     const modified = !!unit && next > afterSize;
     if (unit) next = unit.next;
     const { amounts, next: end } = this.chain(next);
@@ -455,6 +477,33 @@ class Line {
       modified,
       loose,
     };
+  }
+
+  /** The words from here to the next punctuation, six at most. */
+  phrase(at: number) {
+    const found: number[] = [];
+    for (let next = at; next < at + 6 && this.tokens[next]; next += 1) {
+      if ([",", ";", "(", ")", "."].includes(this.word(next))) break;
+      found.push(next);
+    }
+    return found;
+  }
+
+  private packFollows(at: number) {
+    return this.phrase(at).some((next) => {
+      const unit = this.unit(next)?.unit;
+      return PIECE_OR_PACK.has(this.word(next)) || CONTAINERS.has(unit!);
+    });
+  }
+
+  /** "bunch of parsley" and "can black beans" count a food. */
+  countsFood(at: number) {
+    if (this.word(at) === "of") return true;
+    const found = this.phrase(at);
+    if (!found.length) return false;
+    const { end } = this.tokens[found.at(-1)!];
+    const rest = this.text.slice(this.tokens[at].at, end);
+    return parseIngredient(rest).foods.some((food) => food.foodId);
   }
 
   /** Whether a catalog name that can be counted starts here. */
@@ -569,8 +618,9 @@ function readBracket(
   // A count: the bracket has to say how big each one is, as in "2 (16 oz)
   // packages". "2 packages (16 oz)" may be the total.
   const many = num(primary.max) > 1;
+  const one = num(primary.min) === 1 && !many;
   const container = main && CONTAINERS.has(main);
-  if (container && !many && open === primary.unit!.next) return accept(false);
+  if (container && one && open === primary.unit!.next) return accept(false);
   if (open !== primary.numberNext) return;
   // So may "4 (about 2 lb) thighs".
   const follows = line.unit(close + 1)?.unit;
@@ -637,13 +687,24 @@ function accountedFor(line: Line, scales: boolean) {
     const before = line.word(at - 1);
     if (DIGITS.test(word) || VAGUE.has(word) || PIECES.has(word)) return false;
     if (/^an?$/.test(word)) {
-      // "a squeeze", and "a yolk" that wouldn't be scaled.
       let next = at + 1;
       while (MODIFIERS.has(line.word(next)) || line.word(next) === "extra") {
         next += 1;
       }
-      if (VAGUE_AFTER_A.has(line.word(next))) return false;
-      if (scales && line.noun(next)) return false;
+      // Beside a scaled amount, "a" is one more that wouldn't be. Elsewhere
+      // it counts in "parsley, a bunch" or "a squeeze of lemon".
+      const unit = line.unit(next);
+      const place =
+        PLACES.has(before) &&
+        !line.noun(next) &&
+        !(unit && line.countsFood(unit.next));
+      const counts =
+        !place &&
+        (scales ||
+          CLAUSE_STARTS.has(before) ||
+          unit ||
+          line.word(next + 1) === "of");
+      if (!["little", "bit"].includes(line.word(next)) && counts) return false;
     }
     // "plus yolk" is one more that wouldn't be scaled.
     if (scales && (word === "plus" || word === "+")) {
@@ -663,11 +724,12 @@ function accountedFor(line: Line, scales: boolean) {
     // A rate: "1 tbsp for each sandwich".
     if (scales && (word === "per" || word === "every")) return false;
     if (scales && word === "each" && before === "for") return false;
-    const unit = line.unit(at)?.unit;
-    if (unit && (MEASURES.has(unit) || unit === "pinch" || unit === "dash")) {
-      return false;
-    }
-    return true;
+    const read = line.unit(at);
+    if (!read) return true;
+    const { unit, next } = read;
+    if (MEASURES.has(unit) || unit === "pinch" || unit === "dash") return false;
+    // Not "cinnamon sticks", or "can reserved".
+    return !line.countsFood(next);
   });
 }
 
@@ -769,6 +831,21 @@ function unitWord(unit: Unit, plural: boolean, author: string) {
 
 type Edit = { at: number; end: number; text: string };
 
+/** "ONION" becomes "ONIONS". */
+const inCapitalsOf = (author: string, word: string) =>
+  /^\P{Ll}*\p{Lu}\P{Ll}+$/u.test(author) ? word.toUpperCase() : word;
+
+/** The edit that turns `word`, at this token, into `other`. */
+function respell(line: Line, at: number, other: string): Edit[] {
+  const word = line.word(at);
+  if (word === other) return [];
+  let shared = 0;
+  while (word[shared] && word[shared] === other[shared]) shared += 1;
+  const { at: start, end } = line.tokens[at];
+  const text = inCapitalsOf(line.text.slice(start, end), other.slice(shared));
+  return [{ at: end - (word.length - shared), end, text }];
+}
+
 /** The edits that turn one amount into its new size. Null if it can't be. */
 function rewrite(
   line: Line,
@@ -799,6 +876,7 @@ function rewrite(
   const [first] = terms;
   const here = unit?.unit ?? suffix;
   const unchanged =
+    !approx &&
     !plus.length &&
     !pinch &&
     terms.length === 1 &&
@@ -832,9 +910,13 @@ function rewrite(
       term.unit === unit!.unit &&
       plural === num(max) > 1 &&
       (term.unit !== "cup" || word.startsWith("cup"));
+    const written = text.slice(
+      tokens[unit!.from].at,
+      tokens[unit!.next - 1].end,
+    );
     return keep
-      ? text.slice(tokens[unit!.from].at, tokens[unit!.next - 1].end)
-      : unitWord(term.unit!, plural, word);
+      ? written
+      : inCapitalsOf(written, unitWord(term.unit!, plural, word));
   };
   const about =
     approx && !["about", "approximately"].includes(line.word(amount.from - 1))
@@ -914,28 +996,22 @@ function renameFoods(
     );
     const other = (plural ? PLURAL : SINGULAR).get(food.text)?.split(" ");
     if (start < 0 || !other) continue;
-    name.forEach((word, i) => {
-      if (word === other[i]) return;
-      let shared = 0;
-      while (word[shared] && word[shared] === other[i][shared]) shared += 1;
-      const { end } = line.tokens[head[start + i]];
-      const ending = other[i].slice(shared);
-      edits.push({ at: end - (word.length - shared), end, text: ending });
+    other.forEach((word, i) => {
+      edits.push(...respell(line, head[start + i], word));
     });
   }
   return edits;
 }
 
 /** Whether the word here counts what follows, as in "2 sleeves crackers". */
-function countsThings(line: Line, at: number, word: string) {
+function countsThings(line: Line, at: number) {
   const ahead: string[] = [];
   for (let next = at + 1; next < at + 4; next += 1) {
     if (["", ",", ";", "(", "for"].includes(line.word(next))) break;
     ahead.push(line.word(next));
   }
   if (!ahead.length || ahead[0] === "of") return true;
-  // "egg roll wrappers", "egg noodles"
-  if (word === "egg" || ahead.some((next) => NAMED_BY.has(next))) return false;
+  if (ahead.some((next) => NAMED_BY.has(next))) return false;
   return ahead.some(
     (first, from) =>
       PASTRY.has(first) ||
@@ -945,21 +1021,23 @@ function countsThings(line: Line, at: number, word: string) {
   );
 }
 
-/** The count word right after the amount, and the edit that makes it agree. */
-function countWord(line: Line, at: number, plural: boolean) {
+/** Makes the count word right after the amount agree with it. */
+function countWord(line: Line, at: number, plural: boolean): Edit[] {
   const forms = COUNT_WORDS.get(line.word(at));
-  if (!forms || !countsThings(line, at, forms[0])) return null;
-  const word = line.word(at);
-  const other = forms[plural ? 1 : 0];
-  let shared = 0;
-  while (word[shared] && word[shared] === other[shared]) shared += 1;
-  const { end } = line.tokens[at];
-  const edit = {
-    at: end - (word.length - shared),
-    end,
-    text: other.slice(shared),
-  };
-  return { one: forms[0], edits: word === other ? [] : [edit] };
+  return forms && countsThings(line, at)
+    ? respell(line, at, forms[plural ? 1 : 0])
+    : [];
+}
+
+/** Where the eggs are, whatever describes them: "3 free-range eggs". */
+function findEggs(line: Line, from: number) {
+  for (let at = from; at < from + 6; at += 1) {
+    const word = line.word(at);
+    if (["", ",", ";", "(", "of", "with", "plus"].includes(word)) break;
+    const eggs = word === "egg" || word === "eggs";
+    if (eggs && AFTER_EGGS.has(line.word(at + 1))) return at;
+  }
+  return null;
 }
 
 function apply(text: string, edits: Edit[]) {
@@ -987,6 +1065,13 @@ export function scaleLine(text: string, to: number, from: number): Scaled {
   if (to === from) return unchanged("same");
   if (text.length > LIMIT || UNREADABLE.test(text)) {
     return unchanged("not-changed");
+  }
+
+  // "2 9-inch pie crust" is read, and written, as "2 (9-inch) pie crust".
+  const bracketed = text.replace(/^(\d+ )(\d+-inch)(?= )/, "$1($2)");
+  if (bracketed !== text) {
+    const result = scaleLine(bracketed, to, from);
+    return result.status === "scaled" ? result : unchanged(result.status);
   }
 
   const line = new Line(text);
@@ -1046,18 +1131,18 @@ export function scaleLine(text: string, to: number, from: number): Scaled {
     const [term, second] = done.measured.terms;
     if (!second) main = term;
     const plural = num(term.max) > 1;
-    let egg = parsed.foods.some((food) => food.foodId === "egg");
+    const eggs = primary.unit ? null : findEggs(line, primary.next);
     if (done.edits.length) {
       if (!primary.unit) {
         const renamed = renameFoods(line, primary, parsed, plural);
         edits.push(...renamed);
         // "2 sleeves crackers", "2 egg for egg wash"
-        const counted = countWord(line, primary.next, plural);
-        egg ||= counted?.one === "egg";
-        const { end } = line.tokens[primary.next] ?? {};
-        if (counted && !renamed.some((edit) => edit.end === end)) {
-          edits.push(...counted.edits);
+        const more = countWord(line, primary.next, plural);
+        if (eggs !== null) {
+          more.push(...respell(line, eggs, plural ? "eggs" : "egg"));
         }
+        const done = new Set(renamed.map((edit) => edit.end));
+        edits.push(...more.filter((edit) => !done.has(edit.end)));
       }
       if (primary.loose) {
         const { from: first, next } = primary.loose;
@@ -1066,6 +1151,9 @@ export function scaleLine(text: string, to: number, from: number): Scaled {
         edits.push({ at, end: at, text: "(" }, { at: end, end, text: ")" });
       }
     }
+    const egg =
+      eggs !== null ||
+      (!primary.unit && parsed.foods.some((food) => food.foodId === "egg"));
     halfEgg = egg && (term.min.d === 2 || term.max.d === 2);
   }
 
