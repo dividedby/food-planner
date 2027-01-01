@@ -2,7 +2,7 @@
 
 A household dinner planner: keep recipes, track the kitchen, plan easy weekly dinners that use up what's there, and remember what was good.
 
-Status: early build. Tooling, CI, the artwork and the components are in place (all shown at `/components`), and the app can be added to a home screen. Recipes can be typed in, browsed, searched, filtered, read, changed (with the original kept), corrected and deleted. It runs at picnic.dvdby.cc behind a sign-in, and each merge to `main` deploys. So far the home page is the farm header and bottom nav, and Stats says what it will show. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
+Status: early build. Tooling, CI, the artwork and the components are in place (all shown at `/components`), and the app can be added to a home screen. Recipes can be typed in, browsed, searched, filtered, read, changed (with the original kept), corrected and deleted. Allergy and foods-to-avoid checks are written and tested, but no page uses them yet. It runs at picnic.dvdby.cc behind a sign-in, and each merge to `main` deploys. So far the home page is the farm header and bottom nav, and Stats says what it will show. [docs/plans/v1.md](docs/plans/v1.md) is the approved v1 plan.
 
 ## v1
 

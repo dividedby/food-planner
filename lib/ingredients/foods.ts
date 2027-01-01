@@ -14,7 +14,7 @@ export type Group =
   "produce" | "herbs" | "meat" | "seafood" | "spices" | "other";
 
 // prettier-ignore
-const produce: Row[] = [
+const produce = [
   ["apple", "apples", "apple|apples"],
   ["arugula", "greens", "arugula"],
   ["asparagus", "asparagus", "asparagus"],
@@ -85,10 +85,10 @@ const produce: Row[] = [
   ["yellow-onion", "onions", "yellow onion|yellow onions"],
   ["yukon-gold-potato", "potatoes", "yukon gold potato|yukon gold potatoes"],
   ["zucchini", "zucchini", "zucchini|zucchinis", "courgette|courgettes"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const herbs: Row[] = [
+const herbs = [
   ["basil", "fresh-herbs", "basil", "basil leaf|basil leaves"],
   ["chives", "fresh-herbs", "chive|chives"],
   ["cilantro", "fresh-herbs", "cilantro", "cilantro leaf|cilantro leaves", "coriander leaves"],
@@ -100,10 +100,10 @@ const herbs: Row[] = [
   ["rosemary", "fresh-herbs", "rosemary"],
   ["sage", "fresh-herbs", "sage", "sage leaf|sage leaves"],
   ["thyme", "fresh-herbs", "thyme", "thyme leaf|thyme leaves"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const meat: Row[] = [
+const meat = [
   ["bacon", "bacon", "bacon", "bacon slice|bacon slices", "bacon strip|bacon strips"],
   ["beef", "beef", "beef"],
   ["breakfast-sausage", "sausage", "breakfast sausage|breakfast sausages"],
@@ -143,10 +143,10 @@ const meat: Row[] = [
   ["turkey", "turkey", "turkey"],
   ["turkey-bacon", "bacon-pack", "turkey bacon"],
   ["whole-chicken", "chicken", "whole chicken|whole chickens"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const seafood: Row[] = [
+const seafood = [
   ["anchovy", "fish", "anchovy|anchovies", "anchovy fillet|anchovy fillets"],
   ["clam", "shrimp", "clam|clams"],
   ["cod", "fish", "cod", "cod fillet|cod fillets"],
@@ -164,10 +164,10 @@ const seafood: Row[] = [
   ["shrimp", "shrimp", "shrimp|shrimps"],
   ["tilapia", "fish", "tilapia", "tilapia fillet|tilapia fillets"],
   ["tuna", "fish", "tuna", "tuna steak|tuna steaks"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const dairyAndEggs: Row[] = [
+const dairyAndEggs = [
   ["american-cheese", "cheese", "american cheese"],
   ["butter", "butter", "butter"],
   ["buttermilk", "milk-jug", "buttermilk"],
@@ -212,10 +212,10 @@ const dairyAndEggs: Row[] = [
   ["whipped-topping", "cream", "whipped topping", "cool whip"],
   ["whole-milk", "milk-jug", "whole milk"],
   ["yogurt", "yogurt", "yogurt", "plain yogurt", "yoghurt"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const bakery: Row[] = [
+const bakery = [
   ["bagel", "bread", "bagel|bagels"],
   ["bread", "bread", "bread", "bread slice|bread slices"],
   ["breadcrumbs", "breadcrumbs", "breadcrumb|breadcrumbs", "bread crumb|bread crumbs"],
@@ -241,10 +241,10 @@ const bakery: Row[] = [
   ["white-bread", "bread-bag", "white bread"],
   ["whole-wheat-bread", "bread-bag", "whole wheat bread"],
   ["wonton-wrapper", "tortilla-pack", "wonton wrapper|wonton wrappers"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const grainsAndPasta: Row[] = [
+const grainsAndPasta = [
   ["almond-flour", "flour", "almond flour"],
   ["barley", "rice-sack", "barley", "pearl barley"],
   ["basmati-rice", "rice-sack", "basmati rice"],
@@ -284,10 +284,10 @@ const grainsAndPasta: Row[] = [
   ["wheat", "rice-sack", "wheat", "wheat berry|wheat berries"],
   ["white-rice", "rice-sack", "white rice", "long grain white rice"],
   ["whole-wheat-flour", "flour-sack", "whole wheat flour"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const cannedAndJarred: Row[] = [
+const cannedAndJarred = [
   ["alfredo-sauce", "pasta-sauce", "alfredo sauce"],
   ["baked-beans", "beans", "baked beans"],
   ["bean", "beans", "bean|beans"],
@@ -342,10 +342,10 @@ const cannedAndJarred: Row[] = [
   ["vegetable-stock", "broth", "vegetable stock", "veggie stock"],
   ["white-beans", "beans", "white bean|white beans"],
   ["whole-tomatoes", "canned-tomatoes", "whole tomatoes", "whole peeled tomatoes"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const saucesAndCondiments: Row[] = [
+const saucesAndCondiments = [
   ["anchovy-paste", "fish", "anchovy paste"],
   ["barbecue-sauce", "barbecue-sauce", "barbecue sauce", "bbq sauce"],
   ["chili-garlic-sauce", "hot-sauce", "chili garlic sauce"],
@@ -373,10 +373,10 @@ const saucesAndCondiments: Row[] = [
   ["tartar-sauce", "mayo", "tartar sauce"],
   ["teriyaki-sauce", "soy-sauce", "teriyaki sauce"],
   ["worcestershire", "worcestershire", "worcestershire sauce", "worcestershire"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const oilsAndVinegars: Row[] = [
+const oilsAndVinegars = [
   ["apple-cider-vinegar", "vinegar", "apple cider vinegar", "cider vinegar"],
   ["avocado-oil", "olive-oil", "avocado oil"],
   ["balsamic-vinegar", "vinegar", "balsamic vinegar"],
@@ -396,10 +396,10 @@ const oilsAndVinegars: Row[] = [
   ["vegetable-oil", "vegetable-oil", "vegetable oil"],
   ["vinegar", "vinegar", "vinegar"],
   ["white-vinegar", "vinegar", "white vinegar", "distilled white vinegar"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const spices: Row[] = [
+const spices = [
   ["allspice", "other-spices", "allspice", "ground allspice"],
   ["bay-leaf", "bay-leaves", "bay leaf|bay leaves"],
   ["black-pepper", "black-pepper", "black pepper", "ground black pepper", "ground pepper", "cracked black pepper", "cracked pepper"],
@@ -441,10 +441,10 @@ const spices: Row[] = [
   ["smoked-paprika", "paprika", "smoked paprika"],
   ["taco-seasoning", "seasoning-packet", "taco seasoning", "taco seasoning mix"],
   ["turmeric", "curry-powder", "turmeric", "ground turmeric"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const bakingAndSweets: Row[] = [
+const bakingAndSweets = [
   ["active-dry-yeast", "baking-powder", "active dry yeast"],
   ["almond-butter", "peanut-butter", "almond butter"],
   ["almond-extract", "vanilla", "almond extract"],
@@ -478,10 +478,10 @@ const bakingAndSweets: Row[] = [
   ["vanilla", "vanilla", "vanilla", "vanilla extract", "pure vanilla extract"],
   ["white-chocolate-chips", "chocolate-chips", "white chocolate chip|white chocolate chips"],
   ["yeast", "baking-powder", "yeast"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const nutsAndDriedFruit: Row[] = [
+const nutsAndDriedFruit = [
   ["almond", "nuts", "almond|almonds"],
   ["cashew", "nuts", "cashew|cashews"],
   ["hazelnut", "nuts", "hazelnut|hazelnuts"],
@@ -496,10 +496,10 @@ const nutsAndDriedFruit: Row[] = [
   ["raisin", "grapes", "raisin|raisins"],
   ["sunflower-seed", "nuts", "sunflower seed|sunflower seeds"],
   ["walnut", "nuts", "walnut|walnuts"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const plantBased: Row[] = [
+const plantBased = [
   ["almond-milk", "milk-jug", "almond milk"],
   ["cashew-milk", "milk-jug", "cashew milk"],
   ["coconut-cream", "coconut-milk", "coconut cream"],
@@ -513,10 +513,10 @@ const plantBased: Row[] = [
   ["soybean", "bean-sack", "soybean|soybeans"],
   ["tempeh", "tofu", "tempeh"],
   ["tofu", "tofu", "tofu"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const frozen: Row[] = [
+const frozen = [
   ["chicken-nugget", "chicken", "chicken nugget|chicken nuggets"],
   ["fish-stick", "fish", "fish stick|fish sticks"],
   ["french-fries", "frozen-fries", "french fries", "frozen french fries", "frozen fries"],
@@ -530,10 +530,10 @@ const frozen: Row[] = [
   ["frozen-vegetables", "frozen-veggies", "frozen vegetables", "frozen veggies", "frozen mixed vegetables"],
   ["hash-browns", "frozen-fries", "hash browns", "hashbrowns"],
   ["tater-tots", "frozen-fries", "tater tot|tater tots"],
-];
+] as const satisfies readonly Row[];
 
 // prettier-ignore
-const drinks: Row[] = [
+const drinks = [
   ["apple-juice", "apples", "apple juice"],
   ["beer", "something-else", "beer"],
   ["clam-juice", "broth", "clam juice"],
@@ -546,9 +546,28 @@ const drinks: Row[] = [
   ["tea", "tea-box", "tea", "tea bag|tea bags"],
   ["water", "something-else", "water", "ice water"],
   ["white-wine", "something-else", "white wine"],
-];
+] as const satisfies readonly Row[];
 
-const GROUPS: [Group, Row[]][] = [
+export type FoodId = (
+  | typeof produce
+  | typeof herbs
+  | typeof meat
+  | typeof seafood
+  | typeof dairyAndEggs
+  | typeof bakery
+  | typeof grainsAndPasta
+  | typeof cannedAndJarred
+  | typeof saucesAndCondiments
+  | typeof oilsAndVinegars
+  | typeof spices
+  | typeof bakingAndSweets
+  | typeof nutsAndDriedFruit
+  | typeof plantBased
+  | typeof frozen
+  | typeof drinks
+)[number][0];
+
+const GROUPS: [Group, readonly Row[]][] = [
   ["produce", produce],
   ["herbs", herbs],
   ["meat", meat],
@@ -576,6 +595,6 @@ export const FOODS: readonly Food[] = GROUPS.flatMap(([, rows]) =>
   rows.map(toFood),
 );
 
-export const GROUP_OF = new Map(
+export const GROUP_OF = new Map<string, Group>(
   GROUPS.flatMap(([group, rows]) => rows.map(([id]) => [id, group] as const)),
 );
