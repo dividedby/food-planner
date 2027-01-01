@@ -63,7 +63,14 @@ export function readKitchen(
 }
 
 const ALWAYS = new Set<FoodId>(["water", "ice"]);
-const OUNCES: Record<string, number> = { oz: 1, lb: 16 };
+const OUNCES: Record<string, number> = {
+  oz: 1,
+  lb: 16,
+  g: 1 / 28.35,
+  kg: 1000 / 28.35,
+};
+// Recipes call 500 g a pound, so a metric line can come up a tenth short.
+const METRIC_SLACK = 0.9;
 
 /** What a line asks for, when it's one amount. A range needs its low end. */
 type Need = { quantity: number; unit: string | null };
@@ -77,7 +84,8 @@ function isShort(frozen: Amount[], need: Need) {
       total += (quantity * OUNCES[unit]) / OUNCES[need.unit];
     } else return false;
   }
-  return total < need.quantity - 1e-9;
+  const slack = need.unit === "g" || need.unit === "kg" ? METRIC_SLACK : 1;
+  return total < need.quantity * slack - 1e-9;
 }
 
 /** One amount for each unit, in the order first seen. */
@@ -206,7 +214,8 @@ export function foodName(id: FoodId) {
 const AND = new Intl.ListFormat("en");
 const amounts = (rows: Amount[]) =>
   AND.format(rows.map(({ quantity, unit }) => showAmount(quantity, unit)));
-const names = (foods: readonly FoodId[]) => AND.format(foods.map(foodName));
+const names = (foods: readonly FoodId[]) =>
+  AND.format([...new Set(foods)].map(foodName));
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 /** What's said under a line, if the state alone doesn't say it. */

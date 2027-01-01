@@ -109,6 +109,7 @@ describe("stand-ins", () => {
     ["2 eggs", "Egg whites"],
     ["1 cup cheddar", "Cheese"],
     ["1 cup heavy cream", "Cream"],
+    ["1 lb white fish fillets", "Salmon"],
     ["1 cup basmati rice", "Rice"],
     // Nothing chains: basmati does for rice, not for white rice.
     ["1 cup white rice", "Basmati rice"],
@@ -372,6 +373,26 @@ describe("a line with a size in brackets", () => {
       ["Chicken broth", 1, "cup"],
       ["buy", "Only 1 cup in the freezer."],
     ],
+    [
+      "900 g (2 lb) ground beef",
+      ["Ground beef", 1, "lb"],
+      ["buy", "Only 1 lb in the freezer."],
+    ],
+    [
+      "500 g ground beef",
+      ["Ground beef", 1, "lb"],
+      ["have", "1 lb in the freezer."],
+    ],
+    [
+      "1 kg (2.2 lb) ground beef",
+      ["Ground beef", 32, "oz"],
+      ["have", "32 oz in the freezer."],
+    ],
+    [
+      "1 kg ground beef",
+      ["Ground beef", 1.5, "lb"],
+      ["buy", "Only 1 1/2 lb in the freezer."],
+    ],
     // A package's size isn't compared
     [
       "2 (12 oz) bags frozen corn",
@@ -406,6 +427,13 @@ describe("two foods on a line", () => {
     [[], ["buy", "Buy: cilantro and limes."]],
   ])("takes the worst with %j", (rows, expected) => {
     expect(said(LINE, ...rows)).toEqual(expected);
+  });
+
+  it("names a food once when both are the same", () => {
+    expect(said("scallions and green onions")).toEqual([
+      "buy",
+      "Buy: scallions.",
+    ]);
   });
 
   it("says once what stands in for both", () => {
