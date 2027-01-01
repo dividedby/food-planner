@@ -36,7 +36,14 @@ const SINGLE = new Set(
 );
 
 /** The text being gathered from one element. */
-type Text = { text: string; extra: string[] };
+type Text = {
+  /** Its finished lines */
+  text: string;
+  /** The line being written, kept apart so reading it costs only its length */
+  last: string;
+  /** Hidden `content` waiting for the end of its line */
+  extra: string[];
+};
 
 type Recipe = {
   node: Record<string, string[]>;
@@ -53,11 +60,27 @@ const escape = (text: string) =>
 const words = (text: string) =>
   text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
-/** The visible text, then any `content` that says more than it does. */
-function withExtra({ text, extra }: Text) {
-  const shown = new Set(words(text));
-  const more = extra.filter((e) => words(e).some((word) => !shown.has(word)));
-  return [text, ...more.map(escape)].join("\u0001");
+/**
+ * Adds to the last line any waiting `content` that says more than it does. A
+ * blank line keeps it waiting for text, unless the line's own element is ending
+ * (`closing`). Each line is read once, which keeps the scan linear.
+ */
+function addExtra(into: Text, closing: boolean) {
+  if (!into.extra.length) return;
+  const shown = new Set(words(into.last));
+  if (!closing && !shown.size) return;
+  for (const one of into.extra) {
+    if (words(one).some((word) => !shown.has(word))) {
+      into.last += `\u0001${escape(one)}`;
+    }
+  }
+  into.extra = [];
+}
+
+function endLine(into: Text, closing: boolean) {
+  addExtra(into, closing);
+  into.text += `${into.last}\n`;
+  into.last = "";
 }
 
 /** Where to stop reading a page with too many closing tags, stray or not. */
@@ -92,19 +115,23 @@ export function scan(html: string): Scanned {
   const stop = () => {
     throw new Error("past a limit");
   };
-  const write = (piece: string) => {
+  /** `closing` is for a line break that ends an element's own line. */
+  const write = (piece: string, closing = false) => {
     for (const text of texts) {
       if ((collected += piece.length) > MAX_TEXT) stop();
-      text.text += piece;
+      if (piece === "\n") endLine(text, closing);
+      else text.last += piece;
     }
   };
   /** Gathers an element's text, and hands it over when the element closes. */
   const gather = (closer: (() => void)[], done: (text: Text) => void) => {
     if (++values > MAX_VALUES) stop();
-    const text: Text = { text: "", extra: [] };
+    const text: Text = { text: "", last: "", extra: [] };
     texts.add(text);
     closer.push(() => {
       texts.delete(text);
+      addExtra(text, true);
+      text.text += text.last;
       done(text);
     });
     return text;
@@ -137,12 +164,12 @@ export function scan(html: string): Scanned {
       if (!inside && !marked) return;
       const text = inside
         ? outer
-        : gather(closer, (all) => add(name, withExtra(all)));
+        : gather(closer, (all) => add(name, all.text));
       recipe[key] = text;
       const line = inside && (marked || item);
       const edge = () => {
         if (++collected > MAX_TEXT) stop();
-        text.text += "\n";
+        endLine(text, true);
       };
       if (line) {
         edge();
@@ -150,8 +177,7 @@ export function scan(html: string): Scanned {
       }
       if (!says) return;
       if ((collected += says.length) > MAX_TEXT) stop();
-      if (line) text.text += `${escape(says)}\n`;
-      else text.extra.push(says);
+      text.extra.push(says);
     };
     list(
       "ingredient",
@@ -186,7 +212,8 @@ export function scan(html: string): Scanned {
       if (++tags > MAX_TAGS || closers.length >= MAX_DEPTH) stop();
       const closer: (() => void)[] = [];
       closers.push(closer);
-      write(BREAKS.has(name) ? "\n" : "\u0001");
+      // A paragraph or a <br> can be inside a line's element; a row can't.
+      write(BREAKS.has(name) ? "\n" : "\u0001", name !== "p" && name !== "br");
 
       if (name === "script" || name === "style") {
         const type = (attribs.type ?? "").trim().toLowerCase();
@@ -233,7 +260,7 @@ export function scan(html: string): Scanned {
     },
     onclosetag(name) {
       closers.pop()?.forEach((close) => close());
-      write(BREAKS.has(name) && name !== "dt" ? "\n" : "\u0001");
+      write(BREAKS.has(name) && name !== "dt" ? "\n" : "\u0001", name !== "br");
     },
   });
 

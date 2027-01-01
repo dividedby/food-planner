@@ -5,7 +5,6 @@ import sites from "../../data/recipe-sites.json";
 import { MAX } from "../recipes/categories";
 import { fetchPage, type FetchFailure } from "./fetch";
 import { readRecipe, type ReadRecipe } from "./recipe";
-import { dropEnd } from "./text";
 
 /** What to say above the form once a link has been tried */
 export type Notice = { text: string; retry?: boolean };
@@ -29,15 +28,24 @@ const ADDRESS = /https?:\/\/[^\s<>"“”]+/i;
 const BARE_DOMAIN =
   /^(?:[\p{L}\p{N}][\p{L}\p{N}-]*\.)+\p{L}{2,}(?:[/?#]\S*)?$/u;
 
-/** Without the punctuation of the sentence an address sat in. */
+/**
+ * Without the punctuation of the sentence an address sat in, or brackets it
+ * never opened. A loop, as a paste can end in thousands of them.
+ */
 function trimLink(link: string) {
-  const trimmed = dropEnd(link, ".,;:!?'’>");
-  const last = trimmed.at(-1);
-  const open = last === ")" ? "(" : last === "]" ? "[" : undefined;
-  if (open && trimmed.split(open).length < trimmed.split(last!).length) {
-    return trimLink(trimmed.slice(0, -1));
+  // How many more of each bracket are closed than opened
+  const extra: Record<string, number> = {
+    ")": link.split(")").length - link.split("(").length,
+    "]": link.split("]").length - link.split("[").length,
+  };
+  let end = link.length;
+  while (end) {
+    const last = link[end - 1];
+    if (extra[last] > 0) extra[last]--;
+    else if (!".,;:!?'’>".includes(last)) break;
+    end--;
   }
-  return trimmed;
+  return link.slice(0, end);
 }
 
 /** The first web address in the text, or a bare domain with https:// added. */
@@ -66,8 +74,22 @@ const knownSite = (hostname: string) => {
     ?.name;
 };
 
+/** The source name we fill in for an address on the typed form */
+export const prefilledName = (url: string) =>
+  (URL.canParse(url) && knownSite(new URL(url).hostname)) || "";
+
+/** What the typed form holds for a link whose page wasn't read */
+export const websiteValues = (url: string, title = "") => ({
+  sourceKind: "website",
+  sourceName: prefilledName(url),
+  url,
+  title,
+});
+
+export const TOO_LONG = "That list was too long to read. Paste it here.";
+
 const NOT_ALLOWED = "We can’t open that kind of link.";
-const NO_ANSWER: Notice = {
+export const NO_ANSWER: Notice = {
   text: "The site didn’t answer. Try again, or type it in.",
   retry: true,
 };
@@ -97,12 +119,7 @@ const FAILURES: Record<Exclude<FetchFailure, "not-a-link">, Notice> = {
 
 /** The form for typing it in, with the link kept. */
 function typed(url: string, notice: Notice, title = ""): Imported {
-  const values = {
-    sourceKind: "website",
-    sourceName: knownSite(new URL(url).hostname) ?? "",
-    url,
-    title,
-  };
+  const values = websiteValues(url, title);
   return { ok: true, view: "typed", values, notice, hints: {} };
 }
 
@@ -120,7 +137,7 @@ function hintsFor(recipe: ReadRecipe) {
   if (!recipe.totalMinutes) hints.totalMinutes = missing;
   for (const list of ["ingredients", "steps"] as const) {
     if (recipe.leftOut.includes(list)) {
-      hints[list] = "That list was too long to read. Paste it here.";
+      hints[list] = TOO_LONG;
     } else if (!recipe[list].length) hints[list] = missing;
   }
   return hints;

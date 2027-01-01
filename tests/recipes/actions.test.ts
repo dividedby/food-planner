@@ -260,7 +260,7 @@ describe("addRecipe, from a link", () => {
       return go(LINK);
     };
     const retry = (state: AddState, typed: Record<string, string>) =>
-      send(state, { step: "read", ...typed });
+      send(state, { step: "read", tried: state.tried!, ...typed });
 
     it("keeps what was typed over what the page says", async () => {
       const state = await failed();
@@ -303,6 +303,84 @@ describe("addRecipe, from a link", () => {
         values: { url, steps: "Boil it." },
       });
       expect(wrong!.errors).toHaveProperty("url");
+      expect(wrong).toMatchObject({ tried: LINK, notice: { retry: true } });
+    });
+
+    it("stays offered after a refused save", async () => {
+      const state = await failed();
+
+      const { state: refused } = await send(state, {
+        tried: state.tried!,
+        servings: "lots",
+      });
+
+      expect(refused).toMatchObject({ tried: LINK, notice: { retry: true } });
+    });
+
+    const TRUSTED = "https://recipetineats.com/soup";
+
+    it.each([
+      ["drops the name we filled in", {}, "moonkitchen.example"],
+      ["keeps a name they typed", { sourceName: "Nan" }, "Nan"],
+    ])("%s for another address", async (_, typed, name) => {
+      vi.mocked(fetchPage).mockResolvedValue({ ok: false, reason: "timeout" });
+      const state = await go(TRUSTED);
+      expect(state.values.sourceName).toBe("RecipeTin Eats");
+      serve(SOUP);
+
+      const { state: read } = await retry(state, {
+        url: LINK,
+        ...typed,
+      });
+
+      expect(read!.values.sourceName).toBe(name);
+    });
+  });
+
+  it("keeps a too-long list's note until the list has text", async () => {
+    serve({ ...SOUP, recipeIngredient: ["x".repeat(600_000)] });
+    const note = "That list was too long to read. Paste it here.";
+    const state = await go(LINK);
+    expect(state.tooLong).toEqual(["ingredients"]);
+
+    // The list's name comes back from the form, and a made-up one is ignored.
+    const resend = async (typed: Record<string, string>) => {
+      const data = form({ ...state.values, servings: "lots", ...typed });
+      for (const list of [...state.tooLong!, "title"]) {
+        data.append("tooLong", list);
+      }
+      return (await run(addRecipe(state, data))).state!;
+    };
+
+    const empty = await resend({});
+    expect(empty.tooLong).toEqual(["ingredients"]);
+    expect(empty.hints).toEqual({ ingredients: note });
+
+    const filled = await resend({ ingredients: "1 comet lime" });
+    expect(filled.tooLong).toEqual([]);
+    expect(filled.hints).toEqual({});
+  });
+
+  describe("typing it in instead", () => {
+    const type = (link: string) =>
+      run(addRecipe(START, form({ step: "read", from: "type", link })));
+
+    it("keeps the link, and fetches nothing", async () => {
+      const { state } = await type("try recipetineats.com/soup");
+
+      expect(state).toMatchObject({
+        view: "typed",
+        values: {
+          sourceKind: "website",
+          sourceName: "RecipeTin Eats",
+          url: "https://recipetineats.com/soup",
+        },
+      });
+      expect(fetchPage).not.toHaveBeenCalled();
+    });
+
+    it("opens the blank form with no link", async () => {
+      expect((await type("soup")).to).toBe("/recipes/new?from=type");
     });
   });
 });

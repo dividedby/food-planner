@@ -41,6 +41,10 @@ export type AddState = FormState & {
   notice?: { text: string; retry?: boolean };
   /** Notes from the page, by field */
   hints?: Record<string, string>;
+  /** The lists too long to read that are still empty, so their note stays */
+  tooLong?: ("ingredients" | "steps")[];
+  /** The address last tried, while its page hasn't been read */
+  tried?: string;
   /** What "Pick for me" would draw */
   suggested?: StickerId;
 };

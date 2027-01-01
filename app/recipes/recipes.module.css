@@ -178,6 +178,14 @@ textarea.input {
   justify-content: center;
 }
 
+/* A button that looks like the link it stands beside */
+.plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
 /* A recipe */
 .title {
   display: flex;

@@ -41,6 +41,8 @@ describe("findLink", () => {
     [LINK, LINK],
     [`Moon soup! ${LINK}. So good`, LINK],
     [`(${LINK})`, LINK],
+    [`(see [${LINK}]).`, LINK],
+    [LINK + ")".repeat(9000), LINK],
     [`${LINK}_(stew)`, `${LINK}_(stew)`],
     ["HTTP://MoonKitchen.example/Soup", "http://moonkitchen.example/Soup"],
     ["moonkitchen.example/soup", LINK],
