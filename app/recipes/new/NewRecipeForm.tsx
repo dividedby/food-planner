@@ -11,6 +11,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickerPicker } from "@/components/StickerPicker";
 import { FIELDS, NO_SOURCE } from "@/lib/recipes/categories";
 import type { AddState } from "@/lib/recipes/form";
+import type { sources as sourceTable } from "@/lib/db/schema";
 import { addRecipe } from "../actions";
 import {
   FactFields,
@@ -18,9 +19,12 @@ import {
   fieldsFor,
   Problem,
   SourceFields,
+  TypedSourceFields,
   useAttempt,
 } from "../fields";
 import styles from "../recipes.module.css";
+
+type Source = Pick<typeof sourceTable.$inferSelect, "kind" | "name">;
 
 const SOURCE_FIELDS = ["sourceKind", "sourceName", "sourceDetail", "url"];
 
@@ -33,11 +37,13 @@ export function NewRecipeForm({
   start: "start" | "typed";
   /** Tells a second send of this form from a new one */
   token: string;
-  /** Names of the sources used before */
-  sources: string[];
+  /** The sources used before */
+  sources: Source[];
 }) {
   const [state, action, pending] = useActionState(addRecipe, {
     view: start,
+    // Opened on typing, as "Type or paste it in" does with an empty box
+    asked: start === "typed",
     errors: {},
     values: {},
   });
@@ -118,7 +124,7 @@ function Recipe({
   pending,
 }: {
   state: AddState;
-  sources: string[];
+  sources: Source[];
   pending: boolean;
 }) {
   const { view, errors, values, existingId, read, notice, hints } = state;
@@ -126,8 +132,19 @@ function Recipe({
   const wrong = FIELDS.find((name) => errors[name]);
   // Just after a link is tried, the message on top takes focus instead.
   const fields = fieldsFor(errors, values, read ? undefined : wrong, hints);
-  const source = (
-    <SourceFields fields={fields} sources={sources} existingId={existingId} />
+  const source = check ? (
+    <SourceFields
+      fields={fields}
+      sources={[...new Set(sources.map(({ name }) => name))]}
+      existingId={existingId}
+    />
+  ) : (
+    <TypedSourceFields
+      fields={fields}
+      sources={sources}
+      existingId={existingId}
+      focus={state.asked}
+    />
   );
   const lists = (
     <>
@@ -242,7 +259,10 @@ function From({ values }: { values: Record<string, string> }) {
   const host = URL.canParse(url)
     ? new URL(url).hostname.replace(/^www\./, "")
     : "";
-  const name = sourceName?.trim() || host;
+  // A book or a person is never credited by the address.
+  const name =
+    sourceName?.trim() ||
+    (sourceKind === "book" || sourceKind === "person" ? "" : host);
   return (
     name &&
     sourceKind !== NO_SOURCE && (

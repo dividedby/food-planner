@@ -10,7 +10,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChoiceRadio } from "@/components/ChoiceRadio";
-import { CATEGORIES, NO_SOURCE, SOURCE_KINDS } from "@/lib/recipes/categories";
+import type { sources as sourceTable } from "@/lib/db/schema";
+import {
+  ANSWERS,
+  CATEGORIES,
+  NO_SOURCE,
+  SOURCE_KINDS,
+} from "@/lib/recipes/categories";
 import styles from "./recipes.module.css";
 
 /**
@@ -138,6 +144,126 @@ export function fieldsFor(
 }
 type Fields = ReturnType<typeof fieldsFor>;
 
+/** The names used before, offered as the field is typed in and listed. */
+function Used({ id, names }: { id: string; names: string[] }) {
+  return (
+    <>
+      <datalist id={id}>
+        {names.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      {names.length > 0 && <small>Used before: {names.join(", ")}</small>}
+    </>
+  );
+}
+
+function AddressError({
+  error,
+  existingId,
+}: {
+  error?: string;
+  /** The saved recipe that already has this address */
+  existingId?: number;
+}) {
+  return (
+    error && (
+      <p id="url-error" className={styles.error}>
+        {error}{" "}
+        {existingId !== undefined && (
+          <Link href={`/recipes/${existingId}`} className={styles.link}>
+            See the saved recipe
+          </Link>
+        )}
+      </p>
+    )
+  );
+}
+
+/**
+ * "Where’s it from?" as the typed form asks it: the question, then only the
+ * answer's fields. Every field is always in the form and CSS shows the chosen
+ * answer's, so it works before JavaScript and switching loses nothing.
+ */
+export function TypedSourceFields({
+  fields: { errors, values, wrong, control, text, error },
+  sources,
+  existingId,
+  focus,
+}: {
+  fields: Fields;
+  /** The sources used before */
+  sources: Pick<typeof sourceTable.$inferSelect, "kind" | "name">[];
+  /** The saved recipe that already has this address */
+  existingId?: number;
+  /** Move to the question, as when this screen has just been asked for */
+  focus?: boolean;
+}) {
+  const question = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focus) question.current?.focus();
+  }, [focus]);
+  const used = (kind: string) =>
+    sources.filter((one) => one.kind === kind).map((one) => one.name);
+
+  return (
+    <div className={`${styles.form} ${styles.answers}`}>
+      <fieldset
+        className={styles.group}
+        aria-describedby={errors.sourceKind ? "sourceKind-error" : undefined}
+      >
+        <legend>
+          <h2 ref={question} tabIndex={-1} autoFocus={focus}>
+            Where’s it from?
+          </h2>
+        </legend>
+        <div className={styles.four}>
+          {Object.entries(ANSWERS).map(([kind, { label, sticker }], i) => (
+            <ChoiceRadio
+              key={kind}
+              name="sourceKind"
+              value={kind}
+              label={label}
+              stickerId={sticker}
+              defaultChecked={values.sourceKind === kind}
+              autoFocus={i === 0 && wrong === "sourceKind"}
+            />
+          ))}
+        </div>
+        {error("sourceKind")}
+      </fieldset>
+
+      <div data-answer="book" className={styles.block}>
+        {text("bookName", "Which book?", { list: "used-books" })}
+        <Used id="used-books" names={used("book")} />
+        {text("sourceDetail", "Page")}
+      </div>
+      <div data-answer="person" className={styles.block}>
+        {text("personName", "Who?", { list: "used-people" })}
+        <Used id="used-people" names={used("person")} />
+      </div>
+      <div data-answer="website" className={styles.block}>
+        <div className={styles.field}>
+          <label className={styles.field}>
+            Web address
+            {/* Not type="url": the browser would stop Save, without a word,
+                over an address left under another answer. */}
+            <input
+              type="text"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              {...control("url")}
+            />
+          </label>
+          <AddressError error={errors.url} existingId={existingId} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SourceFields({
   fields: { errors, values, wrong, control, text, error },
   sources,
@@ -185,28 +311,14 @@ export function SourceFields({
 
       <div className={styles.block}>
         {text("sourceName", "Book, person or site", { list: "used-sources" })}
-        <datalist id="used-sources">
-          {sources.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-        {sources.length > 0 && <small>Used before: {sources.join(", ")}</small>}
+        <Used id="used-sources" names={sources} />
         {text("sourceDetail", "Page or details")}
         <div className={styles.field}>
           <label className={styles.field}>
             Web address
             <input type="url" {...control("url")} />
           </label>
-          {errors.url && (
-            <p id="url-error" className={styles.error}>
-              {errors.url}{" "}
-              {existingId !== undefined && (
-                <Link href={`/recipes/${existingId}`} className={styles.link}>
-                  See the saved recipe
-                </Link>
-              )}
-            </p>
-          )}
+          <AddressError error={errors.url} existingId={existingId} />
         </div>
       </div>
     </>

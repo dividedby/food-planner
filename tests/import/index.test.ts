@@ -119,7 +119,6 @@ describe("a page with a recipe", () => {
 describe("a link that can't be read", () => {
   const fallback = (title: string, url = LINK) => ({
     sourceKind: "website",
-    sourceName: "",
     url,
     title,
   });
@@ -169,7 +168,7 @@ describe("a link that can't be read", () => {
     const found = await read(fetch, link);
 
     expect(fetch).not.toHaveBeenCalled();
-    expect(found.values.sourceName).toBe("Delish");
+    expect(found.values.url).toContain("delish.com");
     expect(found.notice?.text).toMatch(/Delish/);
   });
 

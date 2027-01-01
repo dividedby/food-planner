@@ -122,6 +122,7 @@ describe("addRecipe, typed", () => {
 
     const { state } = await create({
       title: "Other Toast",
+      sourceKind: "website",
       url: "http://www.moonkitchen.example/toast/?utm_source=x",
     });
 
@@ -130,6 +131,38 @@ describe("addRecipe, typed", () => {
       values: { title: "Other Toast" },
     });
     expect(listRecipes(db())).toHaveLength(1);
+  });
+
+  it("ignores a saved address left under another answer", async () => {
+    saveToast(db(), "https://moonkitchen.example/toast");
+
+    const { to } = await create({
+      title: "Nan’s Toast",
+      sourceKind: "person",
+      personName: "Nan",
+      url: "https://moonkitchen.example/toast",
+    });
+
+    expect(recipe(Number(to!.split("/")[2]))).toMatchObject({
+      url: null,
+      source: { kind: "person", name: "Nan" },
+    });
+  });
+
+  it("keeps the answer and every field when a save is refused", async () => {
+    const fields = {
+      sourceKind: "book",
+      bookName: "Comet Suppers",
+      personName: "Nan",
+      url: "half an addr",
+      title: "Moon Toast",
+      servings: "lots",
+    };
+
+    const { state } = await create(fields);
+
+    expect(state).toMatchObject({ view: "typed", values: fields });
+    expect(Object.keys(state!.errors)).toEqual(["servings"]);
   });
 
   it("saves anew once the recipe that form saved is deleted", async () => {
@@ -319,21 +352,72 @@ describe("addRecipe, from a link", () => {
 
     const TRUSTED = "https://recipetineats.com/soup";
 
-    it.each([
-      ["drops the name we filled in", {}, "moonkitchen.example"],
-      ["keeps a name they typed", { sourceName: "Nan" }, "Nan"],
-    ])("%s for another address", async (_, typed, name) => {
-      vi.mocked(fetchPage).mockResolvedValue({ ok: false, reason: "timeout" });
-      const state = await go(TRUSTED);
-      expect(state.values.sourceName).toBe("RecipeTin Eats");
-      serve(SOUP);
+    const BOOK = { bookName: "Comet Suppers", sourceDetail: "page 4" };
+    const OTHERS = { ...BOOK, personName: "Nan" };
 
-      const { state: read } = await retry(state, {
-        url: LINK,
-        ...typed,
+    it.each([
+      ["website", "website", "moonkitchen.example", ""],
+      ["book", "book", "Comet Suppers", "page 4"],
+      ["person", "person", "Nan", ""],
+      // The site's name stays in the box, unused
+      ["ours", "none", "moonkitchen.example", ""],
+    ])(
+      "moves the answer %j to the check screen",
+      async (answer, sourceKind, sourceName, sourceDetail) => {
+        vi.mocked(fetchPage).mockResolvedValue({
+          ok: false,
+          reason: "timeout",
+        });
+        const state = await go(TRUSTED);
+        serve(SOUP);
+
+        const { state: read } = await retry(state, {
+          ...OTHERS,
+          sourceKind: answer,
+          url: LINK,
+        });
+
+        expect(read).toMatchObject({
+          view: "check",
+          values: { sourceKind, sourceName, sourceDetail, url: LINK },
+        });
+      },
+    );
+
+    it("keeps the website answer when its address is wrong", async () => {
+      const state = await failed();
+
+      const { state: wrong } = await retry(state, {
+        ...BOOK,
+        sourceKind: "website",
+        url: "oops",
       });
 
-      expect(read!.values.sourceName).toBe(name);
+      expect(wrong).toMatchObject({
+        values: { ...BOOK, sourceKind: "website", url: "oops" },
+      });
+      expect(wrong!.errors).toHaveProperty("url");
+    });
+
+    it("keeps the book when a bad address is hidden under it", async () => {
+      const state = await failed();
+      serve(SOUP);
+
+      const { state: again } = await retry(state, {
+        ...BOOK,
+        sourceKind: "book",
+        url: "oops",
+      });
+
+      expect(again).toMatchObject({
+        view: "check",
+        values: {
+          sourceKind: "book",
+          sourceName: BOOK.bookName,
+          sourceDetail: BOOK.sourceDetail,
+        },
+        errors: {},
+      });
     });
   });
 
@@ -370,9 +454,9 @@ describe("addRecipe, from a link", () => {
 
       expect(state).toMatchObject({
         view: "typed",
+        asked: true,
         values: {
           sourceKind: "website",
-          sourceName: "RecipeTin Eats",
           url: "https://recipetineats.com/soup",
         },
       });

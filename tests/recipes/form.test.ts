@@ -143,3 +143,88 @@ describe("parseRecipeForm", () => {
     },
   );
 });
+
+describe("parseRecipeForm, typed", () => {
+  // Every answer's fields are posted, whichever one is chosen.
+  const ALL = {
+    title: "Moon Toast",
+    bookName: "Comet Suppers",
+    sourceDetail: "page 42",
+    personName: "Aunt Comet",
+    url: "https://www.moonkitchen.example/toast",
+  };
+  const typed = (fields: Record<string, string>) =>
+    parseRecipeForm(form({ ...ALL, ...fields }), [], true);
+  const none = { source: undefined, sourceDetail: undefined, url: undefined };
+
+  it.each([
+    ["", none],
+    ["ours", none],
+    [
+      "book",
+      {
+        ...none,
+        source: { kind: "book", name: "Comet Suppers" },
+        sourceDetail: "page 42",
+      },
+    ],
+    ["person", { ...none, source: { kind: "person", name: "Aunt Comet" } }],
+    [
+      "website",
+      {
+        ...none,
+        source: { kind: "website", name: "moonkitchen.example" },
+        url: "https://www.moonkitchen.example/toast",
+      },
+    ],
+  ])("takes only what fits the answer %j", (sourceKind, source) => {
+    expect(typed({ sourceKind })).toMatchObject({ ok: true, recipe: source });
+  });
+
+  it("calls a site it knows by its name", () => {
+    const url = "https://recipetineats.com/toast";
+
+    expect(typed({ sourceKind: "website", url })).toMatchObject({
+      recipe: { source: { kind: "website", name: "RecipeTin Eats" } },
+    });
+  });
+
+  it.each(["", "ours", "book", "person"])(
+    "ignores a bad address under the answer %j",
+    (sourceKind) => {
+      expect(typed({ sourceKind, url: "not an address" }).ok).toBe(true);
+    },
+  );
+
+  it.each(["", "ours", "website"])(
+    "ignores names too long under the answer %j",
+    (sourceKind) => {
+      const long = "x".repeat(101);
+      const fields = {
+        sourceKind,
+        bookName: long,
+        sourceDetail: long,
+        personName: long,
+      };
+
+      expect(typed(fields).ok).toBe(true);
+    },
+  );
+
+  it.each([
+    [{ sourceKind: "website", url: "http://./" }, "url"],
+    [{ sourceKind: "book", bookName: " " }, "bookName"],
+    [{ sourceKind: "book", bookName: "x".repeat(101) }, "bookName"],
+    [{ sourceKind: "book", sourceDetail: "x".repeat(101) }, "sourceDetail"],
+    [{ sourceKind: "person", personName: "" }, "personName"],
+    [{ sourceKind: "website", url: "" }, "url"],
+    [{ sourceKind: "website", url: "javascript:alert(1)" }, "url"],
+    // Not an answer the typed form offers
+    [{ sourceKind: "other" }, "sourceKind"],
+    [{ sourceKind: "constructor" }, "sourceKind"],
+  ])("puts the error for %j on its field alone", (fields, field) => {
+    const parsed = typed(fields);
+
+    expect(Object.keys(parsed.ok ? {} : parsed.errors)).toEqual([field]);
+  });
+});
