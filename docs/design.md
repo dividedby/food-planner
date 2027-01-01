@@ -52,7 +52,7 @@ A dinner is planned by hand on the night's own page. Tap a night, then a saved r
 - **Ate out** and **Had leftovers** are recorded at once, and the night's page says so.
 - **Made something else** asks "What did you make?": a saved recipe, searched and grouped as on the night's page, or a name for something not saved, which can be left empty.
 
-A recorded night's page shows what happened instead of the plan, says what was planned when that was something else, and shows its answers. "Rate it" or "Change the rating" opens Rate a meal, for any meal. Neither it nor the Week shows the planned dinner's warning. "That's not what happened", closed until tapped, undoes the record and its answers, and leaves the plan, the lock and the badge. A save or an undo from an out-of-date page is refused.
+A recorded night's page shows what happened instead of the plan, says what was planned when that was something else, and shows its answers. "Rate it" or "Change the rating" opens Rate a meal, for any meal. Neither it nor the Week shows the planned dinner's warning. "That's not what happened", closed until tapped, undoes the record and its answers, and leaves the plan, the lock and the badge. One exception: tonight with its planned recipe since deleted is left open and unlocked, its List lines gone, and the line says so before the tap. A save or an undo from an out-of-date page is refused.
 
 **The displaced dinner.** When a saved recipe was planned and something else happened, the night's page offers it the next open night ("Make it Friday": after that night, from today on, within two weeks) or "Drop it". Neither has to be answered. A dinner already moved stays where it went if the night is undone.
 

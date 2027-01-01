@@ -3,7 +3,13 @@ import { applyChanges } from "../recipes/our-version";
 import { STICKERS, type StickerId } from "../stickers";
 import { addDays, isPlanDay } from "../week";
 import type { Db } from "./client";
-import { getChanges, getOurVersion, getRecipe, requireRecipe } from "./recipes";
+import {
+  getChanges,
+  getOurVersion,
+  getRecipe,
+  OPENED,
+  requireRecipe,
+} from "./recipes";
 import { listLines, nights } from "./schema";
 
 type Night = typeof nights.$inferSelect;
@@ -354,14 +360,19 @@ export function recordedWas(night: Recorded | undefined) {
   ]);
 }
 
-/** The same with the answers, which undoing takes too. */
+/**
+ * The same with the answers, which undoing takes too, and what became of a
+ * displaced dinner, which the page speaks of.
+ */
 export function undoWas(
   night:
-    | (Recorded & Pick<Night, "rating" | "ease" | "tookMinutes" | "notes">)
+    | (Recorded &
+        Pick<Night, "displaced" | "rating" | "ease" | "tookMinutes" | "notes">)
     | undefined,
 ) {
   return JSON.stringify([
     recordedWas(night),
+    night?.displaced,
     night?.rating,
     night?.ease,
     night?.tookMinutes,
@@ -370,13 +381,25 @@ export function undoWas(
 }
 
 /**
+ * Whether undoing would leave a night planned with a recipe that's gone, which
+ * nothing can move. `deleteRecipe` passed it over because it was recorded.
+ */
+export const opensOnUndo = (night: Night, today: string) =>
+  night.date >= today &&
+  night.plannedKind === "dinner" &&
+  night.plannedRecipeId === null;
+
+/**
  * Takes back what was recorded, with its answers. The plan, the lock, the badge
- * and a dinner already moved stay. A night that isn't recorded counts as done.
+ * and a dinner already moved stay, except where `opensOnUndo`: then the night is
+ * left as deleting the recipe leaves one. A night that isn't recorded counts as
+ * done.
  */
 export function undoRecord(
   db: Db,
   date: string,
   was: string,
+  today: string,
 ): "saved" | "stale" {
   return db.transaction((tx) => {
     const night = getNight(tx, date);
@@ -394,6 +417,10 @@ export function undoRecord(
       tookMinutes: null,
       notes: null,
     });
+    if (opensOnUndo(night, today)) {
+      update(tx, date, OPENED);
+      deleteLines(tx, date);
+    }
     return "saved";
   });
 }

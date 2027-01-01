@@ -1,11 +1,13 @@
 // After dinner as it's sent: "How did it go?", "Made something else", a
 // recorded night and Rate a meal, on a temporary database.
 
+import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Night from "@/app/plan/[date]/page";
 import Else from "@/app/plan/[date]/else/page";
 import Rate from "@/app/plan/[date]/rate/page";
+import { RateForm } from "@/app/plan/[date]/rate/RateForm";
 import { saveRating } from "@/app/plan/actions";
 import Week from "@/app/plan/page";
 import { CHOICES } from "@/lib/allergy/choices";
@@ -72,7 +74,7 @@ const text = (html: string) =>
     .trim();
 /** The words on each tile that says how a night went, none for no question. */
 function tiles(html: string) {
-  const asked = /<section[^>]*><h2>How did.*?<\/section>/.exec(html);
+  const asked = /<section[^>]*><h2[^>]*>How did.*?<\/section>/.exec(html);
   if (!asked) return [];
   return [...asked[0].matchAll(/<(button|a) [^>]*>(.*?)<\/\1>/g)].map(
     ([, , inside]) => text(inside),
@@ -96,6 +98,16 @@ const sends = (html: string, name: string) =>
     .map(([button]) => button)
     .filter((button) => button.includes(`name="${name}"`))
     .map((button) => /value="([^"]*)"/.exec(button)?.[1]);
+
+/** The key of Rate a meal's form, wherever it is on the page. */
+function findKey(node: ReactNode): string | null | undefined {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement<{ children?: ReactNode }>(child)) continue;
+    if (child.type === RateForm) return child.key;
+    const found = findKey(child.props.children);
+    if (found !== undefined) return found;
+  }
+}
 
 const ALL = ["Made it", "Made something else", "Ate out", "Had leftovers"];
 const NOT_COOKED = ALL.slice(1);
@@ -188,6 +200,13 @@ describe("How did it go?", () => {
     expect(tiles(html)).toEqual(ALL);
     expect(tiles(await week({ week: "2027-01-14" }))).toEqual([]);
     expect(tiles(await week({ week: "2026-12-28" }))).toEqual([]);
+  });
+
+  it("is a section named by its question", async () => {
+    const html = await night(TODAY);
+
+    const [, id] = /<h2 id="([^"]+)">How did tonight go\?/.exec(html)!;
+    expect(html).toContain(`aria-labelledby="${id}"><h2`);
   });
 
   it("is still about the 6th late in the evening, US Central", async () => {
@@ -328,6 +347,25 @@ describe("a recorded night", () => {
     ateOut();
     expect(text(await night(PAST, { did: "undone" }))).not.toContain("Undone.");
   });
+
+  it.each([
+    ["tonight", TODAY, true],
+    ["a past night", PAST, false],
+  ])(
+    "says before an undo whether %s will be left open",
+    async (_, date, opened) => {
+      const id = save("Moon Toast");
+      plan(date, id);
+      ateOut(date);
+      const words =
+        "Its planned recipe was deleted, so the night will be open.";
+      expect(text(await night(date))).not.toContain(words);
+
+      deleteRecipe(db(), id, TODAY);
+
+      expect(text(await night(date)).includes(words)).toBe(opened);
+    },
+  );
 
   it("offers undo in a closed box", async () => {
     ateOut();
@@ -483,6 +521,20 @@ describe("Rate a meal", () => {
     expect(html).toContain(">More pears.</textarea>");
   });
 
+  // Without JavaScript a refused save's error and typed values are kept only
+  // while the form keeps its key.
+  it("keeps the form in place when someone else saves an answer", async () => {
+    const formKey = async () => findKey(await Rate(props(TODAY)));
+    cook();
+    const before = await formKey();
+
+    rateNight(db(), TODAY, { rating: "loved", notes: "Loud." });
+
+    expect(before).toBeTruthy();
+    expect(await formKey()).toBe(before);
+    expect(checked(await rate(TODAY), "rating")).toEqual(["loved"]);
+  });
+
   it("goes to the night when nothing is recorded", async () => {
     await expect(rate(TODAY)).rejects.toMatchObject(
       redirected(`/plan/${TODAY}`),
@@ -629,7 +681,7 @@ describe("Rate a meal", () => {
   ])("refuses a save for a night since %s", async (_, again) => {
     ateOut(TODAY);
     const send = open();
-    undoRecord(db(), TODAY, undoWas(getNight(db(), TODAY)));
+    undoRecord(db(), TODAY, undoWas(getNight(db(), TODAY)), TODAY);
     again();
 
     expect(await sentTo(send({ rating: "loved" }))).toBe(

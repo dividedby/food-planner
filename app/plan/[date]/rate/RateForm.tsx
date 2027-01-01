@@ -33,7 +33,9 @@ export function RateForm({
 }) {
   const [state, action, pending] = useActionState(save, {
     errors: {},
-    values: shown,
+    // The answers the fields start with stay with them, whatever is saved
+    // meanwhile.
+    values: { ...shown, shown: JSON.stringify(shown) },
   });
   const attempt = useAttempt(state);
   const { errors, values } = state;
@@ -45,7 +47,7 @@ export function RateForm({
     said ? { tookMinutes: said } : {},
   );
   // What the person first saw, kept over a refused save.
-  const first: Answers = values.shown ? JSON.parse(values.shown) : shown;
+  const first: Answers = JSON.parse(values.shown);
 
   return (
     <form action={action} autoComplete="off" className={styles.rateForm}>

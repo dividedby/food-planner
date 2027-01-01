@@ -393,6 +393,15 @@ export function setVerdict(db: Db, changeId: number, verdict: Verdict) {
   db.update(changes).set({ verdict }).where(eq(changes.id, changeId)).run();
 }
 
+/** A night a deleted recipe leaves open: no plan and no lock. */
+export const OPENED = {
+  plannedKind: null,
+  plannedRecipeId: null,
+  plannedTitle: null,
+  locked: false,
+  listCleared: false,
+};
+
 /**
  * Deletes a recipe. Planned nights from `today` on that haven't happened are
  * left open and unlocked, and their List lines go. Past nights keep their copy, and the
@@ -413,16 +422,7 @@ export function deleteRecipe(db: Db, recipeId: number, today: string) {
         ),
       )
       .run();
-    tx.update(nights)
-      .set({
-        plannedKind: null,
-        plannedRecipeId: null,
-        plannedTitle: null,
-        locked: false,
-        listCleared: false,
-      })
-      .where(opened)
-      .run();
+    tx.update(nights).set(OPENED).where(opened).run();
     tx.delete(changes)
       .where(and(eq(changes.recipeId, recipeId), isNull(changes.nightDate)))
       .run();

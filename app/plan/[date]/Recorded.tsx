@@ -9,7 +9,12 @@ import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickyNote } from "@/components/StickyNote";
 import { getDb } from "@/lib/db/client";
-import { nextOpenNight, undoWas, type getNight } from "@/lib/db/nights";
+import {
+  nextOpenNight,
+  opensOnUndo,
+  undoWas,
+  type getNight,
+} from "@/lib/db/nights";
 import { RATINGS } from "@/lib/rating";
 import type { RecipeRow } from "@/lib/recipes/browse";
 import { duration } from "@/lib/recipes/categories";
@@ -137,6 +142,8 @@ export function Recorded({
             {missed &&
               night.displaced === "moved" &&
               ` ${missed.title} stays on the night you moved it to.`}
+            {opensOnUndo(night, today) &&
+              " Its planned recipe was deleted, so the night will be open."}
           </p>
           <button type="submit" className={list.secondary}>
             Undo it

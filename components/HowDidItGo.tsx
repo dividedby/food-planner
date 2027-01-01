@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useId, type ComponentProps } from "react";
 import { ChoiceTile } from "./ChoiceTile";
 import styles from "./HowDidItGo.module.css";
 
@@ -19,9 +19,11 @@ export function HowDidItGo({
   /** Where to say what was made instead */
   elseHref: string;
 }) {
+  // /components shows it twice, so the id can't be fixed.
+  const id = useId();
   return (
-    <section className={styles.ask}>
-      <h2>{heading}</h2>
+    <section className={styles.ask} aria-labelledby={id}>
+      <h2 id={id}>{heading}</h2>
       {/* As on a night's page: made anew when the plan changes, and never
           refilled on Back. */}
       <form

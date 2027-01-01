@@ -204,7 +204,7 @@ export async function undoNight(date: string, data: FormData) {
   }
   if (typeof was !== "string") redirect("/plan", RedirectType.replace);
 
-  const result = undoRecord(getDb(), date, was);
+  const result = undoRecord(getDb(), date, was, today());
   revalidateNights();
   toNight(date, result === "saved" ? "undone" : result);
 }

@@ -47,7 +47,9 @@ export default async function Rate({ params }: PageProps<"/plan/[date]/rate">) {
           <h1 className={styles.title}>{meal.name}</h1>
         </div>
         <RateForm
-          key={`${record} ${JSON.stringify(shown)}`}
+          // Not the answers too: without JavaScript a refused save keeps its
+          // error and typed values only while the key stays the same.
+          key={record}
           save={saveRating.bind(null, date)}
           record={record}
           shown={shown}

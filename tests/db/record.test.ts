@@ -2,10 +2,11 @@
 // dinner we didn't make and the answers about a meal, on a temporary database.
 
 import { describe, expect, it } from "vitest";
-import { checkOff, getLines } from "@/lib/db/list";
+import { checkOff, clearDinner, getLines } from "@/lib/db/list";
 import {
   answerDisplaced,
   getNight,
+  moveNight,
   nextOpenNight,
   planNight,
   planWas,
@@ -44,7 +45,7 @@ const record = (
   was = planWas(db(), date),
 ) => recordNight(db(), date, was, choice, TODAY);
 const undo = (date = TODAY, was = undoWas(getNight(db(), date))) =>
-  undoRecord(db(), date, was);
+  undoRecord(db(), date, was, TODAY);
 const night = (date = TODAY) => getNight(db(), date)!;
 const buy = (nightDate: string, name: string) =>
   checkOff(db(), { nightDate, name }, NOW);
@@ -223,6 +224,66 @@ describe("undoing what was recorded", () => {
     expect(
       db().$client.prepare("SELECT night_date FROM changes").all(),
     ).toEqual([{ night_date: TODAY }]);
+  });
+
+  it("leaves tonight open when its planned recipe has been deleted", () => {
+    const id = planToast(TODAY);
+    buy(TODAY, "bread");
+    clearDinner(db(), TODAY);
+    buy(TODAY, "limes");
+    setLocked(db(), TODAY, true);
+    setBadge(db(), TODAY, "birthday");
+    record(cook(id));
+    deleteRecipe(db(), id, TODAY);
+
+    expect(undo()).toBe("saved");
+
+    expect(night()).toMatchObject({
+      ...NOTHING,
+      plannedKind: null,
+      plannedRecipeId: null,
+      plannedTitle: null,
+      locked: false,
+      listCleared: false,
+      badge: "birthday",
+    });
+    expect(getLines(db())).toEqual([]);
+
+    // It can be planned and moved like any other open night.
+    planNight(db(), TODAY, { kind: "leftovers" });
+    const shown = (date: string) => ({ date, was: planWas(db(), date) });
+    expect(moveNight(db(), shown(TODAY), shown(NEXT), TODAY)).toBe("saved");
+    expect(night(NEXT).plannedKind).toBe("leftovers");
+  });
+
+  it("keeps a past night's plan when its recipe has been deleted", () => {
+    const id = planToast(PAST);
+    buy(PAST, "bread");
+    record({ kind: "ate-out" }, PAST);
+    deleteRecipe(db(), id, TODAY);
+
+    expect(undo(PAST)).toBe("saved");
+
+    expect(night(PAST)).toMatchObject({
+      ...NOTHING,
+      plannedKind: "dinner",
+      plannedTitle: "Moon Toast",
+    });
+    expect(getLines(db())).toHaveLength(1);
+  });
+
+  it.each([
+    ["moved", NEXT as string | null],
+    ["dropped", null],
+  ])("refuses a page from before the dinner was %s", (_, to) => {
+    planToast(TODAY);
+    record({ kind: "ate-out" });
+    const was = undoWas(night());
+    answerDisplaced(db(), TODAY, planWas(db(), TODAY), to, TODAY);
+    const before = night();
+
+    expect(undo(TODAY, was)).toBe("stale");
+    expect(night()).toEqual(before);
   });
 
   it("lets the night be recorded again", () => {
