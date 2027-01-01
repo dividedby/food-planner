@@ -80,7 +80,11 @@
   gap: 6px;
 }
 
-.another p:empty {
+.done {
+  font-weight: 700;
+}
+
+.done:empty {
   /* Takes no gap until there's something to say */
   position: absolute;
 }

@@ -2,9 +2,9 @@
 // version being shown, plus the notes on its kept changes.
 
 import type { RecipeBody } from "../db/schema";
-import { getFood, parseIngredient } from "../ingredients";
+import { FOODS, getFood, parseIngredient } from "../ingredients";
 import type { FoodId } from "../ingredients/foods";
-import { ALLERGEN_FOODS, covers, mayHold } from "./families";
+import { ALLERGEN_FOODS, covers, isForm, MADE_OF, mayHold } from "./families";
 import { screen, wordsOf, type Find } from "./screen";
 import {
   ALLERGENS,
@@ -35,6 +35,8 @@ export type Hit = {
   where: Where;
   /** Only some choices on the line have it. */
   choiceOnly?: boolean;
+  /** Then how many surely have it, how many may, and how many there are. */
+  choices?: { sure: number; may: number; of: number };
   optional?: boolean;
 };
 export type CheckResult = {
@@ -52,7 +54,14 @@ export type Recipe = {
 };
 
 /** An allergy to some foods is both: the food's family and its allergen. */
-type Rule = { key: RuleKey; kind: Kind; tag?: Tag; food?: FoodId };
+type Rule = {
+  key: RuleKey;
+  kind: Kind;
+  tag?: Tag;
+  food?: FoodId;
+  /** Found wherever a food is normally made with this. */
+  madeOf?: Tag;
+};
 
 function readRule(key: string, kind: Kind): Rule | undefined {
   const [type, name, ...rest] = key.split(":");
@@ -64,7 +73,7 @@ function readRule(key: string, kind: Kind): Rule | undefined {
   if (type !== "food" || !getFood(name)) return;
   const food = name as FoodId;
   const tag = kind === "allergy" ? ALLERGEN_FOODS[food] : undefined;
-  return { ...rule, food, tag };
+  return { ...rule, food, tag, madeOf: MADE_OF[food] };
 }
 
 type Strength = "has" | "may" | undefined;
@@ -72,13 +81,15 @@ type Strength = "has" | "may" | undefined;
 function contains(rule: Rule, { food, tags }: Find): Strength {
   if (rule.tag && tags.has.has(rule.tag)) return "has";
   if (food && rule.food && covers(rule.food, food)) return "has";
+  // Also for a dish the catalog doesn't have.
+  if (rule.madeOf && tags.has.has(rule.madeOf)) return "has";
   if (rule.tag && tags.may.has(rule.tag)) return "may";
   if (!rule.food || rule.kind !== "allergy") return;
   // A made food could hold anything, "onion" may be the red one, and "oil" may
   // be olive oil.
   const could =
     tags.made ||
-    (food && (covers(food, rule.food) || mayHold(rule.food, food)));
+    (food && (isForm(food, rule.food) || mayHold(rule.food, food)));
   return could ? "may" : undefined;
 }
 
@@ -120,15 +131,22 @@ type Line = ReturnType<typeof readLine>;
 function lineHit(rule: Rule, line: Line): Hit[] {
   const found = strongest(rule, line.finds);
   if (!found) return [];
-  const some =
-    line.choice && line.known.some((find) => contains(rule, find) !== found);
+  const each = line.choice
+    ? line.known.map((find) => contains(rule, find))
+    : [];
+  const some = each.some((strength) => strength !== found);
+  const count = (strength: Strength) =>
+    each.filter((other) => other === strength).length;
   return [
     {
       rule: rule.key,
       kind: rule.kind,
       level: found === "has" ? "has" : "maybe",
       where: line.where,
-      ...(some && { choiceOnly: true }),
+      ...(some && {
+        choiceOnly: true,
+        choices: { sure: count("has"), may: count("may"), of: each.length },
+      }),
       ...(line.optional && { optional: true }),
     },
   ];
@@ -256,4 +274,29 @@ export function draftStatus(
     unknownRules.length > 0 ||
     (hasAllergies && (unknownLines.length > 0 || noIngredients));
   return unsure ? "check" : "ok";
+}
+
+const EVERY_FOOD = FOODS.map(({ id, name }) => ({ id, text: name }));
+
+/**
+ * The foods to avoid that the allergies already cover, with everything a rule for
+ * each one finds.
+ */
+export function coveredByAllergies(rules: Rules): string[] {
+  const body = { ingredients: EVERY_FOOD, steps: [] };
+  const { hits } = checkRecipe({ title: "", body }, rules);
+  const found = hits.filter((hit) => hit.level === "has");
+  const allergic = new Set(
+    found.filter((hit) => hit.kind === "allergy").map((hit) => hit.where.id),
+  );
+  return rules.avoid.filter((key) => {
+    const avoided = found.filter(
+      (hit) => hit.kind === "avoid" && hit.rule === key,
+    );
+    return (
+      key.startsWith("food:") &&
+      avoided.length > 0 &&
+      avoided.every((hit) => allergic.has(hit.where.id))
+    );
+  });
 }

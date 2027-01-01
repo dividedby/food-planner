@@ -64,6 +64,68 @@ describe("what a recipe says", () => {
       "Has milk",
     ],
     [
+      "one choice and another that may",
+      { lines: ["2 tbsp butter or margarine"] },
+      { allergies: ["allergen:milk"] },
+      ["One choice here has milk. The other may have it too. Check the label."],
+      "Has milk",
+    ],
+    [
+      "wheat in one sauce or the other",
+      { lines: ["1 tbsp soy sauce or tamari"] },
+      { allergies: ["allergen:wheat"] },
+      [
+        "One choice here has wheat. The other may have it too. Check the label.",
+      ],
+      "Has wheat",
+    ],
+    [
+      "three choices, one of which only may",
+      { lines: ["butter or margarine or olive oil"] },
+      { allergies: ["allergen:milk"] },
+      ["One choice here has milk. Another may have it too. Check the label."],
+      "Has milk",
+    ],
+    [
+      "three choices, two of which may",
+      { lines: ["butter or margarine or chocolate"] },
+      { allergies: ["allergen:milk"] },
+      ["One choice here has milk. Others may have it too. Check the label."],
+      "Has milk",
+    ],
+    [
+      "two of three choices",
+      { lines: ["butter or ghee or olive oil"] },
+      { allergies: ["allergen:milk"] },
+      ["Some choices here have milk."],
+      "Has milk",
+    ],
+    [
+      "two of four choices and one that may",
+      { lines: ["butter or ghee or margarine or olive oil"] },
+      { allergies: ["allergen:milk"] },
+      [
+        "Some choices here have milk. Another may have it too. Check the label.",
+      ],
+      "Has milk",
+    ],
+    [
+      "choices that only may",
+      { lines: ["margarine or shortening or olive oil"] },
+      { allergies: ["allergen:soy"] },
+      ["Some choices here may have soy. Check the label."],
+      "May have soy",
+    ],
+    [
+      "a choice to avoid that another may have",
+      { lines: ["1 cup chicken broth or stock"] },
+      { avoid: ["group:poultry"] },
+      [
+        "One choice here has poultry, which you’d rather skip. The other may have it too.",
+      ],
+      "Has poultry",
+    ],
+    [
       "a food that may have it",
       { lines: ["1 cup chicken broth"] },
       { allergies: ["allergen:soy"] },
@@ -194,6 +256,56 @@ describe("what a recipe says", () => {
     ]);
   });
 
+  // The reader doesn't take a comma list as choices, so it says to check.
+  it("says it couldn't read a list of choices with commas", () => {
+    const { summary } = say(
+      { lines: ["butter, margarine or olive oil"] },
+      { allergies: ["allergen:milk"] },
+    );
+
+    expect(summary).toEqual([
+      "Has milk. That’s on your allergy list.",
+      "Check the label. Picnic couldn’t read “butter, margarine or olive oil”.",
+    ]);
+  });
+
+  it("doesn't run two foods into one choice", () => {
+    const { summary } = say(
+      { lines: ["butter or mayonnaise"] },
+      { allergies: ["allergen:milk", "allergen:egg"] },
+    );
+
+    expect(summary).toEqual([
+      "One choice here has milk.",
+      "One choice here has eggs.",
+    ]);
+  });
+
+  it("names each line when two offer choices", () => {
+    const { summary, lines } = say(
+      { lines: ["butter or olive oil", "mayonnaise or mustard"] },
+      { allergies: ["allergen:milk", "allergen:egg"] },
+    );
+
+    expect(summary).toEqual([
+      "One choice in “butter or olive oil” has milk.",
+      "One choice in “mayonnaise or mustard” has eggs.",
+    ]);
+    expect(lines.i1).toEqual(["One choice here has milk."]);
+  });
+
+  it("names each line when two are optional", () => {
+    const { summary } = say(
+      { lines: ["1 cup milk (optional)", "2 eggs (optional)"] },
+      { allergies: ["allergen:milk", "allergen:egg"] },
+    );
+
+    expect(summary).toEqual([
+      "“1 cup milk (optional)” has milk. That’s on your allergy list.",
+      "“2 eggs (optional)” has eggs. That’s on your allergy list.",
+    ]);
+  });
+
   it("says one food once when it's an allergy and a food to avoid", () => {
     const { summary, lines } = say(
       { lines: ["1 mango"] },
@@ -286,6 +398,14 @@ describe("what a line says", () => {
     );
 
     expect(JSON.stringify(said)).not.toMatch(/safe/i);
+  });
+});
+
+describe("names", () => {
+  it("uses the word a cook would", () => {
+    expect(
+      say({ lines: ["1 lb shrimp"] }, { avoid: ["food:shrimp"] }).row,
+    ).toBe("Has shrimp");
   });
 });
 

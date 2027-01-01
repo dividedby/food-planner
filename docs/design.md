@@ -120,7 +120,7 @@ Opened from the small gear at the top right of every page. A SettingsTile for ea
 
 ### Allergies and foods to avoid
 
-One page, linked from Recipes until Settings exists: allergies first, then foods to avoid. One tap for each of the nine major US allergens and gluten, and for the groups to avoid. "Another food" takes any food Picnic knows, by name or alias. A food that is one of the allergens is saved as the allergen, and the page says so. "No allergies here" is offered while allergies are not set. Removing an allergy asks first, and removing the last one leaves them not set, never "none".
+One page, linked from Recipes until Settings exists: allergies first, then foods to avoid. One tap for each of the nine major US allergens and gluten, and for the groups to avoid. "Another food" takes any food Picnic knows, by name or alias. A food that is one of the allergens is saved as the allergen, as are everyday words such as "dairy" or "seafood", and the page says so. A food that only contains one is saved alone, and the page points to the allergen. "No allergies here" is offered while allergies are not set. Removing an allergy asks first, and removing the last one leaves them not set, never "none".
 
 ## Stickers in the app
 

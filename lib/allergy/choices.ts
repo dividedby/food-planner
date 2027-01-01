@@ -4,7 +4,7 @@ import { getFood, matchFood } from "../ingredients";
 import { normalise } from "../ingredients/match";
 import type { Kind, RuleKey } from "./check";
 import { ALLERGEN_FOODS } from "./families";
-import { ALLERGENS, GROUPS, type Allergen, type Group } from "./tags";
+import { ALLERGENS, GROUPS, tagsOf, type Allergen, type Group } from "./tags";
 
 const ALLERGEN_NAMES: Record<Allergen, string> = {
   milk: "milk",
@@ -25,6 +25,42 @@ const GROUP_NAMES: Record<Group, string> = {
   meat: "meat",
   alcohol: "alcohol",
 };
+
+// Everyday words for allergens. Lactose intolerance isn't an allergy, but
+// checking for milk is the cautious answer.
+const EVERYDAY: [Allergen[], string][] = [
+  [
+    ["milk"],
+    "dairy, dairy free, lactose, lactose intolerant, lactose intolerance, casein, whey",
+  ],
+  [["egg"], "albumen, albumin"],
+  [["soy"], "soya, soya bean, soya beans"],
+  [
+    ["peanut"],
+    "groundnut, groundnuts, ground nut, ground nuts, monkey nut, monkey nuts",
+  ],
+  [["tree-nut"], "treenut, treenuts"],
+  [
+    ["shellfish"],
+    "crustacean, crustaceans, mollusc, molluscs, mollusk, mollusks, shell fish",
+  ],
+  [["fish", "shellfish"], "seafood, sea food"],
+  [["gluten"], "celiac, coeliac, celiac disease, coeliac disease, gluten free"],
+];
+
+// Where the catalog's plural isn't what a cook would say.
+const SINGULAR = new Set([
+  "cabbage",
+  "coconut",
+  "crab",
+  "duck",
+  "lobster",
+  "pineapple",
+  "pumpkin",
+  "rotisserie-chicken",
+  "shrimp",
+  "whole-chicken",
+]);
 
 /** The buttons of each list. Any other food is typed. */
 export const CHOICES: Record<Kind, RuleKey[]> = {
@@ -47,16 +83,28 @@ export function ruleName(key: string): string {
     type === "allergen" ? ALLERGEN_NAMES : type === "group" ? GROUP_NAMES : {};
   if (Object.hasOwn(names, name)) return names[name];
   const food = type === "food" ? getFood(name) : undefined;
-  return food ? (food.plural ?? food.name) : key;
+  if (!food) return key;
+  return SINGULAR.has(food.id) ? food.name : (food.plural ?? food.name);
 }
+
+const OR = new Intl.ListFormat("en", { type: "disjunction" });
+
+const asAllergens = (allergens: Allergen[]) => ({
+  keys: allergens.map((allergen) => `allergen:${allergen}` as const),
+  note: `Saved as ${allergens.map((a) => ALLERGEN_NAMES[a]).join(" and ")}, ${
+    allergens.length > 1 ? "two" : "one"
+  } of the allergens.`,
+});
 
 /**
  * The keys to store for a typed food, and what to say if that isn't simply the
- * food typed. Undefined for a food Picnic doesn't know.
+ * food typed. Undefined for a food Picnic doesn't know. `taken` is what's on the
+ * allergy list already, so a note doesn't point at it.
  */
 export function typedRules(
   kind: Kind,
   typed: string,
+  taken: readonly string[] = [],
 ): { keys: RuleKey[]; note?: string } | undefined {
   const said = normalise(typed);
   // "tree nut" is the button "tree nuts".
@@ -64,11 +112,21 @@ export function typedRules(
     [said, `${said}s`].includes(ruleName(key)),
   );
   if (button) return { keys: [button] };
+  const everyday = EVERYDAY.find(([, words]) =>
+    words.split(", ").includes(said),
+  );
+  if (everyday) return asAllergens(everyday[0]);
   const food = matchFood(typed);
-  if (!food) return;
+  if (!food) {
+    // To avoid, an allergen with no button and no food of that name: "gluten".
+    const allergen = ALLERGENS.find((a) =>
+      [said, `${said}s`].includes(ALLERGEN_NAMES[a]),
+    );
+    return allergen && { keys: [`allergen:${allergen}`] };
+  }
   const id = food.id as keyof typeof ALLERGEN_FOODS;
-  const allergen = kind === "allergy" ? ALLERGEN_FOODS[id] : undefined;
-  if (!allergen) return { keys: [`food:${id}`] };
+  const keys: RuleKey[] = [`food:${id}`];
+  if (kind === "avoid") return { keys };
   // "Nuts" covers peanuts, which the tree nut allergen leaves out.
   if (id === "nut") {
     return {
@@ -76,8 +134,17 @@ export function typedRules(
       note: `Saved as tree nuts and peanuts, since “${typed.trim()}” could mean either.`,
     };
   }
+  const whole = ALLERGEN_FOODS[id];
+  if (whole) return asAllergens([whole]);
+  // One food with an allergen in it isn't the allergen: shrimp leaves out crab.
+  const more = ALLERGENS.filter(
+    (a) => tagsOf(id).has.has(a) && !taken.includes(`allergen:${a}`),
+  );
+  if (!more.length) return { keys };
+  const all = OR.format(more.map((a) => `all ${ALLERGEN_NAMES[a]}`));
+  const tap = OR.format(more.map((a) => capital(ALLERGEN_NAMES[a])));
   return {
-    keys: [`allergen:${allergen}`],
-    note: `Saved as ${ALLERGEN_NAMES[allergen]}, one of the allergens.`,
+    keys,
+    note: `Saved as ${ruleName(keys[0])} only. For ${all}, tap ${tap}.`,
   };
 }

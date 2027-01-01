@@ -13,17 +13,44 @@ import {
 
 export type Note = { text: string; allergy: boolean };
 
-/** What a sentence is about: "Step 3", or nothing for the ingredient itself. */
-type Said = Hit & { subject: string; order: number; prose: boolean };
+/**
+ * What a sentence is about: "Step 3", or nothing for the ingredient itself.
+ * `place` is the line whose choices it's about: "here", or the line quoted.
+ */
+type Said = Hit & {
+  subject: string;
+  place?: string;
+  order: number;
+  prose: boolean;
+};
 
 const RANK: Record<Level, number> = { has: 0, mention: 1, maybe: 2 };
 const AND = new Intl.ListFormat("en");
 const quoted = (texts: string[]) => AND.format(texts.map((t) => `“${t}”`));
 
-function sentence(
-  { kind, level, subject, prose }: Said,
-  names: string[],
+/** Only some choices on a line have it, and the others may too. */
+function choiceSentence(
+  { kind, level, choices }: Said,
+  place: string,
+  name: string,
 ): string {
+  const { sure, may, of } = choices!;
+  const count = level === "has" ? Math.max(sure, 1) : may;
+  const lead = count > 1 ? "Some choices" : "One choice";
+  const verb = level === "has" ? (count > 1 ? "have" : "has") : "may have";
+  const skip = kind === "avoid" ? ", which you’d rather skip" : "";
+  const check = kind === "avoid" ? "" : " Check the label.";
+  const said = `${lead} ${place} ${verb} ${name}${skip}.`;
+  if (level !== "has") return said + check;
+  if (!may) return said;
+  const rest =
+    of === 2 && count === 1 ? "The other" : may === 1 ? "Another" : "Others";
+  return `${said} ${rest} may have it too.${check}`;
+}
+
+function sentence(hit: Said, names: string[]): string {
+  const { kind, level, subject, place, prose } = hit;
+  if (place) return choiceSentence(hit, place, names[0]);
   const list = AND.format(names);
   const verb =
     level === "has"
@@ -39,10 +66,8 @@ function sentence(
   const said = `${start} ${list}`;
   if (kind === "avoid") return `${said}, which you’d rather skip.`;
   if (level === "maybe") return `${said}. Check the label.`;
-  // One choice, a step or the name only says what's there.
-  if (level === "mention" || (subject && !subject.startsWith("An "))) {
-    return `${said}.`;
-  }
+  // A step or the name only says what's there.
+  if (level === "mention" || prose) return `${said}.`;
   const those = names.length > 1 ? "Those are" : "That’s";
   return `${said}. ${those} on your allergy list.`;
 }
@@ -69,12 +94,22 @@ function sentences(said: Said[]): Note[] {
       a.order - b.order,
   );
   const groups = Map.groupBy(kept, (hit) =>
-    [hit.kind, hit.level, hit.subject, hit.prose].join("|"),
+    [
+      hit.kind,
+      hit.level,
+      hit.subject,
+      hit.place,
+      hit.prose,
+      // Choices aren't joined: two foods may be in different ones.
+      hit.place && [hit.rule, hit.where.id],
+    ].join("|"),
   );
-  return [...groups.values()].map((group) => ({
+  const notes = [...groups.values()].map((group) => ({
     text: sentence(group[0], [...new Set(group.map((h) => ruleName(h.rule)))]),
     allergy: group[0].kind === "allergy",
   }));
+  // Two lines written the same say the same, once.
+  return [...new Map(notes.map((note) => [note.text, note])).values()];
 }
 
 /** The ids of the lines that are headings, which only ever mention. */
@@ -95,7 +130,8 @@ export function lineNotes(
         .filter((hit) => hit.where.type === "ingredient" && hit.where.id === id)
         .map((hit) => ({
           ...hit,
-          subject: hit.choiceOnly ? "One choice here" : "",
+          subject: "",
+          place: hit.choiceOnly ? "here" : undefined,
           order: hit.choiceOnly ? 1 : 0,
           prose: false,
         }));
@@ -125,16 +161,28 @@ export function summarise(
   const heads = headings(body);
   const step = (id?: string) => body.steps.findIndex((s) => s.id === id) + 1;
 
+  // With two such lines, each is named, so their foods aren't run together.
+  const several = (only: (hit: Hit) => boolean | undefined) =>
+    new Set(result.hits.filter(only).map((hit) => hit.where.id)).size > 1;
+  const manyChoices = several((hit) => hit.choiceOnly);
+  const manyOptional = several((hit) => hit.optional && !hit.choiceOnly);
+  const line = (id?: string) =>
+    quoted([body.ingredients.find((l) => l.id === id)!.text]);
+
   const said = result.hits.map((hit): Said => {
     const { type, id } = hit.where;
     const prose = type !== "ingredient" || heads.has(id!);
-    const [subject, order] = !prose
-      ? hit.choiceOnly
-        ? ["One choice here", 1]
-        : hit.optional
-          ? ["An optional ingredient", 2]
-          : ["", 0]
-      : type === "ingredient"
+    if (!prose) {
+      if (hit.choiceOnly) {
+        const place = manyChoices ? `in ${line(id)}` : "here";
+        return { ...hit, subject: "", place, order: 1, prose };
+      }
+      if (!hit.optional) return { ...hit, subject: "", order: 0, prose };
+      const subject = manyOptional ? line(id) : "An optional ingredient";
+      return { ...hit, subject, order: 2, prose };
+    }
+    const [subject, order] =
+      type === "ingredient"
         ? ["A heading", 3]
         : type === "title"
           ? ["The name", 4]
@@ -144,16 +192,17 @@ export function summarise(
     return { ...hit, subject, order, prose };
   });
   // Once a line surely has it, another line that only might adds nothing.
+  const plain = (hit: Said) => !hit.choiceOnly && !hit.optional;
   const sure = new Set(
     said
-      .filter((hit) => hit.level === "has" && !hit.subject)
+      .filter((hit) => !hit.prose && plain(hit) && hit.level === "has")
       .map((hit) => `${hit.kind} ${hit.rule}`),
   );
   const notes = sentences(
     said.filter(
       (hit) =>
         hit.prose ||
-        (!hit.subject && hit.level === "has") ||
+        (plain(hit) && hit.level === "has") ||
         !sure.has(`${hit.kind} ${hit.rule}`),
     ),
   );

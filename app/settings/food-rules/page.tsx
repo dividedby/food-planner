@@ -11,15 +11,28 @@ import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { FOODS } from "@/lib/ingredients";
 import { addChosen, addTyped, answerNone, removeRule } from "./actions";
 import { AnotherFood } from "./AnotherFood";
+import { Done } from "./Done";
 import styles from "./food-rules.module.css";
+import { whatHappened } from "./said";
 
 export const metadata: Metadata = { title: "Allergies and foods to avoid" };
 
-export default async function FoodRules() {
+export default async function FoodRules({
+  searchParams,
+}: PageProps<"/settings/food-rules">) {
   await connection();
   const db = getDb();
   const allergies = getAllergies(db);
   const avoid = getFoodsToAvoid(db);
+  const { did, list, key } = await searchParams;
+  const told = [did, list, key].join(" ");
+  const said = whatHappened({ did, list, key }, allergies, avoid);
+  const status = (kind: Kind) =>
+    said && list === kind ? (
+      <Done of={told} className={styles.done}>
+        {said}
+      </Done>
+    ) : null;
 
   return (
     <>
@@ -29,6 +42,7 @@ export default async function FoodRules() {
 
         <section className={styles.block} aria-labelledby="allergies">
           <h2 id="allergies">Allergies</h2>
+          {status("allergy")}
           {allergies?.length ? (
             <>
               <Rules kind="allergy" keys={allergies} />
@@ -52,6 +66,8 @@ export default async function FoodRules() {
           )}
           <Choices kind="allergy" label="Add an allergy" taken={allergies} />
           <AnotherFood
+            // A button or removal clears the last typed add's message.
+            key={`another ${told}`}
             save={addTyped.bind(null, "allergy")}
             name="allergyFood"
             button="Add allergy"
@@ -60,6 +76,7 @@ export default async function FoodRules() {
 
         <section className={styles.block} aria-labelledby="avoid">
           <h2 id="avoid">Foods to avoid</h2>
+          {status("avoid")}
           {avoid.length ? (
             <Rules kind="avoid" keys={avoid} />
           ) : (
@@ -71,6 +88,7 @@ export default async function FoodRules() {
             taken={[...avoid, ...(allergies ?? [])]}
           />
           <AnotherFood
+            key={`another ${told}`}
             save={addTyped.bind(null, "avoid")}
             name="avoidFood"
             button="Add food to avoid"

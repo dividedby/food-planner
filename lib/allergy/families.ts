@@ -1,9 +1,10 @@
 // What a rule for one food also covers, beyond the food itself: its other forms
 // and what is made of it. Used for allergies and foods to avoid only, and only
-// one way: "onion" covers "red onion", not the reverse.
+// one way: "onion" covers "red onion", not the reverse. A test holds every food
+// to the ones whose name has its name in it.
 
 import type { FoodId } from "../ingredients/foods";
-import type { Allergen } from "./tags";
+import type { Allergen, Tag } from "./tags";
 
 /** An allergy to one of these foods means the whole allergen. */
 export const ALLERGEN_FOODS: Partial<Record<FoodId, Allergen>> = {
@@ -156,7 +157,19 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   ],
   "black-pepper": ["peppercorn"],
   blueberry: ["frozen-blueberries"],
-  bread: ["sandwich-bread", "white-bread", "whole-wheat-bread", "baguette"],
+  bread: [
+    "sandwich-bread",
+    "white-bread",
+    "whole-wheat-bread",
+    "baguette",
+    "naan",
+    "pita",
+    "bagel",
+    "dinner-roll",
+    "hamburger-bun",
+    "hot-dog-bun",
+    "english-muffin",
+  ],
   breadcrumbs: ["italian-breadcrumbs", "panko"],
   broccoli: ["frozen-broccoli"],
   broth: BROTHS,
@@ -215,7 +228,13 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   "crab-meat": ["crab"],
   cracker: ["graham-cracker", "saltine"],
   cranberry: ["dried-cranberry"],
-  cream: ["heavy-cream", "whipped-cream"],
+  cream: [
+    "heavy-cream",
+    "whipped-cream",
+    "creme-fraiche",
+    "sour-cream",
+    "half-and-half",
+  ],
   cucumber: ["pickle", "pickle-relish"],
   egg: ["egg-white", "egg-yolk"],
   fish: [
@@ -254,7 +273,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
     "poblano-pepper",
     "serrano-pepper",
   ],
-  ham: ["deli-ham"],
+  ham: ["deli-ham", "prosciutto"],
   hazelnut: ["hazelnut-spread"],
   jalapeno: ["chipotle-in-adobo"],
   lamb: ["ground-lamb"],
@@ -269,6 +288,8 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
     "evaporated-milk",
     "sweetened-condensed-milk",
     "low-fat-milk",
+    "buttermilk",
+    "half-and-half",
   ],
   molasses: ["brown-sugar"],
   "monterey-jack": ["pepper-jack", "mexican-cheese-blend"],
@@ -282,7 +303,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
     "portobello-mushroom",
   ],
   mustard: ["dijon-mustard"],
-  noodle: ["egg-noodle", "ramen", "rice-noodle"],
+  noodle: ["egg-noodle", "ramen", "rice-noodle", "lasagna-noodle"],
   nut: [
     "almond",
     "almond-butter",
@@ -431,6 +452,91 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   yeast: ["active-dry-yeast"],
   yogurt: ["greek-yogurt"],
   zucchini: ["yellow-squash"],
+  tofu: ["extra-firm-tofu", "firm-tofu", "silken-tofu"],
+  "firm-tofu": ["extra-firm-tofu"],
+  flour: [
+    "bread-flour",
+    "cake-flour",
+    "self-rising-flour",
+    "whole-wheat-flour",
+  ],
+  paprika: ["smoked-paprika"],
+  "soy-sauce": ["low-sodium-soy-sauce", "tamari"],
+  "chicken-broth": ["low-sodium-chicken-broth", "chicken-stock"],
+  "chicken-stock": ["chicken-broth", "low-sodium-chicken-broth"],
+  "beef-broth": ["beef-stock"],
+  "beef-stock": ["beef-broth"],
+  "vegetable-broth": ["vegetable-stock"],
+  "vegetable-stock": ["vegetable-broth"],
+  "canned-tomatoes": [
+    "crushed-tomatoes",
+    "diced-tomatoes",
+    "whole-tomatoes",
+    "tomatoes-and-green-chiles",
+  ],
+  "diced-tomatoes": ["tomatoes-and-green-chiles"],
+  pickle: ["pickle-relish"],
+  "curry-paste": ["red-curry-paste"],
+  "sesame-oil": ["toasted-sesame-oil"],
+  "olive-oil": ["extra-virgin-olive-oil"],
+  "chocolate-chips": [
+    "dark-chocolate-chips",
+    "milk-chocolate-chips",
+    "semisweet-chocolate-chips",
+    "white-chocolate-chips",
+  ],
+  "dark-chocolate": ["dark-chocolate-chips"],
+  "milk-chocolate": ["milk-chocolate-chips"],
+  salami: ["pepperoni"],
+  "ground-pork": ["pork-sausage"],
+  "pork-sausage": ["italian-sausage", "breakfast-sausage"],
+  "portobello-mushroom": ["cremini-mushroom"],
+  "heavy-cream": ["whipped-cream"],
+  "hot-sauce": ["sriracha"],
+  "pasta-sauce": ["marinara"],
+  cereal: ["granola", "shredded-wheat"],
+  "whole-chicken": ["rotisserie-chicken"],
+};
+
+// Made with the food, but not a form of it. Never read backwards: a line of
+// parmesan doesn't mention pesto.
+const MADE_WITH: Partial<Record<FoodId, FoodId[]>> = {
+  bread: ["breadcrumbs", "italian-breadcrumbs", "panko", "crouton"],
+  "canned-green-chiles": ["tomatoes-and-green-chiles"],
+  cheese: ["macaroni-and-cheese", "alfredo-sauce", "pesto", "frozen-pizza"],
+  cream: [
+    "cream-cheese",
+    "ice-cream",
+    "cream-of-chicken-soup",
+    "cream-of-mushroom-soup",
+  ],
+  flour: ["flour-tortilla", "whole-wheat-tortilla"],
+  macaroni: ["macaroni-and-cheese"],
+  mayonnaise: ["tartar-sauce"],
+  milk: ["milk-chocolate", "milk-chocolate-chips"],
+  noodle: ["chicken-noodle-soup"],
+  oil: ["chili-crisp"],
+  parmesan: ["pesto", "alfredo-sauce"],
+  "pine-nut": ["pesto"],
+  "pizza-dough": ["frozen-pizza"],
+  "ranch-dressing": ["ranch-seasoning"],
+  "soy-sauce": ["teriyaki-sauce"],
+  tortilla: ["taco-shell"],
+};
+
+// Foods that are an ingredient through and through: a rule for one also covers
+// whatever the tags say is normally made with it. Not milk: someone who avoids
+// milk hasn't said cheese.
+export const MADE_OF: Partial<Record<FoodId, Tag>> = {
+  beef: "beef",
+  egg: "egg",
+  fish: "fish",
+  nut: "tree-nut",
+  peanut: "peanut",
+  pork: "pork",
+  "sesame-seed": "sesame",
+  soybean: "soy",
+  wheat: "wheat",
 };
 
 // For an allergy only: these may be made from the food, so ask. Avoiding
@@ -447,7 +553,11 @@ const MAY_HOLD: Partial<Record<FoodId, FoodId[]>> = {
   yeast: ["beer", "red-wine", "sherry", "white-wine"],
 };
 
-export const covers = (rule: FoodId, food: FoodId) =>
+/** The food is the rule's own, or another form of it. */
+export const isForm = (rule: FoodId, food: FoodId) =>
   rule === food || (FAMILIES[rule]?.includes(food) ?? false);
+/** The food is a form of the rule's, or is made with it. */
+export const covers = (rule: FoodId, food: FoodId) =>
+  isForm(rule, food) || (MADE_WITH[rule]?.includes(food) ?? false);
 export const mayHold = (rule: FoodId, food: FoodId) =>
   MAY_HOLD[rule]?.includes(food) ?? false;
