@@ -173,7 +173,7 @@ function mention(rule: Rule, find: Find, short: Set<string>): Level[] {
 const RANK: Record<Level, number> = { maybe: 1, mention: 2, has: 3 };
 
 /** "For the sauce:" names no food to buy. "2 eggs:" does. */
-function isHeading(text: string) {
+export function isHeading(text: string) {
   const label = text.trim();
   return (
     label.endsWith(":") &&

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addFoodRule } from "@/lib/db/household";
 import { cookedIt, rateNight } from "@/lib/db/nights";
 import {
   addChange,
@@ -97,5 +98,46 @@ describe("findRecipeByUrl", () => {
     expect(
       findRecipeByUrl(db(), "https://moonkitchen.example/other"),
     ).toBeUndefined();
+  });
+});
+
+describe("what the list says about allergies", () => {
+  const rows = () => listRecipes(db()).map((row) => row.warning?.text);
+
+  it("says nothing without any rules", () => {
+    saveSome();
+
+    expect(rows()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("checks our version, also when searched", () => {
+    const { toast } = saveSome();
+    addFoodRule(db(), "allergy", "food:celery", NOW);
+    addChange(
+      db(),
+      {
+        recipeId: toast,
+        verdict: "keep",
+        edit: { op: "add-ingredient", text: "1 rib celery" },
+      },
+      NOW,
+    );
+
+    const found = filterRecipes(listRecipes(db()), { q: "toast" });
+
+    expect(found.map((row) => row.warning?.text)).toEqual(["Has celery"]);
+    expect(rows()).toEqual(["Can’t check", "Can’t check", "Has celery"]);
+  });
+
+  it.each([
+    ["keep", "Mentions fish"],
+    ["not-again", "Check the label"],
+    [null, "Check the label"],
+  ] as const)("reads a note marked %s", (verdict, words) => {
+    const { toast } = saveSome();
+    addFoodRule(db(), "allergy", "allergen:fish", NOW);
+    addChange(db(), { recipeId: toast, verdict, note: "Added salmon." }, NOW);
+
+    expect(rows()[2]).toBe(words);
   });
 });

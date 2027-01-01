@@ -35,7 +35,13 @@ export function ChangeForm({
   const attempt = useAttempt(state);
   const { errors, values, message } = state;
   const wrong = CHANGE_VALUES.find((name) => errors[name]);
-  const fields = fieldsFor(errors, values, wrong);
+  const hints: Record<string, string> =
+    what === "note"
+      ? {
+          note: "Added or swapped a food? Use Add or Swap so Picnic can check it.",
+        }
+      : {};
+  const fields = fieldsFor(errors, values, wrong, hints);
 
   const picks = /^(replace|remove)-/.test(what);
   const writes = /^(add|replace)-/.test(what);

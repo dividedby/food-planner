@@ -1,0 +1,27 @@
+/* What the allergy check says. Always words, so color carries nothing. */
+.summary {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 2px solid var(--color-rule);
+  border-radius: 12px;
+  background: var(--color-page);
+}
+
+.allergy {
+  font-weight: 700;
+}
+
+/* In a line or a list row, under its text */
+.note {
+  display: block;
+  color: var(--color-ink);
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}

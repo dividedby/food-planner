@@ -44,6 +44,8 @@ One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts)
 
 A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has "Fix a mistake", for where the import doesn't match the source.
 
+With allergies or foods to avoid on the list, the recipe says what the check found: a summary above the ingredients, allergies first, and a note on each affected line. Each row of the Recipes list shows only the worst result. It's always in words, never color alone, and nothing is ever called safe. While allergies are not set, the recipe links to where they're entered.
+
 "Edit details" changes where it's from and its sticker. "Delete recipe" asks first: past dinners keep their record, and upcoming nights open up again.
 
 ### New recipe
@@ -115,6 +117,10 @@ One page with every step on it, done in any order: who's eating (household and s
 ### Settings
 
 Opened from the small gear at the top right of every page. A SettingsTile for each thing in setup, plus what counts as easy, this month's Claude spending, backup and the Delish bookmark. Each tile shows what it's set to. An "allergies not set" reminder stays on top until it's answered.
+
+### Allergies and foods to avoid
+
+One page, linked from Recipes until Settings exists: allergies first, then foods to avoid. One tap for each of the nine major US allergens and gluten, and for the groups to avoid. "Another food" takes any food Picnic knows, by name or alias. A food that is one of the allergens is saved as the allergen, and the page says so. "No allergies here" is offered while allergies are not set. Removing an allergy asks first, and removing the last one leaves them not set, never "none".
 
 ## Stickers in the app
 

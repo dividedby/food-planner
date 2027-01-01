@@ -1,3 +1,4 @@
+import type { Note } from "../allergy/words";
 import { normalise } from "../ingredients/match";
 import { RATINGS, type Rating } from "../rating";
 import type { StickerId } from "../stickers";
@@ -9,6 +10,8 @@ export type RecipeRow = {
   title: string;
   category?: string;
   sticker: StickerId | null;
+  /** The worst of what the allergy check found */
+  warning?: Note;
   source: { id: number; name: string } | null;
   /** From the latest night it was rated */
   rating: Rating | null;
