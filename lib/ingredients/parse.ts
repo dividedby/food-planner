@@ -119,8 +119,11 @@ const ALONE_BEFORE = new Map(
   Object.entries({
     oil: "butter ghee margarine lard shortening water salt kosher-salt sea-salt",
     cream: "milk yogurt",
-    broth: "water",
-    stock: "water",
+    broth: "water stock white-wine red-wine",
+    stock: "water broth white-wine red-wine",
+    juice: "vinegar",
+    salt: "salt black-pepper",
+    sauce: "tamari",
   }).map(([ending, ids]) => [ending, new Set(ids.split(" "))]),
 );
 // or the other side is a food from these groups,
@@ -136,9 +139,14 @@ const PRODUCTS = new Set(
     .join(" ")
     .split(" "),
 );
-// Borrowed names that don't contain the word before them: "pasta and tomato
-// sauce" isn't pasta sauce, and "oyster or button mushrooms" may mean oysters.
-const DOUBTFUL = new Set(["pasta-sauce", "butter-lettuce", "oyster-mushroom"]);
+// Borrowed names that may not be what was meant: "pasta and tomato sauce" isn't
+// pasta sauce, and "oyster or button mushrooms" may mean oysters.
+const DOUBTFUL = new Set([
+  "pasta-sauce",
+  "butter-lettuce",
+  "oyster-mushroom",
+  "tortilla-chips",
+]);
 const MOST_CHOICES = 4;
 const MOST_WORDS = 100;
 

@@ -34,7 +34,11 @@ const SPELLINGS: Record<Unit, string> = {
 
 const UNITS = new Map(
   Object.entries(SPELLINGS).flatMap(([unit, spellings]) =>
-    spellings.split(" ").map((spelling) => [spelling, unit as Unit]),
+    // "fl-oz" has none of its own: "fl oz" is read as two words.
+    spellings
+      .split(" ")
+      .filter(Boolean)
+      .map((spelling) => [spelling, unit as Unit]),
   ),
 );
 
