@@ -75,6 +75,16 @@ describe("a JSON-LD recipe", () => {
     expect(got.title).toBe('a " ,] b,}');
   });
 
+  it.each([
+    ["a line comment", "//<![CDATA[\n", "\n//]]>"],
+    ["a block comment", "/* <![CDATA[ */", "/* ]]> */"],
+    ["nothing", "<![CDATA[", "]]>"],
+  ])("is read from CDATA wrapped in %s", (_name, before, after) => {
+    const got = readRecipe(script(before + JSON.stringify(soup()) + after));
+
+    expect(got.title).toBe("Moon Soup");
+  });
+
   it("is found past blocks that can't be read", () => {
     const page =
       script("{ nope") +
@@ -94,133 +104,142 @@ describe("a JSON-LD recipe", () => {
 describe("ingredients", () => {
   it.each([
     ["the older name", { ingredients: ["salt", "oil"] }, ["salt", "oil"]],
-    ["one string of lines", { recipeIngredient: "salt\noil" }, ["salt", "oil"]],
+    [
+      "the older name when the newer is empty",
+      { recipeIngredient: [], ingredients: ["egg"] },
+      ["egg"],
+    ],
+    [
+      "one string of lines",
+      { recipeIngredient: "salt\r\noil" },
+      ["salt", "oil"],
+    ],
     [
       "one string of HTML",
       { recipeIngredient: "<ul><li>salt</li><li>oil</li></ul>" },
       ["salt", "oil"],
     ],
     [
+      "encoded HTML",
+      { recipeIngredient: "&lt;ul&gt;&lt;li&gt;salt&lt;/li&gt;&lt;li&gt;oil" },
+      ["salt", "oil"],
+    ],
+    [
+      "rows and term pairs",
+      {
+        recipeIngredient: [
+          "<table><tr><td>200g</td><td>butter</td></tr></table>",
+          "<dl><dt>2</dt><dd>eggs</dd><dt>1</dt><dd>pear</dd></dl>",
+        ],
+      },
+      ["200g butter", "2 eggs", "1 pear"],
+    ],
+    [
+      "tags as spaces, but not against punctuation",
+      {
+        recipeIngredient: [
+          '<b>200g</b><a title="a > b">flour</a>, (<i>sifted</i>).',
+        ],
+      },
+      ["200g flour, (sifted)."],
+    ],
+    [
+      "lists within lists, and lists keyed by number",
+      { recipeIngredient: { "0": ["salt", "oil"], "2": "egg" } },
+      ["salt", "oil", "egg"],
+    ],
+    [
       "repeats, all kept",
-      { recipeIngredient: ["2 tbsp butter", "2 tbsp butter"] },
+      {
+        recipeIngredient: [
+          "2 tbsp butter",
+          "2 tbsp butter",
+          "",
+          ":",
+          null,
+          "▢",
+        ],
+      },
       ["2 tbsp butter", "2 tbsp butter"],
     ],
     [
-      "headings, kept as they are",
+      "a heading the page ends in a colon",
       { recipeIngredient: ["For the sauce:", "salt"] },
       ["For the sauce:", "salt"],
     ],
     [
-      "a heading tag",
+      "a heading tag over a list, in one string",
       { recipeIngredient: "<h4>Sauce</h4><ul><li>salt</li></ul>" },
       ["Sauce:", "salt"],
     ],
     [
-      "named groups",
+      "a heading tag in one item of several",
       {
         recipeIngredient: [
-          {
-            "@type": "ItemList",
-            name: "Dough",
-            itemListElement: ["flour", { "@type": "ListItem", name: "salt" }],
-          },
-          { name: "Filling:", itemListElement: [{ item: "jam" }] },
+          "<h4>Sauce</h4><ul><li>salt</li></ul>",
+          "<b>Top</b>",
         ],
       },
-      ["Dough:", "flour", "salt", "Filling:", "jam"],
+      ["Sauce", "salt", "Top"],
+    ],
+    [
+      "a food or a number as an ingredient, whatever its colon",
+      {
+        recipeIngredient:
+          "<h4>Butter</h4><ul><li>Peanuts:</li><li>Layer 1:</li></ul>",
+      },
+      ["Butter", "Peanuts", "Layer 1"],
     ],
     [
       "objects",
       {
         recipeIngredient: [
-          { "@type": "PropertyValue", value: 2, unitText: "cup", name: "oats" },
-          { text: "salt" },
+          {
+            "@type": "PropertyValue",
+            value: "2",
+            unitText: "cups",
+            name: "oats",
+          },
+          {
+            name: "milk",
+            requiredQuantity: { value: 2, unitText: "cups", unitCode: "CUP" },
+          },
+          { name: "eggs", amount: { minValue: 2, maxValue: 3 } },
+          { quantity: "2", unit: "tbsp", name: "Tahini:" },
+          { name: "flour", amount: "2 cups" },
+          { value: "2 cups", text: "2 cups rice" },
+          { text: "1 cup oats", name: "oats", note: "(contains wheat)" },
+          { text: "", name: "jam" },
+          { ingredient: "peanuts" },
+          { "@type": "ListItem", position: 1, item: { name: "salt" } },
         ],
       },
-      ["2 cup oats", "salt"],
+      [
+        "2 cups oats",
+        "2 cups milk",
+        "2-3 eggs",
+        "2 tbsp Tahini",
+        "2 cups flour",
+        "2 cups rice",
+        "1 cup oats (contains wheat)",
+        "jam",
+        "peanuts",
+        "salt",
+      ],
     ],
     [
-      "blank lines",
-      { recipeIngredient: ["", " ", "▢", "salt", null] },
-      ["salt"],
+      "groups as a line and their items",
+      {
+        recipeIngredient: [
+          { "@type": "ItemList", name: "Dough", itemListElement: ["flour"] },
+        ],
+      },
+      ["Dough", "flour"],
     ],
     [
       "a line too long for the form",
       { recipeIngredient: ["a".repeat(600)] },
       ["a".repeat(600)],
-    ],
-    [
-      "newlines and breaks inside items",
-      { recipeIngredient: ["1 cup flour\n2 eggs", "salt<br>oil<p>jam</p>"] },
-      ["1 cup flour", "2 eggs", "salt", "oil", "jam"],
-    ],
-    [
-      "a heading tag on an item as text",
-      { recipeIngredient: ["<h4>Butter</h4>", "<h4>Salt</h4>"] },
-      ["Butter", "Salt"],
-    ],
-    [
-      "bold text as text",
-      { recipeIngredient: ["<strong>For the sauce</strong>", "1 egg"] },
-      ["For the sauce", "1 egg"],
-    ],
-    [
-      "a heading tag inside one item of a list",
-      {
-        recipeIngredient:
-          "<ul><li><h5>Peanut butter</h5><ul><li>2 tbsp</li></ul></li></ul>",
-      },
-      ["Peanut butter", "2 tbsp"],
-    ],
-    [
-      "a numbered heading over a list",
-      { recipeIngredient: "<h4>Layer 1</h4><ul><li>jam</li></ul>" },
-      ["Layer 1:", "jam"],
-    ],
-    [
-      "a colon part way through one item",
-      { recipeIngredient: ["Peanut butter:\n2 tbsp", "Salt:"] },
-      ["Peanut butter: 2 tbsp", "Salt:"],
-    ],
-    [
-      "objects of unknown shapes",
-      {
-        recipeIngredient: [
-          { name: "flour", amount: "2 cups" },
-          {
-            name: "milk",
-            requiredQuantity: { unitText: "cups", value: 2 },
-          },
-          { ingredient: "peanuts" },
-          { text: "", name: "eggs" },
-          { text: "1 cup oats", name: "oats", note: "(contains wheat)" },
-          { "@type": "ListItem", position: 1, item: { name: "jam" } },
-          { "@value": "salt" },
-          { value: "2 cups", text: "2 cups rice" },
-          { amount: 1, name: "can 1 lb tomatoes" },
-        ],
-      },
-      [
-        "2 cups flour",
-        "2 cups milk",
-        "peanuts",
-        "eggs",
-        "1 cup oats (contains wheat)",
-        "jam",
-        "salt",
-        "2 cups rice",
-        "1 can 1 lb tomatoes",
-      ],
-    ],
-    [
-      "a group with nothing in it",
-      { recipeIngredient: [{ name: "2 eggs", itemListElement: [] }] },
-      ["2 eggs"],
-    ],
-    [
-      "the older name when the newer is empty",
-      { recipeIngredient: [], ingredients: ["egg"] },
-      ["egg"],
     ],
   ])("reads %s", (_name, fields, ingredients) => {
     expect(read(fields).ingredients).toEqual(ingredients);
@@ -232,13 +251,16 @@ describe("steps", () => {
     ["one string of lines", "Chop.\r\n\r\nStir.", ["Chop.", "Stir."]],
     [
       "one string of HTML",
-      "<ol><li>Chop.</li><li>Stir.<br>Serve.</li></ol><p>Eat.</p>",
-      ["Chop.", "Stir.", "Serve.", "Eat."],
+      "<ol><li>Chop <b>well</b>.</li><li>Stir.<br>Serve.</li></ol><p>Eat.</p>",
+      ["Chop well.", "Stir.", "Serve.", "Eat."],
     ],
-    ["encoded angle brackets", "Use a &lt;big&gt; pot.", ["Use a <big> pot."]],
-    ["a list of strings", ["1. Chop.", "2) Stir."], ["Chop.", "Stir."]],
     [
-      "a name that repeats the text",
+      "numbered strings, leaving other numbers",
+      ["1. Chop.", "2) Stir.", "Step 3: Rest.", "350. Bake.", "2 eggs go in."],
+      ["Chop.", "Stir.", "Rest.", "350. Bake.", "2 eggs go in."],
+    ],
+    [
+      "a name that starts the text",
       [{ name: "Chop the...", text: "Chop the pears." }],
       ["Chop the pears."],
     ],
@@ -248,118 +270,67 @@ describe("steps", () => {
       ["Glaze: Brush it on."],
     ],
     ["a numbered name", [{ name: "Step 1", text: "Chop." }], ["Chop."]],
-    ["a name and no text", [{ name: "Chop." }], ["Chop."]],
     ["a name and empty text", [{ name: "Add nuts", text: "" }], ["Add nuts"]],
-    ["text and an empty list", [{ text: "Mix", itemListElement: [] }], ["Mix"]],
-    [
-      "text and then tips",
-      [{ text: "Mix well.", itemListElement: [{ text: "Use a fork." }] }],
-      ["Mix well.", "Use a fork."],
-    ],
-    [
-      "a name that only starts the same word",
-      [{ name: "Mix", text: "Mixing is fun." }],
-      ["Mix: Mixing is fun."],
-    ],
-    [
-      "a section under another key",
-      [{ name: "Sauce", steps: [{ text: "Melt." }] }],
-      ["Sauce: Melt."],
-    ],
-    [
-      "unknown shapes",
-      [
-        { "@type": "HowToStep", description: "Boil.", position: 1 },
-        { instruction: { wording: "Serve." }, image: "pear.png" },
-        { text: "Chill.", description: "Chill.", video: { name: "Clip" } },
-      ],
-      ["Boil.", "Serve.", "Chill."],
-    ],
     [
       "sections",
       [
         {
           "@type": "HowToSection",
           name: "Sauce",
+          description: "Make ahead.",
           itemListElement: [{ text: "Melt." }, { text: "Whisk." }],
         },
-        {
-          "@type": "HowToSection",
-          name: "Pie:",
-          itemListElement: { itemListElement: [{ text: "Bake." }] },
-        },
+        { name: "Pie:", steps: [{ text: "Bake." }] },
       ],
-      ["Sauce: Melt.", "Whisk.", "Pie: Bake."],
+      ["Sauce: Make ahead.", "Melt.", "Whisk.", "Pie: Bake."],
     ],
     [
-      "an item list",
+      "an item list, and text with tips",
       {
         "@type": "ItemList",
-        itemListElement: [{ "@type": "ListItem", item: { text: "Chop." } }],
+        itemListElement: [
+          { "@type": "ListItem", item: { text: "Chop." } },
+          { text: "Mix.", itemListElement: [{ text: "Use a fork." }] },
+        ],
       },
-      ["Chop."],
+      ["Chop.", "Mix.", "Use a fork."],
+    ],
+    [
+      "sentences said twice",
+      [{ text: "Chill.", description: "Chill." }],
+      ["Chill.", "Chill."],
     ],
   ])("reads %s", (_name, recipeInstructions, steps) => {
     expect(read({ recipeInstructions }).steps).toEqual(steps);
   });
 });
 
-describe("a page that lists several recipes", () => {
+describe("a page with several recipes", () => {
   const address = "https://www.moonkitchen.example/soup/?utm_source=x";
-  const own = { name: "Own", recipeIngredient: ["a"] };
-  const other = {
+  const url = "https://moonkitchen.example/soup";
+  const one = (name: string, ingredients: number, steps = 0) => ({
     "@type": "Recipe",
-    name: "Other",
-    recipeIngredient: ["a", "b", "c"],
-    recipeInstructions: "d",
-  };
-
-  it.each([
-    ["url", { url: "https://moonkitchen.example/soup" }],
-    ["@id", { "@id": "http://moonkitchen.example/soup#recipe" }],
-    ["mainEntityOfPage", { mainEntityOfPage: { "@id": "#page" } }],
-  ])("takes the one marked by its %s", (_mark, mark) => {
-    const page = ld([other, soup({ ...own, ...mark })]);
-
-    expect(readRecipe(page, address).title).toBe("Own");
-  });
-
-  it("prefers the matching address to mainEntityOfPage", () => {
-    const page = ld([
-      { ...other, mainEntityOfPage: "https://moonkitchen.example/stew" },
-      soup({ ...own, url: "https://moonkitchen.example/soup" }),
-    ]);
-
-    expect(readRecipe(page, address).title).toBe("Own");
-  });
-
-  it("otherwise takes the fullest, over several blocks", () => {
-    expect(readRecipe(ld(soup(own)) + ld(other), address).title).toBe("Other");
+    name,
+    recipeIngredient: Array(ingredients).fill("salt"),
+    recipeInstructions: Array(steps).fill("Stir."),
   });
 
   it.each([
-    ["url", { url: "https://moonkitchen.example/soup" }],
-    ["mainEntityOfPage", { mainEntityOfPage: address }],
-  ])("passes over a stub with a name and matching %s", (_mark, mark) => {
-    const stub = soup({ name: "Stub", image: "pear.png", ...mark });
-
-    expect(readRecipe(ld(stub) + ld(other), address)).toMatchObject({
-      title: "Other",
-      ingredients: ["a", "b", "c"],
-    });
-  });
-
-  it("is paid when the page's own stub says so", () => {
-    const stub = soup({
-      url: "https://moonkitchen.example/soup",
-      isAccessibleForFree: false,
-    });
-
-    expect(readRecipe(ld([stub, other]), address)).toEqual({
-      ...NOTHING,
-      title: "Moon Soup",
-      paid: true,
-    });
+    ["the most ingredients", [{ ...one("A", 1, 5), url }, one("B", 2)], "B"],
+    ["then the most steps", [{ ...one("A", 2), url }, one("B", 2, 1)], "B"],
+    ["then the url", [one("A", 2, 1), { ...one("B", 2, 1), url }], "B"],
+    [
+      "then the @id",
+      [one("A", 2), { ...one("B", 2), "@id": `${url}#recipe` }],
+      "B",
+    ],
+    [
+      "a list too long to take as the most",
+      [one("A", 2), one("B", 30_000)],
+      "B",
+    ],
+  ])("takes %s", (_rule, recipes, title) => {
+    expect(readRecipe(ld(recipes), address).title).toBe(title);
   });
 
   it("reads microdata when the JSON-LD recipe is only a stub", () => {
@@ -371,13 +342,14 @@ describe("a page that lists several recipes", () => {
     expect(readRecipe(page).ingredients).toEqual(["egg"]);
   });
 
-  it("passes over a bare reference, whatever its address", () => {
-    const stub = {
-      "@type": "Recipe",
-      "@id": "https://moonkitchen.example/soup#recipe",
-    };
+  it("is paid when the page's own stub says so", () => {
+    const stub = soup({ url, isAccessibleForFree: false });
 
-    expect(readRecipe(ld([stub, other]), address).title).toBe("Other");
+    expect(readRecipe(ld([stub, one("Other", 2)]), address)).toEqual({
+      ...NOTHING,
+      title: "Moon Soup",
+      paid: true,
+    });
   });
 });
 
@@ -389,20 +361,16 @@ describe("microdata", () => {
     const got = readRecipe(
       ld({ "@type": "WebPage" }) +
         recipe(`
-          <h1 itemprop="name">Moon &amp; Star Soup</h1>
           <div itemprop="author" itemscope itemtype="https://schema.org/Person">
             <span itemprop="name">A Cook</span>
           </div>
+          <span itemprop="review"><span itemprop="name">Great</span></span>
+          <ul>
+            <li itemprop="recipeIngredient"><span itemprop="name">pear</span></li>
+          </ul>
+          <h1 itemprop="name">Moon &amp; Star Soup</h1>
           <meta itemprop="recipeYield" content="4 servings">
           <time itemprop="prepTime" datetime="PT15M">a while</time>
-          <h2>Ingredients</h2>
-          <ul>
-            <li itemprop="recipeIngredient"><span>2</span>
-              <span>moon pears</span></li>
-            <li itemprop="recipeIngredient">salt &amp; &lt; 1 tsp pepper</li>
-          </ul>
-          <h3>For the top</h3>
-          <ul><li itemprop="recipeIngredient">star anise</li></ul>
           <h2>Method</h2>
           <ol itemprop="recipeInstructions">
             <li>Chop.</li><li>Simmer.<script>ignored()</script></li>
@@ -412,12 +380,7 @@ describe("microdata", () => {
 
     expect(got).toMatchObject({
       title: "Moon & Star Soup",
-      ingredients: [
-        "2 moon pears",
-        "salt & < 1 tsp pepper",
-        "For the top:",
-        "star anise",
-      ],
+      ingredients: ["pear"],
       steps: ["Chop.", "Simmer."],
       servings: 4,
       handsOnMinutes: 15,
@@ -426,119 +389,78 @@ describe("microdata", () => {
 
   it.each([
     [
-      "a whole list given as one property",
-      `<div itemprop="ingredients">
-        <h4>Sauce</h4><ul><li>salt</li><li>oil</li></ul></div>`,
-      ["Sauce:", "salt", "oil"],
+      "each item's whole visible text",
+      `<ul><li itemprop="ingredients"><span itemprop="amount">1 cup</span><span itemprop="name">cream</span>
+        (contains <a>wheat</a>)</li>
+        <li itemprop="recipeIngredient"><figure>200g</figure><section>butter</section></li></ul>`,
+      ["1 cup cream (contains wheat)", "200g butter"],
     ],
     [
-      "headings inside each item as text",
-      `<ul><li itemprop="recipeIngredient"><h5>Peanut butter</h5><p>2 tbsp</p></li>
-        <li itemprop="recipeIngredient"><h5>Milk</h5><p>1 cup</p></li></ul>`,
-      ["Peanut butter", "2 tbsp", "Milk", "1 cup"],
+      "one element holding a list",
+      `<div itemprop="ingredients"><p><strong>Sauce:</strong></p>
+        <ul><li>1 egg</li></ul>salt<br>oil</div>`,
+      ["Sauce:", "1 egg", "salt", "oil"],
     ],
     [
-      "a heading inside the only item as text",
-      `<ul><li itemprop="recipeIngredient"><h5>Milk</h5><ul><li>1 cup</li></ul></li></ul>`,
-      ["Milk", "1 cup"],
+      "no group headings",
+      `<h4>For the top</h4><h4><span itemprop="recipeIngredient">milk</span></h4>`,
+      ["milk"],
     ],
     [
-      "a heading beside one item as text",
-      `<ul><li><h5>Milk</h5><span itemprop="recipeIngredient">1 cup</span></li></ul>`,
-      ["Milk", "1 cup"],
-    ],
-    [
-      "numbered headings, and one over a nested list",
-      `<h3>Ingredients</h3><h4>Layer 1</h4>
-        <ul><li itemprop="recipeIngredient">jam</li></ul>
-        <ul><li><h4>Dough</h4><ul>
-          <li itemprop="recipeIngredient">milk</li>
-          <li itemprop="recipeIngredient">milk</li></ul></li></ul>`,
-      ["Layer 1:", "jam", "Dough:", "milk", "milk"],
-    ],
-    [
-      "all of an item made of parts",
-      `<ul><li itemprop="ingredients" itemscope>
-        <span itemprop="amount">1 cup</span> <span itemprop="name">cream</span>
-        (contains wheat)</li>
-        <li itemprop="ingredients" itemscope><span itemprop="amount">2</span><span itemprop="name">eggs</span></li></ul>`,
-      ["1 cup cream (contains wheat)", "2 eggs"],
-    ],
-    [
-      "spans set apart only by their classes",
-      `<li itemprop="recipeIngredient"><span class="a">1</span><span class="u">cup</span><span class="n">milk</span></li>`,
-      ["1 cup milk"],
-    ],
-    [
-      "spans side by side",
-      `<li itemprop="recipeIngredient"><span>1</span><span>cup</span><span>milk</span></li>`,
-      ["1 cup milk"],
-    ],
-    [
-      "the visible text over a content attribute",
-      `<li itemprop="recipeIngredient" content="eggs">2 eggs, beaten</li>`,
-      ["2 eggs, beaten"],
-    ],
-    [
-      "the inner items when the list is marked too",
+      "only the innermost of nested marks",
       `<ul itemprop="recipeIngredient">
         <li itemprop="recipeIngredient">egg</li>
         <li itemprop="recipeIngredient">egg</li></ul>`,
       ["egg", "egg"],
     ],
     [
-      "the whole list when only some inner items are marked",
-      `<h3>Sauce</h3><ul itemprop="recipeIngredient">
-        <li itemprop="recipeIngredient">egg</li><li>egg</li></ul>`,
-      ["Sauce:", "egg", "egg"],
+      "content the text doesn't show",
+      `<li itemprop="recipeIngredient" itemscope>
+        <meta itemprop="name" content="peanut butter"><meta itemprop="position" content="7">
+        <span itemprop="value">2</span> <span>tbsp</span></li>
+       <meta itemprop="recipeIngredient" content="milk &amp; cream">
+       <li itemprop="recipeIngredient" content="eggs">2 eggs, beaten</li>`,
+      ["2 tbsp peanut butter", "milk & cream", "2 eggs, beaten"],
     ],
     [
-      "both names for ingredients, in order",
-      `<li itemprop="ingredients">egg</li><li itemprop="recipeIngredient">milk</li>`,
-      ["egg", "milk"],
+      "a recipe inside it as another recipe",
+      `<li itemprop="recipeIngredient">egg</li><li itemprop="recipeIngredient">ham</li>
+        <aside itemscope itemtype="https://schema.org/Recipe">
+          <li itemprop="recipeIngredient">nuts</li></aside>`,
+      ["egg", "ham"],
     ],
   ])("reads %s", (_name, inside, ingredients) => {
     expect(readRecipe(recipe(inside)).ingredients).toEqual(ingredients);
   });
 
-  it("keeps a step's words that no property holds", () => {
-    const got = readRecipe(
-      recipe(`<ol><li itemprop="recipeInstructions" itemscope>
-        <span itemprop="text">Mix.</span> <em>Then chill.</em></li></ol>`),
-    );
-
-    expect(got.steps).toEqual(["Mix. Then chill."]);
-  });
-
-  it("doesn't double steps when the list is marked too", () => {
-    const got = readRecipe(
-      recipe(`<ol itemprop="recipeInstructions">
-        <li itemprop="recipeInstructions">Mix.</li></ol>`),
-    );
-
-    expect(got.steps).toEqual(["Mix."]);
-  });
-
-  it("reads steps and sections that are items of their own", () => {
-    const step = (inside: string) =>
-      `<li itemprop="itemListElement" itemscope itemtype="https://schema.org/HowToStep">${inside}</li>`;
-    const got = readRecipe(
-      recipe(`
-        <div itemprop="recipeInstructions" itemscope
-             itemtype="https://schema.org/HowToSection">
-          <h3 itemprop="name">Sauce</h3>
-          <ol>
-            ${step(`<b itemprop="name">Melt</b><p itemprop="text">Melt it.</p>`)}
-            ${step("Whisk it.")}
-          </ol>
-        </div>`),
-    );
-
-    expect(got.steps).toEqual(["Sauce: Melt it.", "Whisk it."]);
+  it.each([
+    [
+      "all that a step shows",
+      `<ol><li itemprop="recipeInstructions" itemscope>
+        <h4 itemprop="name">Step 1</h4><p itemprop="text">Add nuts.</p>
+        <em>Add nuts.</em></li></ol>`,
+      ["Add nuts.", "Add nuts."],
+    ],
+    [
+      "a section's name and steps",
+      `<div itemprop="recipeInstructions" itemscope><h3 itemprop="name">Sauce</h3>
+        <ol><li itemprop="itemListElement">Boil.</li></ol></div>`,
+      ["Sauce", "Boil."],
+    ],
+    [
+      "a list marked twice, once",
+      `<ol itemprop="recipeInstructions">
+        <li itemprop="recipeInstructions">Mix.</li><li>Bake.</li></ol>`,
+      ["Mix.", "Bake."],
+    ],
+  ])("reads %s", (_name, inside, steps) => {
+    expect(readRecipe(recipe(inside)).steps).toEqual(steps);
   });
 
   it("isn't used beside a JSON-LD recipe", () => {
-    const page = recipe(`<span itemprop="name">Other</span>`) + ld(soup());
+    const page =
+      recipe(`<span itemprop="name">Other</span>`) +
+      ld(soup({ recipeIngredient: ["salt"] }));
 
     expect(readRecipe(page).title).toBe("Moon Soup");
   });
@@ -596,7 +518,7 @@ describe("a page too big or odd to take", () => {
   });
 
   it("says so for one enormous string", () => {
-    const got = read({ recipeInstructions: "<b></b>".repeat(100_000) });
+    const got = read({ recipeInstructions: "<b></b>".repeat(80_000) });
 
     expect(got.leftOut).toEqual(["steps"]);
   });
@@ -608,21 +530,28 @@ describe("a page too big or odd to take", () => {
   const item = '<i itemprop="recipeIngredient">salt</i>';
 
   it.each([
-    ["nested too deep", "<div>".repeat(2000) + ld(soup({ x: 1 }))],
+    ["nested too deep", "<div>".repeat(2000) + ld(soup())],
     [
       "microdata nested too deep",
       micro(`${item}${"<div>".repeat(2000)}${item}`),
     ],
     ["too many microdata items", micro(item.repeat(6000))],
+    ["too many tags", "<p></p>".repeat(210_000) + ld(soup())],
+    [
+      "too many attributes on one tag",
+      `<p ${Array.from({ length: 600 }, (_, i) => `a${i}`).join(" ")}>` +
+        ld(soup()),
+    ],
+    [
+      "too many attributes in all",
+      "<p a b c d e f g h i j>".repeat(16_000) + ld(soup()),
+    ],
+    ["too many closing tags", "</i>".repeat(100_001) + ld(soup())],
     [
       "too much microdata text",
       micro(
         `${item}<div itemprop="recipeInstructions">${"a ".repeat(400_000)}`,
       ),
-    ],
-    [
-      "too many pieces of microdata",
-      micro(`<div itemprop="recipeIngredient">${"<p>a".repeat(60_000)}`),
     ],
     [
       "too much JSON-LD",

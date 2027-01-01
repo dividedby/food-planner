@@ -51,7 +51,7 @@ const DEFAULTS: FetchDeps = {
 
 const MAX_REDIRECTS = 5;
 const MAX_WIRE_BYTES = 2 * 1024 * 1024;
-const MAX_PAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PAGE_BYTES = 3 * 1024 * 1024;
 const MAX_FETCHES = 2;
 
 const HEADERS = {

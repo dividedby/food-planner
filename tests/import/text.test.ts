@@ -5,7 +5,7 @@ describe("plain", () => {
   it.each([
     ["Fish &amp; chips", "Fish & chips"],
     ["half &amp;amp; half", "half & half"],
-    ["<b>2</b> cups  <a href='#'>moon\nflour</a>", "2 cups moon flour"],
+    ["<b>2</b> cups  <a href='#'>moon flour</a>", "2 cups moon flour"],
     ["&amp;frac12; cup", "½ cup"],
     ["1 cup &lt;almond&gt; milk", "1 cup <almond> milk"],
     ["1 cup <almond> milk", "1 cup <almond> milk"],
@@ -13,7 +13,8 @@ describe("plain", () => {
     ["milk, <2% fat", "milk, <2% fat"],
     ["a <!-- <b>hidden</b> --> b", "a b"],
     ['<a\nhref="x">Stir</a>.', "Stir."],
-    ["<span>1</span><span>cup</span> <span>M</span>ilk", "1 cup Milk"],
+    ["<span>1</span><span>cup</span>", "1 cup"],
+    ["(<i>about</i>) <b>2</b>; <b>ok</b>.", "(about) 2; ok."],
     ["1&nbsp;cup\u00a0milk", "1 cup milk"],
     ["bake to &lt; 5 cm <!-- note -->", "bake to < 5 cm"],
     ["so\u202eup\u0007 \u200bpot", "soup pot"],

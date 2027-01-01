@@ -520,7 +520,7 @@ describe("size", () => {
     ["on the wire", Buffer.alloc(2 * MB + 1, "a"), {}],
     [
       "unpacked",
-      gzipSync(Buffer.alloc(5 * MB + 1, "a")),
+      gzipSync(Buffer.alloc(3 * MB + 1, "a")),
       { "content-encoding": "gzip" },
     ],
   ])("refuses one byte over the limit %s", async (_where, body, headers) => {
@@ -533,7 +533,7 @@ describe("size", () => {
     handle = page(Buffer.alloc(2 * MB, "a"));
     expect((await get()).ok).toBe(true);
 
-    handle = page(gzipSync(Buffer.alloc(5 * MB, "a")), {
+    handle = page(gzipSync(Buffer.alloc(3 * MB, "a")), {
       "content-encoding": "gzip",
     });
     expect((await get()).ok).toBe(true);
