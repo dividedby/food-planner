@@ -74,14 +74,16 @@ const knownSite = (hostname: string) => {
     ?.name;
 };
 
-/** The source name we fill in for an address on the typed form */
-export const prefilledName = (url: string) =>
-  (URL.canParse(url) && knownSite(new URL(url).hostname)) || "";
+/** What a website is called: its name if we know it, else its host. */
+export function siteName(url: string) {
+  const { hostname } = new URL(url);
+  const name = knownSite(hostname) ?? withoutWww(hostname.replace(/\.$/, ""));
+  return name.slice(0, MAX.sourceName);
+}
 
 /** What the typed form holds for a link whose page wasn't read */
 export const websiteValues = (url: string, title = "") => ({
   sourceKind: "website",
-  sourceName: prefilledName(url),
   url,
   title,
 });
@@ -182,13 +184,9 @@ export async function importLink(
     return typed(link, { text: NO_RECIPE }, recipe.title);
   }
 
-  const { hostname } = new URL(page.finalUrl);
   const values = {
     sourceKind: "website",
-    sourceName: (knownSite(hostname) ?? withoutWww(hostname)).slice(
-      0,
-      MAX.sourceName,
-    ),
+    sourceName: siteName(page.finalUrl),
     url: page.finalUrl,
     title: recipe.title ?? "",
     servings: String(recipe.servings ?? ""),

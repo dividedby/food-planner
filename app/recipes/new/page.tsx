@@ -14,7 +14,10 @@ export default async function NewRecipe({
   searchParams,
 }: PageProps<"/recipes/new">) {
   await connection();
-  const sources = listSources(getDb()).map((source) => source.name);
+  const sources = listSources(getDb()).map(({ kind, name }) => ({
+    kind,
+    name,
+  }));
   const start = (await searchParams).from === "type" ? "typed" : "start";
 
   return (
@@ -25,7 +28,7 @@ export default async function NewRecipe({
           key={start}
           start={start}
           token={randomUUID()}
-          sources={[...new Set(sources)]}
+          sources={sources}
         />
       </main>
       <BottomNav current="recipes" />

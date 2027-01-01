@@ -48,7 +48,7 @@ A FolderCard with two tabs, Our version and Original. Title, facts, where it's f
 
 ### New recipe
 
-Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first, then only what fits. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
+Start with a link (largest), or type or paste it in. A link is read by code and shown to check before saving. Typing asks where it's from first (a book, a person, our own or a website), then only what fits. Our own, or no answer, saves no source, and a website is named from its address. Photo, file and chat join the start screen with step 10, and a link that can't be read then offers them.
 
 ### Kitchen
 
