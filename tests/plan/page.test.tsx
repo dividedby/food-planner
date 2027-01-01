@@ -1,9 +1,16 @@
 // The Week and a night's page as they're sent, on a temporary database.
 
+import {
+  Children,
+  isValidElement,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
 import Night from "@/app/plan/[date]/page";
+import { Nights } from "@/app/plan/Nights";
 import Week from "@/app/plan/page";
 import warnings from "@/app/recipes/warnings.module.css";
 import card from "@/components/NightCard.module.css";
@@ -11,7 +18,13 @@ import { CHOICES } from "@/lib/allergy/choices";
 import { notChecked } from "@/lib/allergy/words";
 import { addFoodRule, setGear, setHousehold } from "@/lib/db/household";
 import { stockItem } from "@/lib/db/kitchen";
-import { planNight, recordActual, setBadge, setLocked } from "@/lib/db/nights";
+import {
+  moveNight,
+  planNight,
+  recordActual,
+  setBadge,
+  setLocked,
+} from "@/lib/db/nights";
 import {
   addChange,
   deleteRecipe,
@@ -503,7 +516,31 @@ describe("a night's page", () => {
   });
 });
 
+/** What the Week hands the cards that can be dragged. */
+function cardsIn(node: ReactNode): ComponentProps<typeof Nights>["nights"] {
+  return Children.toArray(node).flatMap((child) => {
+    if (!isValidElement<{ children?: ReactNode }>(child)) return [];
+    return child.type === Nights
+      ? (child.props as ComponentProps<typeof Nights>).nights
+      : cardsIn(child.props.children);
+  });
+}
+
 describe("moving", () => {
+  it("gives dragged cards what a move needs to be let through", async () => {
+    plan(TODAY, save("Moon Toast"));
+    planNight(db(), LATER, { kind: "leftovers" });
+    const nights = cardsIn(
+      await Week({
+        params: Promise.resolve({}),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    const night = (date: string) => nights.find((one) => one.date === date)!;
+
+    expect(moveNight(db(), night(TODAY), night(LATER), TODAY)).toBe("saved");
+  });
+
   it("is offered for anything planned, and not an open night", async () => {
     expect(await night(LATER)).not.toContain("Move to another night");
 

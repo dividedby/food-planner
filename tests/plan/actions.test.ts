@@ -240,3 +240,19 @@ describe("locks and badges", () => {
     expect(rows()).toEqual(before);
   });
 });
+
+it("sends the same thing done again to a new address, so it's said again", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  planNight(db(), NIGHT, { kind: "leftovers" });
+  const was = planWas(db(), NIGHT);
+  const to = "2100-03-05";
+  const again = async (act: () => Promise<unknown>) => {
+    const first = await sentTo(act());
+    vi.advanceTimersByTime(1000);
+    expect(await sentTo(act())).not.toBe(first);
+  };
+
+  await again(() => movePlan(NIGHT, form({ was, to: `${to} open` })));
+  await again(() => lockNight(to, form({ locked: "yes" })));
+  await again(() => markNight(to, form({ badge: "birthday" })));
+});
