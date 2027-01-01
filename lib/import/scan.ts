@@ -118,40 +118,53 @@ export function scan(html: string): Scanned {
     const add = (name: string, value: string) =>
       (recipe.node[name] ??= []).push(value);
     const props = (attribs.itemprop ?? "").slice(0, 200).split(/\s+/);
+    const says = /\b(?:position|url|image)\b/.test(props.join(" "))
+      ? undefined
+      : attribs.content;
+    const item = props.includes("itemListElement");
 
-    if (props.includes("recipeIngredient") || props.includes("ingredients")) {
-      // The innermost one is the ingredient: one around it is dropped.
-      texts.delete(recipe.ingredient!);
-      const text = gather(closer, () => {
-        if (recipe.ingredient === text) {
-          add("recipeIngredient", withExtra(text));
-        }
-      });
-      recipe.ingredient = text;
-    }
-    // For steps it's the outermost, which holds every one of them.
-    if (props.includes("recipeInstructions") && !texts.has(recipe.step!)) {
-      recipe.step = gather(closer, (text) =>
-        add("recipeInstructions", withExtra(text)),
-      );
-    }
+    /**
+     * A list's text is gathered from its outermost mark, so nothing inside it
+     * is lost. A mark or a list item inside that one is a line of its own.
+     */
+    const list = (
+      key: "ingredient" | "step",
+      name: string,
+      marked: boolean,
+    ) => {
+      const outer = recipe[key];
+      const inside = outer !== undefined && texts.has(outer);
+      if (!inside && !marked) return;
+      const text = inside
+        ? outer
+        : gather(closer, (all) => add(name, withExtra(all)));
+      recipe[key] = text;
+      const line = inside && (marked || item);
+      const edge = () => {
+        if (++collected > MAX_TEXT) stop();
+        text.text += "\n";
+      };
+      if (line) {
+        edge();
+        closer.push(edge);
+      }
+      if (!says) return;
+      if ((collected += says.length) > MAX_TEXT) stop();
+      if (line) text.text += `${escape(says)}\n`;
+      else text.extra.push(says);
+    };
+    list(
+      "ingredient",
+      "recipeIngredient",
+      props.includes("recipeIngredient") || props.includes("ingredients"),
+    );
+    list("step", "recipeInstructions", props.includes("recipeInstructions"));
     for (const prop of new Set(props)) {
       // A name inside an ingredient, author or review isn't the title.
       if (SINGLE.has(prop) && !(prop === "name" && recipe.nested)) {
         gather(closer, ({ text }) =>
           add(prop, attribs.content ?? attribs.datetime ?? text),
         );
-      }
-    }
-    if (
-      attribs.content &&
-      !/\b(?:position|url|image)\b/.test(props.join(" "))
-    ) {
-      for (const text of [recipe.ingredient, recipe.step]) {
-        if (text && texts.has(text)) {
-          if ((collected += attribs.content.length) > MAX_TEXT) stop();
-          text.extra.push(attribs.content);
-        }
       }
     }
     if (attribs.itemprop !== undefined || "itemscope" in attribs) {

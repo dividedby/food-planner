@@ -1,7 +1,7 @@
 // Turns a page's strings into plain text, minutes and servings. Lengths are
 // capped before any pattern runs, and no pattern here can backtrack badly.
 
-import { decodeHTML } from "entities";
+import { decodeHTMLStrict } from "entities";
 import { MAX } from "../recipes/categories";
 
 /** The longest string worth reading. More than this is too long, not cut. */
@@ -15,17 +15,22 @@ const TAG =
 const ENCODED = /^\s*&lt;(?:div|li|ol|p|ul)&gt;/i;
 const UNSEEN = /[\p{Cc}\p{Bidi_Control}\u00ad\u200b\u2060]/gu;
 
-/** Where a tag was: a space, unless punctuation or a bracket is against it. */
+/**
+ * Where a tag was: a space, unless punctuation, a bracket or a fraction's
+ * slash is against it.
+ */
 const gap = (run: string, at: number, all: string) =>
-  ",.;:)]".includes(all.charAt(at + run.length)) ||
-  "([".includes(all.charAt(at - 1))
+  ",.;:)]/⁄".includes(all.charAt(at + run.length)) ||
+  "([/⁄".includes(all.charAt(at - 1))
     ? ""
     : " ";
 
 // Tags are gone before this decodes, so decoding can't make one that would be
-// lost. Twice, since some pages encode their text twice.
+// lost. Twice, since some pages encode their text twice. Only an entity that
+// ends in ";" is one: "butter &divided" is not.
 const clean = (line: string) =>
-  decodeHTML(decodeHTML(line.replace(/\u0001+/g, gap)))
+  decodeHTMLStrict(decodeHTMLStrict(line))
+    .replace(/\u0001+/g, gap)
     .replace(/\s+/g, " ")
     .replace(UNSEEN, "")
     .replace(/ {2,}/g, " ")
@@ -39,10 +44,10 @@ const mark = (_tag: string, slash?: string, name = "") =>
 
 /** A string, which may be HTML, as lines of plain text. */
 export function lines(value: string) {
-  const html = ENCODED.test(value) ? decodeHTML(value) : value;
+  const html = ENCODED.test(value) ? decodeHTMLStrict(value) : value;
   return html
     .replace(TAG, mark)
-    .split(/[\r\n]+/)
+    .split(/[\n\v\f\r\u0085\u2028\u2029]+/)
     .map(clean)
     .filter(Boolean);
 }
