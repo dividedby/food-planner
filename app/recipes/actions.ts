@@ -1,6 +1,5 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -54,28 +53,11 @@ import {
 } from "@/lib/recipes/form";
 import { readSize, sizeQuery } from "@/lib/recipes/size";
 import { suggestSticker } from "@/lib/recipes/sticker";
+import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
 
-// The recipe each form already saved to, so sending it twice saves once. Memory
-// is enough, as there is only ever one app container (ADR 0004). No save below
-// waits, so no other request runs between a check and its save.
-const sent = new Map<string, number>();
-const REMEMBERED = 200;
-
-/** The form's own token with what it says: an edited resend isn't a repeat. */
-function sendKey(data: FormData, says: unknown) {
-  const token = data.get("token");
-  if (typeof token !== "string" || !token) return null;
-  return createHash("sha256")
-    .update(JSON.stringify([token, says]))
-    .digest("base64");
-}
-
-function remember(key: string | null, recipeId: number) {
-  if (!key) return;
-  sent.set(key, recipeId);
-  if (sent.size > REMEMBERED) sent.delete(sent.keys().next().value!);
-}
+// The recipe each form already saved to. No save below waits.
+const once = sendOnce<number>();
 
 /**
  * The recipe a form was made for, unless it's been deleted. The next recipe
@@ -235,7 +217,7 @@ async function readLink(data: FormData): Promise<AddState> {
   };
 }
 
-/** Saves the form. Nothing in it waits: see `sent`. */
+/** Saves the form. Nothing in it waits: see `once`. */
 function createRecipe(view: AddState["view"], data: FormData): AddState {
   const values = formValues(data);
   const refuse = (errors: Record<string, string>, existingId?: number) => ({
@@ -248,9 +230,9 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
       ? { suggested: suggested(values) }
       : unread(triedOf(data))),
   });
-  const key = sendKey(data, values);
+  const key = once.key(data, values);
 
-  let id = key ? sent.get(key) : undefined;
+  let id = once.get(key);
   if (id === undefined) {
     const db = getDb();
     const typed = view === "typed";
@@ -269,7 +251,7 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
       return refuse({ url: message }, existingId);
     }
     id = saveRecipe(db, parsed.recipe, new Date());
-    remember(key, id);
+    once.remember(key, id);
   }
 
   revalidatePath("/recipes");
@@ -306,10 +288,10 @@ export async function addRecipeChange(
 ): Promise<FormState> {
   const values = formValues(data, CHANGE_VALUES);
   const said = [recipeId, data.get("what"), data.get("at"), values];
-  const key = sendKey(data, said);
+  const key = once.key(data, said);
 
   // Checked first: sent again, a removed line is no longer there to check.
-  let id = key ? sent.get(key) : undefined;
+  let id = once.get(key);
   if (id === undefined) {
     const db = getDb();
     const recipe = formRecipe(recipeId, data);
@@ -372,7 +354,7 @@ export async function addRecipeChange(
     }
     id = recipe.id;
     addChange(db, { recipeId: id, edit, note, verdict }, new Date());
-    remember(key, id);
+    once.remember(key, id);
   }
 
   revalidatePath("/recipes");
@@ -493,7 +475,7 @@ export async function removeRecipe(recipeId: number, data: FormData) {
   if (recipe) {
     deleteRecipe(getDb(), recipe.id, today());
     // A form that saved it mustn't lead to it, or to whatever gets its id.
-    for (const [key, id] of sent) if (id === recipe.id) sent.delete(key);
+    once.forget(recipe.id);
   }
   revalidatePath("/recipes");
   redirect("/recipes");

@@ -13,12 +13,20 @@ export function KitchenShelf({
   children: ReactNode;
 }) {
   if (wrap) {
-    return (
+    const shelves = (
       <div className={styles.wrapping}>
         {Children.map(children, (child) => (
           <div className={styles.spot}>{child}</div>
         ))}
       </div>
+    );
+    if (!heading) return shelves;
+    // A group of a whole page, right under its title
+    return (
+      <section className={styles.group}>
+        <h2 className={styles.heading}>{heading}</h2>
+        {shelves}
+      </section>
     );
   }
   return (

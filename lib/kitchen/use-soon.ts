@@ -41,12 +41,24 @@ const DATE_AND_YEAR = format({
   year: "numeric",
 });
 
+/** A day on the calendar, written YYYY-MM-DD. */
+export function isDay(text: string) {
+  const time = Date.parse(text);
+  return (
+    !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === text
+  );
+}
+
+/** "Dec 6", with the year when it isn't this one. */
+export function shortDay(day: string, today: string) {
+  const sameYear = day.slice(0, 4) === today.slice(0, 4);
+  return (sameYear ? DATE : DATE_AND_YEAR).format(new Date(day));
+}
+
 export function dayLabel(useBy: string, today: string) {
   const days = daysUntil(useBy, today);
   if (days === 0) return "by today";
   const date = new Date(useBy);
   if (days > 0 && days <= 6) return `by ${WEEKDAY.format(date)}`;
-  const sameYear = useBy.slice(0, 4) === today.slice(0, 4);
-  const written = (sameYear ? DATE : DATE_AND_YEAR).format(date);
-  return `${days < 0 ? "was" : "by"} ${written}`;
+  return `${days < 0 ? "was" : "by"} ${shortDay(useBy, today)}`;
 }

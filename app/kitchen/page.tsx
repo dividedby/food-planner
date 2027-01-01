@@ -9,20 +9,26 @@ import { KitchenShelf } from "@/components/KitchenShelf";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { capital } from "@/lib/allergy/choices";
 import { getDb } from "@/lib/db/client";
-import { listItems, type ShelfItem } from "@/lib/db/kitchen";
+import {
+  listFrozen,
+  listItems,
+  type FrozenItem,
+  type ShelfItem,
+} from "@/lib/db/kitchen";
 import { PLACES, type Place } from "@/lib/kitchen/items";
 import { shelfOrder } from "@/lib/kitchen/shelf-picture";
 import { START } from "@/lib/kitchen/start";
 // Not a hook, whatever its name says.
 import { dayLabel, useSoon as dueSoon } from "@/lib/kitchen/use-soon";
 import { today } from "@/lib/today";
+import { Cube } from "./Cube";
 import styles from "./kitchen.module.css";
 import { Picture } from "./Picture";
 
 export const metadata: Metadata = { title: "Kitchen" };
 
 const SOON_SHOWN = 6;
-const PEEK = { fridge: 9, pantry: 12 };
+const PEEK = { fridge: 9, freezer: 3, pantry: 12 };
 
 export default async function Kitchen({ searchParams }: PageProps<"/kitchen">) {
   await connection();
@@ -35,7 +41,8 @@ export default async function Kitchen({ searchParams }: PageProps<"/kitchen">) {
       items.filter((item) => item.place === place && item.level !== "out"),
       place,
     );
-  const empty = items.every((item) => item.level === "out");
+  const frozen = listFrozen(db);
+  const empty = !frozen.length && items.every((item) => item.level === "out");
   const soon = dueSoon(items, day);
 
   const door = (place: Place) => (
@@ -78,7 +85,9 @@ export default async function Kitchen({ searchParams }: PageProps<"/kitchen">) {
         )}
         <div className={styles.kitchen}>
           <div className={styles.freezerSpot}>
-            <KitchenDoor place="freezer" soon />
+            <KitchenDoor place="freezer" href="/kitchen/freezer">
+              <Frosty foods={frozen.slice(0, PEEK.freezer)} today={day} />
+            </KitchenDoor>
           </div>
           <div className={styles.fridgeSpot}>{door("fridge")}</div>
           <div className={styles.pantrySpot}>{door("pantry")}</div>
@@ -125,6 +134,18 @@ function Soon({
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The freezer's peek: the oldest few in their cubes. */
+function Frosty({ foods, today }: { foods: FrozenItem[]; today: string }) {
+  if (!foods.length) return null;
+  return (
+    <KitchenShelf>
+      {foods.map((food) => (
+        <Cube key={food.id} food={food} today={today} size={36} />
+      ))}
+    </KitchenShelf>
   );
 }
 

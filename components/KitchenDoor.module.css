@@ -124,13 +124,6 @@
   font: 600 14px/1.4 var(--font-hand);
 }
 
-.label small {
-  margin-left: 6px;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .panel .label {
   position: absolute;
   top: 12px;

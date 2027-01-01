@@ -29,6 +29,17 @@
   box-shadow: inset 0 2px var(--plank-edge);
 }
 
+/* A heading over wrapping shelves */
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.group .heading {
+  margin: 0;
+  padding-top: 10px;
+}
+
 /* Rows of equal spots, each drawing its own stretch of plank */
 .wrapping {
   display: grid;
