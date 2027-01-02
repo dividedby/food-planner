@@ -213,6 +213,8 @@ export const changes = sqliteTable(
     note: text(),
     edit: text({ mode: "json" }).$type<ChangeEdit>(),
     verdict: text({ enum: ["keep", "not-again"] }),
+    // Written into the Original since: only words in `note`, for its night.
+    folded: flag("folded"),
     createdAt: instant("created_at").notNull(),
   },
   (t) => [

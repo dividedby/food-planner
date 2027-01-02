@@ -1,0 +1,1 @@
+ALTER TABLE `changes` ADD `folded` integer DEFAULT false NOT NULL;

@@ -1,9 +1,11 @@
-// The recipe and Change it pages as they're sent, on a temporary database.
+// The recipe and "Change our version" pages as they're sent, on a temporary
+// database.
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Change from "@/app/recipes/[id]/change/page";
 import Fix from "@/app/recipes/[id]/fix/page";
+import MakeOriginal from "@/app/recipes/[id]/make-original/page";
 import RecipePage from "@/app/recipes/[id]/page";
 import { NewRecipeForm } from "@/app/recipes/new/NewRecipeForm";
 import Recipes from "@/app/recipes/page";
@@ -14,12 +16,23 @@ import { freezeNew, stockItem } from "@/lib/db/kitchen";
 import {
   addChange,
   getChanges,
+  getRecipe,
   listRecipes,
+  makeOriginal,
+  originalWas,
   saveRecipe,
   setVerdict,
 } from "@/lib/db/recipes";
+import type { ChangeEdit } from "@/lib/db/schema";
 import { BUILT_IN } from "@/lib/recipes/categories";
-import { NOW, saveSeveral, SEVERAL, testDb, TODAY } from "../db/helpers";
+import {
+  NOW,
+  saveSeveral,
+  saveToast,
+  SEVERAL,
+  testDb,
+  TODAY,
+} from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -128,7 +141,7 @@ describe("a recipe at another size", () => {
     expect(html).toContain('<small role="status">shown doubled</small>');
   });
 
-  it("brings the size to Change it, showing lines at it", async () => {
+  it("brings the size to Change our version, showing lines at it", async () => {
     const id = save(2, LINES);
     addChange(
       db(),
@@ -359,7 +372,7 @@ describe("a recipe with several categories", () => {
       const id = /name="also-([^"]*)"/.exec(tag)![1];
       return tag.includes('checked=""') ? `${id} *` : id;
     });
-  it("holds the whole set on Fix a mistake", async () => {
+  it("holds the whole set on Fix the Original", async () => {
     const id = saveSeveral(db());
 
     const html = renderToStaticMarkup(await Fix(props(id, {})));
@@ -374,7 +387,7 @@ describe("a recipe with several categories", () => {
     expect(html).toMatch(/<details open="">/);
   });
 
-  it("holds the whole set on Change it, and says what it is now", async () => {
+  it("holds the whole set on Change our version, and says what it is now", async () => {
     const id = saveSeveral(db());
 
     const html = renderToStaticMarkup(
@@ -649,9 +662,8 @@ describe("Which pepper?", () => {
         ...query,
       });
 
-      const shown = pieces(html);
-      expect(shown).toContain("Fix the Original");
-      expect(shown).toContain("Fix our version");
+      expect(pieces(html)).toContain("Fix the Original");
+      expect(html).toContain(`/change?what=replace-ingredient`);
     },
   );
 
@@ -670,7 +682,7 @@ describe("Which pepper?", () => {
     });
 
     expect(pieces(html)).toContain("Fix it");
-    expect(pieces(html)).not.toContain("Fix our version");
+    expect(html).not.toContain(`/change?what=replace-ingredient`);
   });
 
   it.each<[string, Query]>([
@@ -708,5 +720,72 @@ describe("Which pepper?", () => {
     const id = save(2, ["1 pepper"]);
 
     expect(pieces(await open(id, query))).toContain(said);
+  });
+});
+
+describe("one version", () => {
+  const keep = (id: number, edit: ChangeEdit) =>
+    addChange(db(), { recipeId: id, edit, verdict: "keep" }, NOW);
+  const jam = { op: "add-ingredient", text: "1 cup jam", at: 4 } as const;
+  const confirm = async (id: number) =>
+    renderToStaticMarkup(await MakeOriginal(props(id, {})));
+
+  it("offers fixing beside changing on our version only", async () => {
+    const id = save(2, ["1 moon yam"]);
+
+    const ours = await open(id);
+    const original = await open(id, { tab: "original" });
+
+    for (const html of [ours, original]) {
+      expect(html).toContain(`href="/recipes/${id}/fix"`);
+    }
+    expect(ours).toContain(`href="/recipes/${id}/change"`);
+    expect(original).not.toContain(`href="/recipes/${id}/change"`);
+  });
+
+  it.each([
+    ["a kept change", true, undefined, jam],
+    ["only a size of ours", false, undefined, { op: "scale", servings: 4 }],
+    ["a web address", false, "https://moonkitchen.example/toast", jam],
+  ] as const)(
+    "offers “Make this the original” with %s: %s",
+    async (_, offered, url, edit) => {
+      const id = saveToast(db(), url);
+      keep(id, edit);
+
+      const link = `href="/recipes/${id}/make-original"`;
+
+      expect((await open(id)).includes(link)).toBe(offered);
+      expect((await confirm(id)).includes("<form")).toBe(offered);
+    },
+  );
+
+  it("says what it will do before writing anything", async () => {
+    const id = save(2, ["1 moon yam"]);
+    keep(id, jam);
+    keep(id, { op: "scale", servings: 3 });
+
+    const shown = pieces(await confirm(id)).join(" ");
+
+    expect(shown).toContain("The old Original is gone for good");
+    expect(shown).toContain("Our size, for");
+    expect(getChanges(db(), id)).toHaveLength(2);
+    expect(getRecipe(db(), id)!.original.ingredients).toHaveLength(1);
+  });
+
+  it("says on the Original which size a line is for", async () => {
+    const id = save(2, ["1 moon yam"]);
+    keep(id, jam);
+    const note = "This amount is for 4.";
+    const asked = async () => await open(id, { tab: "original" });
+    expect(await asked()).not.toContain(note);
+
+    makeOriginal(
+      db(),
+      id,
+      JSON.parse(originalWas(getRecipe(db(), id)!, getChanges(db(), id))),
+    );
+
+    expect(await asked()).toContain(note);
   });
 });

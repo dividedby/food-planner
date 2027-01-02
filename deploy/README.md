@@ -80,7 +80,7 @@ sudo -u picnic /usr/local/sbin/picnic-deploy <sha>
 
 The same command is the manual deploy when Actions is down.
 
-Rolling back swaps the image, not the database. So a migration must work for both the new and the previous release: add first, remove in a later deploy.
+Rolling back swaps the image, not the database. So a migration must work for both the new and the previous release: add first, remove in a later deploy. Rolled back to before "Make this the original" (the `folded` column), don't use "Fix a mistake" or "Which pepper?" there: that release forgets which size a line's amount is for.
 
 ## Restoring the database
 

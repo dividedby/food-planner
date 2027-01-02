@@ -21,6 +21,7 @@ export function FixForm({
   recipeId,
   made,
   saved,
+  sizes,
   categories,
 }: {
   /** The action, bound to the recipe by the page (see fields.tsx) */
@@ -30,6 +31,8 @@ export function FixForm({
   made: number;
   /** The Original as it is now */
   saved: FixDraft & { was: string };
+  /** The size a line's amount is for, by its id, when that isn't the recipe's */
+  sizes: Record<string, number>;
   categories: Category[];
 }) {
   const [state, action, pending] = useActionState(save, EMPTY);
@@ -101,6 +104,13 @@ export function FixForm({
         {rows.map((row, i) => {
           const key = `${name}-${i}`;
           const invalid = fields.invalid(key);
+          const size = sizes[row.id];
+          const about = [
+            i === 0 && errors[group]
+              ? `${group}-error`
+              : invalid["aria-describedby"],
+            size && `${key}-size`,
+          ].filter(Boolean);
           return (
             <li key={row.id || key}>
               <input type="hidden" name={`${name}Id`} value={row.id} />
@@ -108,12 +118,12 @@ export function FixForm({
                 "aria-label": `${heading.slice(0, -1)} ${i + 1}`,
                 defaultValue: row.text,
                 ...invalid,
-                "aria-describedby":
-                  i === 0 && errors[group]
-                    ? `${group}-error`
-                    : invalid["aria-describedby"],
+                "aria-describedby": about.join(" ") || undefined,
                 autoFocus: invalid.autoFocus || (i === 0 && wrong === group),
               })}
+              {size && (
+                <small id={`${key}-size`}>This amount is for {size}.</small>
+              )}
               {fields.error(key)}
               {addLine(name, "Add a line below", `${name} ${i + 1}`)}
             </li>

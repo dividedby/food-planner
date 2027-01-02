@@ -216,7 +216,7 @@ function readAnswer(errors: Errors, values: Record<string, string>) {
   return {};
 }
 
-/** Where it's from, as Edit details and the check screen ask it. */
+/** Where it's from, as "Edit source and sticker" and the check screen ask it. */
 function readSource(
   errors: Errors,
   values: Record<string, string>,
@@ -457,7 +457,7 @@ export function parseRecipeForm(
   };
 }
 
-/** The Edit details form, for a recipe as it's saved now. */
+/** The "Edit source and sticker" form, for a recipe as it's saved now. */
 export function parseDetailsForm(
   data: FormData,
   usedSources: Source[],
@@ -487,7 +487,7 @@ export function parseDetailsForm(
   };
 }
 
-/** A line on Fix a mistake. A new one has no id yet. */
+/** A line on Fix the Original. A new one has no id yet. */
 export type Row = { id: string; text: string };
 export type FixDraft = {
   values: Record<string, string>;
@@ -503,7 +503,7 @@ const FACTS = [
   "totalMinutes",
 ];
 
-/** What's on the Fix a mistake form. Empty "add a line" boxes are left out. */
+/** What's on the Fix the Original form. Empty "add a line" boxes are left out. */
 export function fixDraft(data: FormData): FixDraft {
   const rows = (name: "ingredient" | "step") => {
     const texts = data.getAll(`${name}Text`);
@@ -562,7 +562,7 @@ export function parseFixForm(
   return { ok: true, correction: { title, original } };
 }
 
-/** The Change it form: one edit, or a note, and what we thought of it. */
+/** The "Change our version" form: one edit, or a note, and our verdict. */
 export function parseChangeForm(
   data: FormData,
   categories: Category[],

@@ -8,7 +8,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- A recipe's Our version has "Cooked it" as its main button, with "Change it" first among the quiet links. The Original tab has neither.
+- A recipe's Our version has "Cooked it" as its main button. The Original tab hasn't.
+- "Change it" is now "Change our version", "Fix a mistake" is "Fix the Original" and "Edit details" is "Edit source and sticker". On Our version, fixing and changing stand side by side, each saying what it's for, with one line that changes there leave the Original alone, and each of those two pages links to the other. Once tonight is recorded, that pair takes the place of the big change button.
 - A saved recipe picked under "Made something else" now goes on to What's left and Rate a meal, as "Made it" does.
 
 ### Fixed
@@ -22,6 +23,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- "Make this the original", on Our version of a recipe typed in by hand. After a confirm, our version's title and lines replace the Original for good, and everything our version said stays the same. Changes written in stop being listed on the recipe, and recorded nights still list them. Our size, our notes and changes not kept stay. Recipes from websites can't. The migration adds one `folded` column to `changes`, with a default, so the previous release still reads the table and applies nothing twice (ADR 0009 amendment).
 - "Which pepper?". A line that says only "pepper" or "peppers" asks which, on both tabs of a recipe, and the answer is written into the recipe itself, as a correction and not a change to Our version (ADR 0009 amendment). Until it's answered the line is read as before. It works before JavaScript loads, with no schema change.
 - Adding a recipe whose first ingredient line is its title now asks before saving: "Leave it out" or "Keep it".
 - Picnic knows chili pepper, chili beans and lemon pepper seasoning, which counts as made with lemon and black pepper for allergies and foods to avoid.

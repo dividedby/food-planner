@@ -29,6 +29,7 @@ import {
   NOT_CHANGED,
 } from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
+import { canMakeOriginal } from "@/lib/recipes/make-original";
 import { keptNotes, ourSize, wordedBy } from "@/lib/recipes/our-version";
 import {
   holdsAmount,
@@ -130,6 +131,7 @@ export default async function RecipePage({
   // Tonight's plan, which Cooked it sends as it's shown.
   const was = cookable ? planWas(getDb(), now) : "";
   const change = `${href}/change${picked && `?${picked}`}`;
+  const canMake = !original && canMakeOriginal(recipe, saved);
 
   const clarify = clarifyIngredient.bind(null, recipe.id);
   // What a line's question sends along with the answer.
@@ -163,7 +165,7 @@ export default async function RecipePage({
       ? [
           [
             `${href}/change?what=replace-ingredient${picked && `&${picked}`}`,
-            inOriginal ? "Fix our version" : "Fix it",
+            inOriginal ? "Change our version" : "Fix it",
           ],
         ]
       : []),
@@ -259,6 +261,11 @@ export default async function RecipePage({
                     }
                     notes={notes.get(line.id)}
                     kitchen={kitchen}
+                    amountFor={
+                      original && line.at !== body.servings
+                        ? line.at
+                        : undefined
+                    }
                   >
                     <Which line={line} action={clarify} fields={sent} />
                     {line === done && (
@@ -305,10 +312,28 @@ export default async function RecipePage({
               </ol>
             </>
           )}
-          {original && (
+          {original ? (
             <Link href={`${href}/fix`} className={styles.link}>
-              Fix a mistake
+              Fix the Original
             </Link>
+          ) : (
+            <>
+              <p>Changes to our version leave the Original alone.</p>
+              <ul className={styles.either}>
+                <li>
+                  <Link href={`${href}/fix`}>
+                    <b>Fix the Original</b>
+                    <small>The recipe is wrong or unclear.</small>
+                  </Link>
+                </li>
+                <li>
+                  <Link href={change}>
+                    <b>Change our version</b>
+                    <small>We do it differently.</small>
+                  </Link>
+                </li>
+              </ul>
+            </>
           )}
         </FolderCard>
         {changes.length > 0 && (
@@ -316,7 +341,13 @@ export default async function RecipePage({
             recipeId={recipe.id}
             made={recipe.createdAt.getTime()}
             changes={changes}
-          />
+          >
+            {canMake && (
+              <Link href={`${href}/make-original`} className={styles.link}>
+                Make this the original
+              </Link>
+            )}
+          </OurChanges>
         )}
         {cookable && (
           <form key={`${now} ${was}`} action={cookTonight} autoComplete="off">
@@ -332,28 +363,20 @@ export default async function RecipePage({
           </form>
         )}
         {recorded && (
-          <>
-            <div className={styles.block}>
-              <p>
-                {recorded.actualRecipeId === recipe.id
-                  ? "You cooked this tonight."
-                  : `Tonight is already recorded as ${recordedMeal(recorded)!.name}.`}
-              </p>
-              <Link href={`/plan/${now}`} className={styles.link}>
-                See the night
-              </Link>
-            </div>
-            <PrimaryButton href={change}>Change it</PrimaryButton>
-          </>
+          <div className={styles.block}>
+            <p>
+              {recorded.actualRecipeId === recipe.id
+                ? "You cooked this tonight."
+                : `Tonight is already recorded as ${recordedMeal(recorded)!.name}.`}
+            </p>
+            <Link href={`/plan/${now}`} className={styles.link}>
+              See the night
+            </Link>
+          </div>
         )}
         <div className={styles.quiet}>
-          {cookable && (
-            <Link href={change} className={styles.link}>
-              Change it
-            </Link>
-          )}
           <Link href={`${href}/edit`} className={styles.link}>
-            Edit details
+            Edit source and sticker
           </Link>
           <Link href={`${href}/delete`} className={styles.link}>
             Delete recipe
@@ -411,6 +434,7 @@ function Ingredient({
   sized,
   notes = [],
   kitchen,
+  amountFor,
   children,
 }: {
   id: string;
@@ -418,6 +442,8 @@ function Ingredient({
   sized?: Scaled;
   notes?: Note[];
   kitchen?: Kitchen;
+  /** The size the amount is written for, when the recipe serves another */
+  amountFor?: number;
   /** Goes under the line and its notes */
   children?: ReactNode;
 }) {
@@ -434,6 +460,11 @@ function Ingredient({
         {note.text}
       </small>
     )),
+    amountFor && (
+      <small key="amount-for" className={warnings.note}>
+        This amount is for {amountFor}.
+      </small>
+    ),
     sized?.status === "not-changed" && (
       <small key="not-changed" className={warnings.note}>
         {NOT_CHANGED}

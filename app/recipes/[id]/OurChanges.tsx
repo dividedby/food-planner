@@ -14,7 +14,10 @@ export function OurChanges({
 }: {
   recipeId: number;
   made: number;
-  changes: ReturnType<typeof describeChanges>;
+  /** A `folded` one is in the Original since, so there's nothing to answer. */
+  changes: (ReturnType<typeof describeChanges>[number] & {
+    folded?: boolean;
+  })[];
   heading?: string;
   /** Goes under the list */
   children?: ReactNode;
@@ -23,33 +26,35 @@ export function OurChanges({
     <section className={styles.block}>
       <h2>{heading}</h2>
       <ul className={styles.changes}>
-        {changes.map(({ id, words, note, verdict, idle }) => (
+        {changes.map(({ id, words, note, verdict, idle, folded }) => (
           <li key={id}>
             <div id={`change-${id}`}>
               {words && <p>{words}</p>}
               {note && <p className={styles.note}>{note}</p>}
               {idle && <small>{idle}</small>}
             </div>
-            <form action={setChangeVerdict.bind(null, recipeId, id)}>
-              <input type="hidden" name="made" value={made} />
-              <div
-                role="group"
-                aria-labelledby={`change-${id}`}
-                className={styles.verdicts}
-              >
-                {(Object.keys(VERDICTS) as Verdict[]).map((value) => (
-                  <button
-                    key={value}
-                    type="submit"
-                    name="verdict"
-                    value={value}
-                    aria-pressed={verdict === value}
-                  >
-                    {VERDICTS[value]}
-                  </button>
-                ))}
-              </div>
-            </form>
+            {!folded && (
+              <form action={setChangeVerdict.bind(null, recipeId, id)}>
+                <input type="hidden" name="made" value={made} />
+                <div
+                  role="group"
+                  aria-labelledby={`change-${id}`}
+                  className={styles.verdicts}
+                >
+                  {(Object.keys(VERDICTS) as Verdict[]).map((value) => (
+                    <button
+                      key={value}
+                      type="submit"
+                      name="verdict"
+                      value={value}
+                      aria-pressed={verdict === value}
+                    >
+                      {VERDICTS[value]}
+                    </button>
+                  ))}
+                </div>
+              </form>
+            )}
           </li>
         ))}
       </ul>

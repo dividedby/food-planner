@@ -7,6 +7,7 @@ import {
   addRecipeChange,
   clarifyIngredient,
   fixOriginal,
+  makeThisOriginal,
   removeRecipe,
   saveDetails,
   setChangeVerdict,
@@ -17,6 +18,7 @@ import {
   getOurVersion,
   getRecipe,
   listRecipes,
+  originalWas,
   saveRecipe,
 } from "@/lib/db/recipes";
 import { cookedIt, getNight, planNight } from "@/lib/db/nights";
@@ -76,7 +78,7 @@ const change = (id: number, fields: Record<string, string>, from = made(id)) =>
   });
 const swapPear = { what: "replace-ingredient", line: "i2", text: "1 sun pear" };
 
-/** Fix a mistake as the page loads it, with some fields typed over. */
+/** Fix the Original as the page loads it, with some fields typed over. */
 function fix(id: number, typed: Record<string, string | string[]> = {}) {
   const { title, original } = recipe(id);
   return form({
@@ -904,7 +906,7 @@ describe("a deleted recipe", () => {
 });
 
 describe("a recipe with several categories", () => {
-  // As Fix a mistake and Change it load it: the main one is hidden, so the
+  // As Fix the Original and Change our version load it: the main one is hidden, so the
   // select holds the next, and the other shown ones are ticked.
   const ticks = { "also-slow-cooker": "on", "also-own-1": "on" };
   const asLoaded = { category: "one-pot", ...ticks };
@@ -952,7 +954,7 @@ describe("a recipe with several categories", () => {
     expect(recipe(id).sticker).toBe("one-pot");
   });
 
-  it("takes the set Change it ticks, once, until Not again", async () => {
+  it("takes the set Change our version ticks, once, until Not again", async () => {
     const id = saveSeveral(db());
     const data = pick(id, { value: "oven", "also-one-pot": "on" });
 
@@ -1249,5 +1251,70 @@ describe("a first line that's the title", () => {
     const { to } = await create(typed({ ingredients }));
 
     expect(saved(to)).toEqual(ingredients.split("\n"));
+  });
+});
+
+describe("makeThisOriginal", () => {
+  const withSunPear = async (url?: string) => {
+    const id = saveToast(db(), url);
+    await run(addRecipeChange(id, EMPTY, change(id, swapPear)));
+    return id;
+  };
+  /** The confirm page's form, as it's shown now. */
+  const confirm = (id: number) =>
+    form({
+      made: made(id),
+      was: originalWas(recipe(id), getChanges(db(), id)),
+    });
+  const original = (id: number) =>
+    recipe(id).original.ingredients.map((line) => line.text);
+  const OURS = ["2 slices bread", "1 sun pear"];
+  const AS_SAVED = ["2 slices bread", "1 moon pear"];
+
+  it("saves once however often it's sent, and lands on the recipe", async () => {
+    const id = await withSunPear();
+    const data = confirm(id);
+
+    const first = await run(makeThisOriginal(id, data));
+    const again = await run(makeThisOriginal(id, data));
+
+    expect([first.to, again.to]).toEqual([`/recipes/${id}`, `/recipes/${id}`]);
+    expect(original(id)).toEqual(OURS);
+    expect(getChanges(db(), id)).toEqual([]);
+  });
+
+  it("saves nothing from an out-of-date page, and says so", async () => {
+    const id = await withSunPear();
+    const data = confirm(id);
+    const butter = { what: "add-ingredient", text: "butter" };
+    await run(addRecipeChange(id, EMPTY, change(id, butter)));
+
+    const { to } = await run(makeThisOriginal(id, data));
+
+    expect(to).toContain(`/recipes/${id}/make-original?did=stale`);
+    expect(original(id)).toEqual(AS_SAVED);
+    expect(getChanges(db(), id)).toHaveLength(2);
+  });
+
+  it("refuses a recipe from a website", async () => {
+    const id = await withSunPear("https://moonkitchen.example/toast");
+
+    await run(makeThisOriginal(id, confirm(id)));
+
+    expect(original(id)).toEqual(AS_SAVED);
+    expect(getChanges(db(), id)).toHaveLength(1);
+  });
+
+  it("leaves alone a recipe that took a deleted one's id", async () => {
+    const id = await withSunPear();
+    const data = confirm(id);
+    await run(removeRecipe(id, form({ made: made(id) })));
+    const next = saveToast(db());
+    data.set("made", "0");
+
+    const { to } = await run(makeThisOriginal(next, data));
+
+    expect(to).toContain(`/recipes/${next}?did=gone`);
+    expect(original(next)).toEqual(AS_SAVED);
   });
 });

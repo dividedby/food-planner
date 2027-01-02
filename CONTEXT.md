@@ -12,12 +12,13 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 ## Recipes
 
 - **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version.
-- **Original**: the recipe as its source has it. Only a Correction changes it.
+- **Original**: the recipe as its source has it. Only a Correction changes it, or Make this the original.
 - **Correction**: a fix to an import mistake, or a clarification of what a line means, such as which pepper, made in the Original. It isn't a Change.
+- **Make this the original**: for a recipe typed in by hand, never one from a website, putting our version's title and lines in the Original's place, once confirmed. The old Original is gone. The changes written into it are **folded**: listed only on the night they were noted on.
 - **As written**: a recipe's amounts as they are, worked out for no other size.
 - **Our size**: how many we make a recipe for, kept as a change. Our version opens at that size, and the recipe still says what it makes.
 - **Change**: something we did differently, marked Keep it or Not again.
-- **Our version**: the original plus the changes marked Keep it. It's what we see next time.
+- **Our version**: the original plus the changes marked Keep it. It's what we see next time. Changing it leaves the Original alone.
 - **Source**: where a recipe is from: a website link, book, person or other site.
 - **Trusted site**: a recipe site searched first.
 - **Linked recipe**: title, link, category and a quick ingredient list only; the full recipe stays on its site.

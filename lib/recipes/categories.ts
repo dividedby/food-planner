@@ -162,7 +162,7 @@ export const MAX = {
   steps: { lines: 100, length: 2000 },
   note: 1000,
 };
-/** What the Change it page offers, one at a time. */
+/** What the "Change our version" page offers, one at a time. */
 export const CHANGES = {
   "add-ingredient": "Add an ingredient",
   "replace-ingredient": "Swap an ingredient",
@@ -187,7 +187,7 @@ export const isChangeKind = (value: string): value is ChangeKind =>
 export const isNightChange = (kind: string) =>
   !["title", "category", "servings", "scale"].includes(kind);
 
-/** The Change it form's fields, in the order they're on the page. */
+/** The "Change our version" form's fields, in the order they're on the page. */
 export const CHANGE_VALUES = [
   "line",
   "text",
@@ -203,7 +203,7 @@ export type Verdict = keyof typeof VERDICTS;
 export const isVerdict = (value: string): value is Verdict =>
   Object.hasOwn(VERDICTS, value);
 
-/** The sticker choice on Edit details that leaves it alone. */
+/** The sticker choice on "Edit source and sticker" that leaves it alone. */
 export const SAME_STICKER = "keep";
 
 export function duration(minutes: number) {
