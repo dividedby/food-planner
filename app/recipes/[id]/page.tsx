@@ -336,29 +336,10 @@ export default async function RecipePage({
           </OurChanges>
         )}
         {cookable && (
-          <form key={`${now} ${was}`} action={cookTonight} autoComplete="off">
-            <input
-              type="hidden"
-              name="recipe"
-              value={`${recipe.id} ${recipe.createdAt.getTime()}`}
-            />
-            <input type="hidden" name="was" value={was} />
-            <input type="hidden" name="date" value={now} />
-            <input type="hidden" name="picked" value={picked} />
-            <PrimaryButton type="submit">Cooked it</PrimaryButton>
-          </form>
+          <CookedIt recipe={recipe} now={now} was={was} picked={picked} />
         )}
         {recorded && (
-          <div className={styles.block}>
-            <p>
-              {recorded.actualRecipeId === recipe.id
-                ? "You cooked this tonight."
-                : `Tonight is already recorded as ${recordedMeal(recorded)!.name}.`}
-            </p>
-            <Link href={`/plan/${now}`} className={styles.link}>
-              See the night
-            </Link>
-          </div>
+          <Tonight recipeId={recipe.id} now={now} recorded={recorded} />
         )}
         <Wording recipe={recipe} />
         <div className={styles.quiet}>
@@ -375,9 +356,62 @@ export default async function RecipePage({
   );
 }
 
+/** "Cooked it", which records tonight as the page showed it. */
+function CookedIt({
+  recipe,
+  now,
+  was,
+  picked,
+}: {
+  recipe: Awaited<ReturnType<typeof findRecipe>>;
+  now: string;
+  was: string;
+  /** The size picked, as it goes in an address */
+  picked: string;
+}) {
+  return (
+    <form key={`${now} ${was}`} action={cookTonight} autoComplete="off">
+      <input
+        type="hidden"
+        name="recipe"
+        value={`${recipe.id} ${recipe.createdAt.getTime()}`}
+      />
+      <input type="hidden" name="was" value={was} />
+      <input type="hidden" name="date" value={now} />
+      <input type="hidden" name="picked" value={picked} />
+      <PrimaryButton type="submit">Cooked it</PrimaryButton>
+    </form>
+  );
+}
+
+/** What "Cooked it" gives way to once tonight is recorded. */
+function Tonight({
+  recipeId,
+  now,
+  recorded,
+}: {
+  recipeId: number;
+  now: string;
+  recorded: NonNullable<ReturnType<typeof getNight>>;
+}) {
+  return (
+    <div className={styles.block}>
+      <p>
+        {recorded.actualRecipeId === recipeId
+          ? "You cooked this tonight."
+          : `Tonight is already recorded as ${recordedMeal(recorded)!.name}.`}
+      </p>
+      <Link href={`/plan/${now}`} className={styles.link}>
+        See the night
+      </Link>
+    </div>
+  );
+}
+
 /**
  * A simple meal's page. It has one version, its amounts are for one person, and
- * every food is warned about, extras included. No night takes one yet.
+ * every food is warned about, extras included. "Cooked it" records tonight's own
+ * picks when it's planned, and otherwise asks for them first.
  */
 function SimpleMeal({
   recipe,
@@ -396,6 +430,9 @@ function SimpleMeal({
   const result = checkRecipe({ title, body }, rules);
   const notes = lineNotes(result, rules, body);
   const kitchen = getKitchen(db);
+  const now = today();
+  const night = getNight(db, now);
+  const planned = night?.plannedRecipeId === recipe.id;
   const clarify = clarifyIngredient.bind(null, recipe.id);
   const sent = { made: recipe.createdAt.getTime(), tab: "", picked: "" };
   const done = body.ingredients.find(
@@ -454,6 +491,8 @@ function SimpleMeal({
       <main className={styles.page}>
         {said(
           <>
+            {query.did === "old" &&
+              "That page was more than a day old, so nothing was saved."}
             {query.did === "gone" &&
               "Someone deleted that recipe, so nothing was saved."}
             {!refusedAt && refused}
@@ -488,6 +527,20 @@ function SimpleMeal({
             </li>
           </ul>
         </div>
+        {night?.actualKind ? (
+          <Tonight recipeId={recipe.id} now={now} recorded={night} />
+        ) : planned ? (
+          <CookedIt
+            recipe={recipe}
+            now={now}
+            was={planWas(db, now)}
+            picked=""
+          />
+        ) : (
+          <PrimaryButton href={`/plan/${now}/simple/${recipe.id}?made=1`}>
+            Cooked it
+          </PrimaryButton>
+        )}
         <Wording recipe={recipe} />
         <div className={styles.quiet}>
           <Link href={`${href}/delete`} className={styles.link}>

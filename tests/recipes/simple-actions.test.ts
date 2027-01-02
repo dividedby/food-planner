@@ -3,7 +3,8 @@
 
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cookTonight, planDinner, recordMeal } from "@/app/plan/actions";
+import { dropFromPlate } from "@/app/list/actions";
+import { cookTonight, planSimple, recordMeal } from "@/app/plan/actions";
 import {
   addMealSteps,
   addRecipeChange,
@@ -17,8 +18,9 @@ import {
 } from "@/app/recipes/actions";
 import { askClaude, claudeStatus } from "@/lib/claude";
 import { addFoodRule } from "@/lib/db/household";
-import { getNight } from "@/lib/db/nights";
+import { getNight, planWas, recordActual, setLocked } from "@/lib/db/nights";
 import {
+  deleteRecipe,
   detailsOf,
   getChanges,
   getRecipe,
@@ -345,36 +347,202 @@ describe("a simple meal has one version", () => {
   });
 });
 
-describe("no night takes a simple meal", () => {
-  const button = (id: number) => `${id} ${made(id)}`;
+describe("a deleted meal whose id was given out again", () => {
+  it.each([
+    [
+      "Edit this meal",
+      (id: number, made: string, was: string) =>
+        changeSimpleMeal(
+          id,
+          EMPTY,
+          form({ made, was, ...TYPED, title: "Sun supper", sticker: "keep" }),
+        ),
+    ],
+    [
+      "Add steps",
+      (id: number, made: string, was: string) =>
+        addMealSteps(id, EMPTY, form({ made, was, steps: "Toast." })),
+    ],
+  ])("is refused by “%s”", async (_, send) => {
+    const id = save();
+    const old = made(id);
+    const was = simpleWas(recipe(id));
+    deleteRecipe(db(), id, today());
+    const other = saveSimpleMeal(
+      db(),
+      { title: "Moon supper", need: ["2 eggs"], extras: [] },
+      new Date("2027-01-02T18:00:00Z"),
+    );
+    expect(other).toBe(id);
+    const before = recipe(id);
+
+    const { state } = await run(send(id, old, was));
+
+    expect(state!.message).toContain("deleted");
+    expect(recipe(id)).toEqual(before);
+  });
+});
+
+it("goes on to plan the night a meal was made from", async () => {
+  const { to } = await create({ night: "2027-01-09" });
+
+  const [{ id }] = listRecipes(db());
+  expect(to).toBe(`/plan/2027-01-09/simple/${id}`);
+});
+
+const button = (id: number) => `${id} ${made(id)}`;
+const idOf = (id: number, text: string) =>
+  recipe(id).original.ingredients.find((line) => line.text === text)!.id;
+/** The screen's form, with the extra ticked unless `fields` says otherwise. */
+const screen = (id: number, fields: Record<string, string | string[]> = {}) =>
+  form({
+    recipe: button(id),
+    was: planWas(db(), today()),
+    eating: "none",
+    other: "",
+    extra: [idOf(id, "cheese")],
+    ...fields,
+  });
+const send = (data: FormData, mode: "plan" | "record" = "plan") =>
+  run(planSimple(today(), mode, data));
+
+describe("planning a simple meal from its screen", () => {
+  it.each([
+    ["a number tapped", { eating: "none", show: "3" }, "for=3"],
+    ["another number", { eating: "3", show: "typed", other: "7" }, "for=7"],
+    ["Skip", { eating: "3", show: "skip" }, "for=skip"],
+    ["Show with nothing typed", { eating: "3", show: "typed" }, "for=3"],
+  ])("comes back with the ticks and saves nothing: %s", async (_, sent, at) => {
+    const id = save();
+
+    const { to } = await send(screen(id, sent));
+
+    expect(to).toBe(
+      `/plan/${today()}/simple/${id}?${at}&x=${idOf(id, "cheese")}`,
+    );
+    expect(getNight(db(), today())).toBeUndefined();
+  });
+
+  it.each([
+    ["the number picked", { eating: "3" }, 3],
+    ["another number typed since", { eating: "3", other: "5" }, 5],
+    ["no number", {}, null],
+  ])("plans it with %s, once", async (_, sent, eating) => {
+    const id = save();
+    const data = screen(id, sent);
+
+    const first = await send(data);
+    const again = await send(data);
+
+    expect(first.to).toBe(`/plan?week=${today()}&saved=${today()}`);
+    expect(again.to).toBe(first.to);
+    expect(getNight(db(), today())!.plannedPicks).toMatchObject({
+      eating,
+      extras: [idOf(id, "cheese")],
+    });
+  });
+
+  it("plans it with nothing ticked", async () => {
+    const id = save();
+
+    await send(screen(id, { extra: [] }));
+
+    expect(getNight(db(), today())!.plannedPicks!.extras).toEqual([]);
+  });
+
+  it.each([
+    ["a number out of range", { other: "99" }, "did=number"],
+    ["a tick that's no extra now", { extra: ["i1"] }, "did=meal"],
+    ["a night that changed", { was: "leftovers" }, "did=stale"],
+  ])("saves nothing for %s", async (_, sent, did) => {
+    const id = save();
+
+    const { to } = await send(screen(id, sent));
+
+    expect(to).toContain(did);
+    expect(getNight(db(), today())).toBeUndefined();
+  });
+
+  it.each([
+    ["locked", () => setLocked(db(), today(), true), `/plan/${today()}`],
+    [
+      "recorded",
+      () => recordActual(db(), today(), { kind: "ate-out" }),
+      `/plan/${today()}`,
+    ],
+  ])("leaves a %s night alone", async (_, fix, to) => {
+    const id = save();
+    fix();
+
+    expect((await send(screen(id))).to).toBe(to);
+    expect(getNight(db(), today())!.plannedKind).toBeNull();
+  });
+
+  it.each([
+    ["the button", {}],
+    ["a number", { show: "3" }],
+  ])("saves nothing for a deleted meal: %s", async (_, sent) => {
+    const id = save();
+    const data = screen(id, sent);
+    deleteRecipe(db(), id, today());
+
+    const { to } = await send(data);
+
+    expect(to).toContain(`/plan/${today()}?did=gone`);
+    expect(getNight(db(), today())).toBeUndefined();
+  });
+
+  it("records one that wasn't planned, then asks how it was", async () => {
+    const id = save();
+
+    const { to } = await send(screen(id, { eating: "2" }), "record");
+
+    expect(to).toBe(`/plan/${today()}/rate`);
+    expect(getNight(db(), today())).toMatchObject({
+      actualKind: "made-it",
+      actualMeal: { servings: 2, simple: true },
+    });
+  });
 
   it.each([
     [
-      "picking it",
-      (id: number) =>
-        planDinner(today(), form({ was: "open", recipe: button(id) })),
-    ],
-    [
       "Made it",
       (id: number) =>
-        recordMeal(today(), form({ was: "open", made: button(id) })),
-    ],
-    [
-      "Made something else",
-      (id: number) =>
-        recordMeal(today(), form({ was: "open", recipe: button(id) })),
+        recordMeal(
+          today(),
+          form({ was: planWas(db(), today()), made: button(id) }),
+        ),
     ],
     [
       "Cooked it",
       (id: number) =>
-        cookTonight(form({ date: today(), was: "open", recipe: button(id) })),
+        cookTonight(
+          form({
+            date: today(),
+            was: planWas(db(), today()),
+            recipe: button(id),
+          }),
+        ),
     ],
-  ])("refuses %s, sent straight to the action", async (_, action) => {
+  ])("“%s” records the night's own picks", async (_, cook) => {
     const id = save();
+    await send(screen(id, { eating: "3" }));
 
-    const { to } = await run<unknown>(action(id));
+    await run(cook(id));
 
-    expect(to).toContain("did=gone");
-    expect(getNight(db(), today())).toBeUndefined();
+    const meal = getNight(db(), today())!.actualMeal!;
+    expect(meal.servings).toBe(3);
+    expect(meal.ingredients).toHaveLength(3);
+  });
+
+  it("can be moved and dropped from the List with its picks", async () => {
+    const id = save();
+    await send(screen(id, { eating: "3" }));
+
+    const was = planWas(db(), today());
+    const { to } = await run(dropFromPlate(today(), form({ was })));
+
+    expect(to).toContain("did=dropped");
+    expect(getNight(db(), today())!.plannedKind).toBeNull();
   });
 });

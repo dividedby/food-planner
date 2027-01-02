@@ -17,6 +17,9 @@ import {
   getNight,
   leftOut,
   moveNight,
+  picksFit,
+  PLAN_WAS,
+  planWas,
   recordedWas,
   recordNight,
   saveAnswers,
@@ -31,6 +34,8 @@ import { LEVELS } from "@/lib/kitchen/items";
 import { RATINGS } from "@/lib/rating";
 import { MAX } from "@/lib/recipes/categories";
 import { visible, whole, type FormState } from "@/lib/recipes/form";
+import { getRecipe } from "@/lib/db/recipes";
+import { isEating } from "@/lib/recipes/simple";
 import { today } from "@/lib/today";
 import { addDays, isPlanDay } from "@/lib/week";
 import { readWas, readWasFrozen } from "../kitchen/was";
@@ -42,8 +47,8 @@ function revalidatePlan() {
   revalidatePath("/list");
 }
 
-// The shapes `planWas` and a recipe's button send.
-const WAS = /^(open|leftovers|eating-out|dinner( \d{1,9} \d{1,15})?)$/;
+// A line's id, as a simple meal's tick sends it.
+const LINE = /^i\d{1,9}$/;
 const RECIPE = /^(\d{1,9}) (\d{1,15})$/;
 // A night to move to, and its `was`.
 const TARGET = /^(\d{4}-\d{2}-\d{2}) (.+)$/;
@@ -70,7 +75,9 @@ export async function planDinner(date: string, data: FormData) {
   if (typeof date !== "string" || !isPlanDay(date)) {
     redirect("/plan", RedirectType.replace);
   }
-  if (!WAS.test(was) || !choice) redirect("/plan", RedirectType.replace);
+  if (!PLAN_WAS.test(was) || !choice) {
+    redirect("/plan", RedirectType.replace);
+  }
 
   const result = changePlan(getDb(), date, was, choice, today());
   revalidatePlan();
@@ -93,7 +100,7 @@ export async function movePlan(from: string, data: FormData) {
   if (typeof from !== "string" || !isPlanDay(from) || !to || !isPlanDay(to)) {
     redirect("/plan", RedirectType.replace);
   }
-  if (!WAS.test(was) || !WAS.test(toWas)) {
+  if (!PLAN_WAS.test(was) || !PLAN_WAS.test(toWas)) {
     redirect("/plan", RedirectType.replace);
   }
 
@@ -200,7 +207,9 @@ export async function recordMeal(date: string, data: FormData) {
   if (typeof date !== "string" || !isPlanDay(date)) {
     redirect("/plan", RedirectType.replace);
   }
-  if (!WAS.test(was) || !choice) redirect("/plan", RedirectType.replace);
+  if (!PLAN_WAS.test(was) || !choice) {
+    redirect("/plan", RedirectType.replace);
+  }
 
   const fresh = !getNight(getDb(), date)?.actualKind;
   const result = recordNight(getDb(), date, was, choice, today());
@@ -243,7 +252,7 @@ export async function cookTonight(data: FormData) {
   const date = String(data.get("date"));
   const was = String(data.get("was"));
   const choice = readRecipe(data.get("recipe"));
-  if (!isPlanDay(date) || !WAS.test(was) || !choice) {
+  if (!isPlanDay(date) || !PLAN_WAS.test(was) || !choice) {
     redirect("/recipes", RedirectType.replace);
   }
   const page = `/recipes/${choice.recipeId}`;
@@ -258,6 +267,94 @@ export async function cookTonight(data: FormData) {
   revalidateNights();
   if (result !== "saved") toNight(date, result);
   afterCooking(date, fresh, String(data.get("picked") ?? ""));
+}
+
+/** A number of people as a form sends it, if it is one. */
+function readEating(value: string) {
+  const number = /^\d{1,2}$/.test(value) ? Number(value) : 0;
+  return isEating(number) ? number : undefined;
+}
+
+/**
+ * The number-and-extras screen of a simple meal: planning it for a night, or
+ * recording one that was made. A tap on a number, or "Show", only comes back
+ * with the amounts. `show` is which of those was tapped, and without it the
+ * button under the screen was.
+ */
+export async function planSimple(
+  date: string,
+  mode: "plan" | "record",
+  data: FormData,
+) {
+  const was = String(data.get("was"));
+  const choice = readRecipe(data.get("recipe"));
+  const extras = data.getAll("extra").map(String);
+  // The bound values come back from the browser too.
+  if (
+    typeof date !== "string" ||
+    !isPlanDay(date) ||
+    (mode !== "plan" && mode !== "record")
+  ) {
+    redirect("/plan", RedirectType.replace);
+  }
+  if (!PLAN_WAS.test(was) || !choice) redirect("/plan", RedirectType.replace);
+  if (extras.length > 200 || !extras.every((id) => LINE.test(id))) {
+    redirect("/plan", RedirectType.replace);
+  }
+
+  const show = data.get("show");
+  const other = String(data.get("other") ?? "").trim();
+  // What the screen was showing: a number, "skip", or "none" before either.
+  const shown = String(data.get("eating") ?? "none");
+  const typed = show === null || show === "typed" ? other : "";
+  const wanted = typed || (typeof show === "string" && show) || shown;
+  const number = readEating(wanted);
+  const eating = number ?? null;
+  const badNumber = number === undefined && Boolean(typed);
+  const screen = (did?: string): never => {
+    if (!there) toNight(date, "gone");
+    const kept = badNumber || wanted === "typed" ? shown : wanted;
+    const query = new URLSearchParams({
+      for: readEating(kept) ? kept : kept === "skip" ? "skip" : "none",
+    });
+    for (const id of extras) query.append("x", id);
+    if (mode === "record") query.set("made", "1");
+    if (did) {
+      query.set("did", did);
+      query.set("at", String(Date.now()));
+    }
+    const path = `/plan/${date}/simple/${choice.recipeId}`;
+    redirect(`${path}?${query}`, RedirectType.replace);
+  };
+
+  const db = getDb();
+  const recipe = getRecipe(db, choice.recipeId);
+  const there = recipe?.createdAt.getTime() === choice.made;
+  const picks = { eating, extras };
+  // Edited since, so a tick may stand for something else now.
+  if (there && recipe.kind === "simple" && !picksFit(recipe, picks)) {
+    screen("meal");
+  }
+  if (badNumber) screen("number");
+  if (show !== null) screen(was === planWas(db, date) ? undefined : "stale");
+
+  if (mode === "plan") {
+    const dinner = { ...choice, kind: "dinner" as const, picks };
+    const result = changePlan(db, date, was, dinner, today());
+    revalidatePlan();
+    if (result === "saved") {
+      redirect(`/plan?week=${date}&saved=${date}`, RedirectType.replace);
+    }
+    const did = result === "fixed" ? "" : `?did=${result}`;
+    redirect(`/plan/${date}${did}`, RedirectType.replace);
+  }
+
+  const fresh = !getNight(db, date)?.actualKind;
+  const result = recordNight(db, date, was, { ...choice, picks }, today());
+  revalidateNights();
+  if (result === "saved") afterCooking(date, fresh);
+  if (result === "fixed") redirect(`/plan/${date}`, RedirectType.replace);
+  toNight(date, result);
 }
 
 /** One row of What’s left as it was sent, if it's all there. */
@@ -347,7 +444,7 @@ export async function answerDinner(date: string, data: FormData) {
   if (typeof date !== "string" || !isPlanDay(date)) {
     redirect("/plan", RedirectType.replace);
   }
-  if (!WAS.test(was) || drop === (to !== null)) {
+  if (!PLAN_WAS.test(was) || drop === (to !== null)) {
     redirect("/plan", RedirectType.replace);
   }
   if (to !== null && (typeof to !== "string" || !isPlanDay(to))) {

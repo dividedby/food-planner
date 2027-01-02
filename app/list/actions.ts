@@ -14,6 +14,7 @@ import {
   removeExtra,
   undoDrop,
 } from "@/lib/db/list";
+import { DINNER_WAS } from "@/lib/db/nights";
 import { LONGEST_NAME, readFood } from "@/lib/kitchen/items";
 import { formValues, visible, type FormState } from "@/lib/recipes/form";
 import { sendOnce } from "@/lib/send-once";
@@ -21,8 +22,6 @@ import { today } from "@/lib/today";
 import { isPlanDay } from "@/lib/week";
 import { addedWords, ALREADY_ADDED } from "./said";
 
-// A dinner, as `planWas` gives it: the only plan the List drops.
-const DINNER = /^dinner \d{1,9} \d{1,15}$/;
 const LONGEST_AMOUNT = 30;
 
 /** The Extra a form added, by what tells it apart from a later one. */
@@ -38,7 +37,7 @@ function toList(query: Record<string, string>): never {
 export async function dropFromPlate(date: string, data: FormData) {
   const was = String(data.get("was"));
   // The bound date comes back from the browser too.
-  if (typeof date !== "string" || !isPlanDay(date) || !DINNER.test(was)) {
+  if (typeof date !== "string" || !isPlanDay(date) || !DINNER_WAS.test(was)) {
     redirect("/list", RedirectType.replace);
   }
   const { result, token } = dropFromList(getDb(), date, was, today());

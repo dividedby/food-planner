@@ -17,6 +17,7 @@ const EMPTY: SimpleState = { errors: {}, values: {} };
 export function SimpleForm({
   save,
   token,
+  night,
   made,
   saved = { values: {} },
   sticker,
@@ -29,6 +30,8 @@ export function SimpleForm({
   save: (prev: SimpleState, data: FormData) => Promise<SimpleState>;
   /** On a new meal, tells a second send of this form from a new one */
   token?: string;
+  /** On a new meal made from a night, which saving goes on to plan */
+  night?: string;
   /** On a saved one, when it was saved */
   made?: number;
   /** What's saved now, and the same as the action compares it */
@@ -66,6 +69,7 @@ export function SimpleForm({
   return (
     <form action={action} className={styles.form}>
       {token && <input type="hidden" name="token" defaultValue={token} />}
+      {night && <input type="hidden" name="night" value={night} />}
       {made !== undefined && (
         <input type="hidden" name="made" value={state.gone ?? made} />
       )}
@@ -122,7 +126,13 @@ export function SimpleForm({
       </div>
       {note && <p>{note}</p>}
       <PrimaryButton type="submit" disabled={pending}>
-        {pending ? (claude.looks ? "One moment…" : "Saving…") : "Save"}
+        {pending
+          ? claude.looks
+            ? "One moment…"
+            : "Saving…"
+          : night
+            ? "Save and plan it"
+            : "Save"}
       </PrimaryButton>
     </form>
   );

@@ -40,12 +40,16 @@ export function getLeft(
   const meal = night?.actualMeal;
   if (!night || !meal) return;
   const id = night.actualRecipeId;
-  const ours = id ? ourSize(getChanges(db, id))?.servings : undefined;
-  const asked = readSize(query, meal);
+  // A simple meal was cooked for the number picked then, whatever the recipe
+  // has become since.
+  const ours =
+    id && !meal.simple ? ourSize(getChanges(db, id))?.servings : undefined;
+  const asked = meal.simple ? undefined : readSize(query, meal);
   const size = shownSize(asked, ours, meal);
   const lines: Used[] = meal.ingredients.map((line) => {
     const { text, status } = sizedLine(line, meal.servings, size);
-    return { text, exact: status !== "not-changed" };
+    // With the number skipped, how much was used isn't known.
+    return { text, exact: !meal.each && status !== "not-changed" };
   });
   const rows = whatsLeft(
     lines,

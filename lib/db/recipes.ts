@@ -22,8 +22,10 @@ import {
 import { shownSize, sizedLine } from "../recipes/size";
 import {
   asOptional,
+  cleanPicks,
   matchLines,
   nightBody,
+  nightPicks,
   simpleLines,
   type SimpleMeal,
 } from "../recipes/simple";
@@ -40,6 +42,7 @@ import {
   recipes,
   sources,
   type ChangeEdit,
+  type Picks,
   type RecipeBody,
 } from "./schema";
 
@@ -207,20 +210,50 @@ export function editSimpleMeal(
     if (same) return "saved";
     if (was !== simpleWas(recipe)) return "stale";
 
-    const typed = [...need, ...extras];
-    const ingredients = matchLines(typed, recipe.original.ingredients);
+    const ingredients = matchLines(
+      { need, extras },
+      recipe.original.ingredients,
+      recipe.extraLines,
+    );
     const original = { ...recipe.original, ingredients };
     correctOriginal(tx, recipeId, { title, original });
     const lines = requireRecipe(tx, recipeId).original.ingredients;
     markExtras(tx, recipeId, lines.slice(need.length));
+    keepTicks(tx, recipeId);
     tx.update(recipes).set(next).where(eq(recipes.id, recipeId)).run();
     return "saved";
   });
 }
 
+// After an edit, drops every tick that no longer points at an extra, so one
+// can't come back if its line is made an extra again.
+function keepTicks(db: Db, recipeId: number) {
+  const { lastPicks, extraLines } = requireRecipe(db, recipeId);
+  if (lastPicks) {
+    db.update(recipes)
+      .set({ lastPicks: cleanPicks(lastPicks, extraLines) })
+      .where(eq(recipes.id, recipeId))
+      .run();
+  }
+  const planned = db
+    .select()
+    .from(nights)
+    .where(eq(nights.plannedRecipeId, recipeId))
+    .all();
+  for (const { date, plannedPicks } of planned) {
+    if (!plannedPicks) continue;
+    const { extras } = cleanPicks(plannedPicks, extraLines);
+    db.update(nights)
+      .set({ plannedPicks: { ...plannedPicks, extras } })
+      .where(eq(nights.date, date))
+      .run();
+  }
+}
+
 /**
  * Turns a simple meal into a recipe, with its extras as optional lines and its
- * amounts as written, for one. There's no way back. `was` is as for
+ * amounts as written, for one. Our version is for `size`, the number last
+ * eating, when there is one. There's no way back. `was` is as for
  * `editSimpleMeal`, and "full" is one that already has other steps.
  */
 export function addSteps(
@@ -228,6 +261,7 @@ export function addSteps(
   recipeId: number,
   steps: string[],
   was: string,
+  size?: number | null,
 ): "saved" | "stale" | "full" {
   return db.transaction((tx) => {
     const recipe = requireRecipe(tx, recipeId);
@@ -254,6 +288,12 @@ export function addSteps(
       .set({ kind: "full", extraLines: null })
       .where(eq(recipes.id, recipeId))
       .run();
+    const ours = size === undefined ? recipe.lastPicks?.eating : size;
+    // One is what's written.
+    if (ours && ours > 1) {
+      const edit = { op: "scale" as const, servings: ours };
+      addChange(tx, { recipeId, edit, verdict: "keep" }, new Date());
+    }
     return "saved";
   });
 }
@@ -326,16 +366,10 @@ export function getOurVersion(db: Db, id: number) {
   return ourVersion({ title, body: original }, getChanges(db, id));
 }
 
-/**
- * Every recipe as our version has it, A to Z, each checked against our rules,
- * and against what's in the kitchen when there's anything in it. With `ids`,
- * only those.
- */
-export function listRecipes(
-  db: Db,
-  kitchen = getKitchen(db),
-  ids?: number[],
-): RecipeRow[] {
+// The saved recipes, or those of `ids`, and what makes each one's row. With a
+// night's `picks`, a simple meal is checked as that night has it: the must-haves
+// and the extras ticked, at the number eating.
+function recipeRows(db: Db, kitchen = getKitchen(db), ids?: number[]) {
   const changed = Map.groupBy(
     db
       .select()
@@ -361,51 +395,104 @@ export function listRecipes(
   );
   const rules = { allergies: getAllergies(db), avoid: getFoodsToAvoid(db) };
   const anyRules = Boolean(rules.allergies?.length || rules.avoid.length);
-  return db
+  const saved = db
     .select()
     .from(recipes)
     .leftJoin(sources, eq(sources.id, recipes.sourceId))
     .where(ids && inArray(recipes.id, ids))
-    .all()
-    .map(({ recipes: recipe, sources: source }) => {
-      const simple = recipe.kind === "simple";
-      const own = simple ? [] : (changed.get(recipe.id) ?? []);
-      const { title, body } = ourVersion(
-        { title: recipe.title, body: recipe.original },
-        own,
+    .all();
+
+  function row(
+    { recipes: recipe, sources: source }: (typeof saved)[number],
+    picks?: Picks,
+  ): RecipeRow {
+    const simple = recipe.kind === "simple";
+    const own = simple ? [] : (changed.get(recipe.id) ?? []);
+    const { title, body } = ourVersion(
+      { title: recipe.title, body: recipe.original },
+      own,
+    );
+    const night = simple ? picks : undefined;
+    // Warnings read every line of a recipe, and what a night takes of a simple
+    // meal. The kitchen is only asked for what's sure to be used, so not for a
+    // simple meal's extras that no night has ticked.
+    const used = simple
+      ? nightBody(body, recipe.extraLines, picks?.extras)
+      : body;
+    const result =
+      anyRules &&
+      checkRecipe(
+        { title, body: night ? used : body, notes: keptNotes(own) },
+        rules,
       );
-      const result =
-        anyRules && checkRecipe({ title, body, notes: keptNotes(own) }, rules);
-      // The lines as the recipe's page opens: at our own size.
-      const size = shownSize(undefined, ourSize(own)?.servings, body);
-      // Warnings read every line. The kitchen is only asked for what's sure
-      // to be used, so not for a simple meal's extras.
-      const used = simple ? nightBody(body, recipe.extraLines) : body;
-      const stock =
-        kitchen &&
-        recipeStock(
-          kitchen,
-          used.ingredients.map(
-            (line) => sizedLine(line, body.servings, size).text,
-          ),
-        );
-      return {
-        id: recipe.id,
-        made: recipe.createdAt.getTime(),
-        kind: recipe.kind,
-        title,
-        totalMinutes: body.totalMinutes,
-        categories: categoryIds(body),
-        sticker: recipe.sticker,
-        source,
-        rating: ratings.get(recipe.id) ?? null,
-        warning: result ? rowWarning(result, rules) : undefined,
-        stock,
-      };
-    })
+    // The lines as the recipe's page opens: at our own size.
+    const size = night?.eating
+      ? { for: night.eating }
+      : shownSize(undefined, ourSize(own)?.servings, body);
+    const stock =
+      kitchen &&
+      recipeStock(
+        kitchen,
+        used.ingredients.map(
+          (line) => sizedLine(line, body.servings, size).text,
+        ),
+      );
+    return {
+      id: recipe.id,
+      made: recipe.createdAt.getTime(),
+      kind: recipe.kind,
+      title,
+      totalMinutes: body.totalMinutes,
+      categories: categoryIds(body),
+      sticker: recipe.sticker,
+      source,
+      rating: ratings.get(recipe.id) ?? null,
+      warning: result ? rowWarning(result, rules) : undefined,
+      stock,
+    };
+  }
+
+  return { saved, row };
+}
+
+/**
+ * Every recipe as our version has it, A to Z, each checked against our rules,
+ * and against what's in the kitchen when there's anything in it. A simple meal
+ * is warned of for every food. With `ids`, only those.
+ */
+export function listRecipes(
+  db: Db,
+  kitchen = getKitchen(db),
+  ids?: number[],
+): RecipeRow[] {
+  const { saved, row } = recipeRows(db, kitchen, ids);
+  return saved
+    .map((one) => row(one))
     .sort((a, b) =>
       a.title.localeCompare(b.title, "en", { sensitivity: "base" }),
     );
+}
+
+/**
+ * Each night's planned dinner as that night has it, by date, for the nights with
+ * a recipe still saved. One meal on two nights can differ.
+ */
+export function plannedRows(
+  db: Db,
+  planned: readonly (typeof nights.$inferSelect | undefined)[],
+  kitchen = getKitchen(db),
+) {
+  const ids = planned.flatMap((night) => night?.plannedRecipeId ?? []);
+  const { saved, row } = recipeRows(db, kitchen, ids);
+  const byId = new Map(saved.map((one) => [one.recipes.id, one]));
+  return new Map(
+    planned.flatMap((night) => {
+      const one = byId.get(night?.plannedRecipeId ?? 0);
+      if (!night || !one) return [];
+      const picks = nightPicks(night.plannedPicks, one.recipes);
+      return [[night.date, row(one, picks)]] as const;
+    }),
+  );
 }
 
 /** The sources used before. */
@@ -799,6 +886,7 @@ export const OPENED = {
   plannedKind: null,
   plannedRecipeId: null,
   plannedTitle: null,
+  plannedPicks: null,
   locked: false,
   listCleared: false,
 };

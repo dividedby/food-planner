@@ -62,36 +62,46 @@ describe("database", () => {
     expect(query(path, "SELECT * FROM recipes")).toEqual([]);
   });
 
-  it("adds extra lines without touching what an older release wrote", () => {
-    const path = join(folder, "picnic.db");
-    // The migrations as they were before simple meals.
-    const before = join(folder, "before");
-    cpSync(join(root, "drizzle"), before, { recursive: true });
-    const journal = join(before, "meta", "_journal.json");
-    const { entries, ...rest } = JSON.parse(readFileSync(journal, "utf8"));
-    writeFileSync(
-      journal,
-      JSON.stringify({ ...rest, entries: entries.slice(0, 4) }),
-    );
-    const old = openDb(path);
-    migrate(old, { migrationsFolder: before });
-    // As the previous release writes a recipe, naming no new column.
-    const insert = `INSERT INTO recipes (title, original, last_line_id, created_at)
-      VALUES ('Moon Toast', '{"ingredients":[],"steps":[]}', 0, 0)`;
-    old.$client.exec(insert);
-    old.$client.close();
+  // 4 is before simple meals, and 5 is before a night could hold one.
+  it.each([4, 5])(
+    "only adds columns an older release leaves empty, from migration %i",
+    (count) => {
+      const path = join(folder, "picnic.db");
+      const before = join(folder, "before");
+      cpSync(join(root, "drizzle"), before, { recursive: true });
+      const journal = join(before, "meta", "_journal.json");
+      const { entries, ...rest } = JSON.parse(readFileSync(journal, "utf8"));
+      writeFileSync(
+        journal,
+        JSON.stringify({ ...rest, entries: entries.slice(0, count) }),
+      );
+      const old = openDb(path);
+      migrate(old, { migrationsFolder: before });
+      // As that release writes a recipe and a night, naming no new column.
+      const write = (sqlite: Database.Database, date: string) => {
+        sqlite.exec(`INSERT INTO recipes (title, original, last_line_id, created_at)
+          VALUES ('Moon Toast', '{"ingredients":[],"steps":[]}', 0, 0)`);
+        sqlite.exec(`INSERT INTO nights (date, planned_kind, planned_title)
+          VALUES ('${date}', 'dinner', 'Moon Toast')`);
+      };
+      write(old.$client, "2027-01-01");
+      old.$client.close();
 
-    runMigrate(path);
+      runMigrate(path);
 
-    const sqlite = new Database(path);
-    sqlite.exec(insert);
-    expect(
-      sqlite.prepare("SELECT title, kind, extra_lines FROM recipes").all(),
-    ).toEqual(
-      Array(2).fill({ title: "Moon Toast", kind: "full", extra_lines: null }),
-    );
-    sqlite.close();
-  });
+      const sqlite = new Database(path);
+      write(sqlite, "2027-01-02");
+      const recipes = "SELECT extra_lines, last_picks FROM recipes";
+      expect(sqlite.prepare(recipes).all()).toEqual(
+        Array(2).fill({ extra_lines: null, last_picks: null }),
+      );
+      const nights = "SELECT planned_title, planned_picks FROM nights";
+      expect(sqlite.prepare(nights).all()).toEqual(
+        Array(2).fill({ planned_title: "Moon Toast", planned_picks: null }),
+      );
+      sqlite.close();
+    },
+  );
 
   it("opens with WAL and foreign keys on", () => {
     const db = openDb(join(folder, "picnic.db"));

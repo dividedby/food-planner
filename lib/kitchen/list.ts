@@ -291,9 +291,22 @@ function lineAmounts({ quantity, extra }: ParsedLine) {
 }
 
 /** What a dinner's line asks of each of its foods, when that can be said. */
-const asksOf = ({ text, exact = true }: Used, and: boolean) =>
-  // A line with two foods doesn't say how much of each.
-  exact && !and ? lineAmounts(readLine(text)) : [];
+const asksOf = ({ text, exact = true, each }: Used, and: boolean) =>
+  // A line with two foods doesn't say how much of each, and one for each person
+  // doesn't say how much in all.
+  exact && !and && !each ? lineAmounts(readLine(text)) : [];
+
+/**
+ * The same as it's listed: "2 oz each" when that's for each person, which is
+ * only words, so it's never added to a number or taken from the freezer.
+ */
+const listedOf = (used: Used, and: boolean): Part[] =>
+  used.each
+    ? asksOf({ ...used, each: false }, and).map((amount) => ({
+        // No " + ", which a List line's amount is split on when read back.
+        typed: `${writeAmount(amount).replaceAll(" + ", " and ")} each`,
+      }))
+    : asksOf(used, and);
 
 /** An Extra's amount, typed by hand. */
 function typedAmounts(typed: string | null): Part[] {
@@ -522,6 +535,7 @@ function needs(
       continue;
     }
     const asks = asksOf(used, line.and);
+    const named = listedOf(used, line.and);
 
     for (const { food, state, from: where, short } of line.foods) {
       const paid = paidFor(food);
@@ -533,10 +547,10 @@ function needs(
       const owed = rests.get(food);
       if (!frozen || !asks.length) {
         if (state === "have" || paid) had.add(food);
-        else wanted(food, asks);
+        else wanted(food, named);
         // Bought or had, the food's sentence still counts it.
         const said = unsure.get(food);
-        if (said) addTo(said.need, asks);
+        if (said) addTo(said.need, named);
         // With no amount to count, what's frozen is only named.
         if (frozen) thawFrom(thaws, from.iced(food), {});
         // The shelf says Have once the rest is bought, and what was frozen

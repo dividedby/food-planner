@@ -3,7 +3,7 @@
 // by its line's id, never by words on the line.
 
 import { isHeading, isOptional } from "../allergy/check";
-import type { RecipeBody } from "../db/schema";
+import type { NightPicks, Picks, RecipeBody } from "../db/schema";
 import { parseIngredient } from "../ingredients";
 import type { StickerId } from "../stickers";
 import { MAX, SAME_STICKER } from "./categories";
@@ -16,6 +16,7 @@ import {
   type FormState,
 } from "./form";
 import type { Asked } from "./look";
+import { MOST } from "./size";
 
 export const SIMPLE_FIELDS = ["title", "need", "extras", "sticker"] as const;
 
@@ -56,6 +57,63 @@ export function nightBody(
   return { ...body, ingredients };
 }
 
+/** A number of people that can be eating. */
+export const isEating = (value: unknown): value is number =>
+  Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MOST;
+
+/**
+ * Picks as they stand for a meal with these extras: a tick only ever points at
+ * one of them, each once and in the meal's order.
+ */
+export function cleanPicks(
+  picks: Picks | null | undefined,
+  extraLines: readonly string[] | null,
+): Picks {
+  const ticked = new Set(picks?.extras);
+  return {
+    eating: isEating(picks?.eating) ? picks.eating : null,
+    extras: (extraLines ?? []).filter((id) => ticked.has(id)),
+  };
+}
+
+type Meal = { id: number; createdAt: Date; extraLines: string[] | null };
+
+/** Whether a night's picks were made for this meal. */
+export const picksFor = (
+  stored: NightPicks | null | undefined,
+  recipe: Meal,
+): stored is NightPicks =>
+  stored?.recipe === recipe.id && stored.made === recipe.createdAt.getTime();
+
+/** A night's number and ticks for this meal, none when it has none for it. */
+export const nightPicks = (
+  stored: NightPicks | null | undefined,
+  recipe: Meal,
+) =>
+  cleanPicks(picksFor(stored, recipe) ? stored : undefined, recipe.extraLines);
+
+/**
+ * The night's own copy of a simple meal, once cooked: what was chosen, with each
+ * amount typed for one, so it reads at the number eating.
+ */
+export function eatenMeal(
+  body: RecipeBody,
+  extraLines: readonly string[] | null,
+  { eating, extras }: Picks,
+): RecipeBody {
+  const chosen = nightBody(body, extraLines, extras);
+  return {
+    ...chosen,
+    simple: true,
+    ...(eating ? { servings: eating } : { servings: 1, each: true }),
+    ingredients: chosen.ingredients.map(({ id, text }) => ({
+      id,
+      text,
+      ...(eating && { at: 1 }),
+    })),
+  };
+}
+
 /** A saved meal's two boxes. */
 export function simpleLines({
   original,
@@ -89,28 +147,44 @@ function foodsIn(text: string) {
     : undefined;
 }
 
+const sameWords = (line: string, typed: string) => line === typed;
+const sameFoods = (line: string, typed: string) => {
+  const foods = foodsIn(typed);
+  return foods !== undefined && foodsIn(line) === foods;
+};
+
 /**
- * Which saved line each typed one is: the same words first, then the same foods.
- * Any other is new. No line is given twice.
+ * Which saved line each typed one is, must-haves first and then extras, as they
+ * are typed. A line is looked for in its own box, then in the other: by the same
+ * words first, then the same foods. Any other is new. No line is given twice.
  */
-export function matchLines(texts: readonly string[], old: readonly Line[]) {
+export function matchLines(
+  { need, extras }: { need: readonly string[]; extras: readonly string[] },
+  old: readonly Line[],
+  extraLines: readonly string[] | null = [],
+) {
+  const wasExtra = new Set(extraLines);
+  const typed = [
+    ...need.map((text) => ({ text, extra: false })),
+    ...extras.map((text) => ({ text, extra: true })),
+  ];
   const unused = new Set(old);
-  const ids: (string | undefined)[] = texts.map(() => undefined);
-  const pass = (same: (line: string, typed: string) => boolean) => {
-    texts.forEach((typed, i) => {
-      if (ids[i]) return;
-      const found = [...unused].find((line) => same(line.text, typed));
-      if (!found) return;
-      unused.delete(found);
-      ids[i] = found.id;
-    });
-  };
-  pass((line, typed) => line === typed);
-  pass((line, typed) => {
-    const foods = foodsIn(typed);
-    return foods !== undefined && foodsIn(line) === foods;
-  });
-  return texts.map((text, i) => ({ ...(ids[i] && { id: ids[i] }), text }));
+  const ids: (string | undefined)[] = typed.map(() => undefined);
+  for (const own of [true, false]) {
+    for (const same of [sameWords, sameFoods]) {
+      typed.forEach(({ text, extra }, i) => {
+        if (ids[i]) return;
+        const found = [...unused].find(
+          (line) =>
+            (wasExtra.has(line.id) === extra) === own && same(line.text, text),
+        );
+        if (!found) return;
+        unused.delete(found);
+        ids[i] = found.id;
+      });
+    }
+  }
+  return typed.map(({ text }, i) => ({ ...(ids[i] && { id: ids[i] }), text }));
 }
 
 // Anywhere a line says it may be left out, the code would not buy it.

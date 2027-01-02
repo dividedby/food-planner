@@ -80,8 +80,8 @@ export function notAsPlanned(night: Night) {
 
 /** What Rate a meal asks beyond the rating and the note. */
 export const asks = (night: Night) => ({
-  // Only one of our recipes says how easy it is.
-  ease: Boolean(night?.actualMeal),
+  // Only one of our recipes says how easy it is. A simple meal says nothing.
+  ease: Boolean(night?.actualMeal && !night.actualMeal.simple),
   // Only something cooked takes time.
   took:
     night?.actualKind === "made-it" || night?.actualKind === "something-else",

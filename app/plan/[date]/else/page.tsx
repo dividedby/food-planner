@@ -57,6 +57,7 @@ export default async function SomethingElse({
             plannedId={night?.plannedRecipeId}
             action={action}
             was={was}
+            simple={(id) => `/plan/${date}/simple/${id}?made=1`}
           />
         </section>
         <form

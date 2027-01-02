@@ -106,7 +106,8 @@ export function Recorded({
         {answered ? "Change the rating" : "Rate it"}
       </PrimaryButton>
 
-      {recipe && (
+      {/* A simple meal has no changes, also once it has steps. */}
+      {recipe && !night.actualMeal!.simple && (
         <OurChanges
           recipeId={recipe.id}
           made={recipe.createdAt.getTime()}

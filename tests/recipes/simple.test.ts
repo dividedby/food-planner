@@ -38,8 +38,8 @@ describe("which line is which after an edit", () => {
     line("i2", "1 tbsp butter"),
     line("i3", "honey"),
   ];
-  const ids = (...typed: string[]) =>
-    matchLines(typed, old).map((one) => one.id);
+  const ids = (...need: string[]) =>
+    matchLines({ need, extras: [] }, old).map((one) => one.id);
 
   it("goes by the same words, then the same food", () => {
     expect(ids("honey", "3 slices bread", "1 tbsp butter")).toEqual([
@@ -52,6 +52,23 @@ describe("which line is which after an edit", () => {
   it("gives a new food a new line, and never one line twice", () => {
     expect(ids("jam", "moonroot paste")).toEqual([undefined, undefined]);
     expect(ids("1 slice bread", "2 slices bread")).toEqual([undefined, "i1"]);
+  });
+
+  it.each([
+    ["the extra", { need: [], extras: ["cheese"] }, ["i2"]],
+    ["the needed one", { need: ["cheese"], extras: [] }, ["i1"]],
+    ["both", { need: ["jam"], extras: ["jam"] }, ["i3", "i4"]],
+  ])("looks in a line's own box first: %s", (_, typed, expected) => {
+    const both = [
+      line("i1", "cheese"),
+      line("i2", "cheese"),
+      line("i3", "jam"),
+      line("i4", "jam"),
+    ];
+
+    const found = matchLines(typed, both, ["i2", "i4"]);
+
+    expect(found.map((one) => one.id)).toEqual(expected);
   });
 });
 

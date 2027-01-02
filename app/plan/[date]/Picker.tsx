@@ -41,6 +41,7 @@ export function Picker({
   plannedId,
   action,
   was,
+  simple,
 }: {
   /** The page's own address, which the search goes back to */
   page: string;
@@ -53,10 +54,10 @@ export function Picker({
   action: (data: FormData) => Promise<void>;
   /** The night's plan as the page shows it */
   was: string;
+  /** Where a simple meal's row goes, to ask how many and which extras */
+  simple: (id: number) => string;
 }) {
-  // No night takes a simple meal yet.
-  const choices = all.filter((recipe) => recipe.kind !== "simple");
-  const shown = filterRecipes(choices, { q });
+  const shown = filterRecipes(all, { q });
   return (
     <>
       <form
@@ -83,7 +84,7 @@ export function Picker({
           Clear the search
         </Link>
       )}
-      {choices.length === 0 ? (
+      {all.length === 0 ? (
         <>
           <p>No recipes yet. Add one you love.</p>
           <Link href="/recipes/new" className={list.link}>
@@ -103,12 +104,18 @@ export function Picker({
                   rows={rows}
                   gear={gear}
                   plannedId={plannedId}
+                  simple={simple}
                   toGet={group === "few"}
                 />
               </div>
             ))
           ) : (
-            <Choices rows={shown} gear={gear} plannedId={plannedId} />
+            <Choices
+              rows={shown}
+              gear={gear}
+              plannedId={plannedId}
+              simple={simple}
+            />
           )}
         </form>
       )}
@@ -116,39 +123,55 @@ export function Picker({
   );
 }
 
-/** Each recipe as a button that picks it. `toGet` adds what it's short of. */
+/**
+ * Each recipe as a button that picks it, and each simple meal as a link to its
+ * screen. `toGet` adds what it's short of.
+ */
 function Choices({
   rows,
   gear,
   plannedId,
+  simple,
   toGet,
 }: {
   rows: RecipeRow[];
   gear: ReturnType<typeof getGear>;
   plannedId?: number | null;
+  simple: (id: number) => string;
   toGet?: boolean;
 }) {
+  const row = `${list.row} ${styles.choice}`;
+  const inside = (recipe: RecipeRow) => (
+    <>
+      <MealSticker id={recipe.sticker ?? "something-else"} size={42} />
+      <span className={list.name}>
+        <b>{recipe.title}</b>
+        {recipe.kind === "simple" && <small>A simple meal</small>}
+        {recipe.id === plannedId && <small>Planned</small>}
+        <Warning recipe={recipe} />
+        {toGet && recipe.stock && <Notes notes={toGetNotes(recipe.stock)} />}
+        <Notes notes={gearNotes(gear, recipe.categories)} />
+      </span>
+    </>
+  );
   return (
     <ul className={list.list}>
       {rows.map((recipe) => (
         <li key={recipe.id}>
-          <button
-            type="submit"
-            name="recipe"
-            value={`${recipe.id} ${recipe.made}`}
-            className={`${list.row} ${styles.choice}`}
-          >
-            <MealSticker id={recipe.sticker ?? "something-else"} size={42} />
-            <span className={list.name}>
-              <b>{recipe.title}</b>
-              {recipe.id === plannedId && <small>Planned</small>}
-              <Warning recipe={recipe} />
-              {toGet && recipe.stock && (
-                <Notes notes={toGetNotes(recipe.stock)} />
-              )}
-              <Notes notes={gearNotes(gear, recipe.categories)} />
-            </span>
-          </button>
+          {recipe.kind === "simple" ? (
+            <Link href={simple(recipe.id)} className={row}>
+              {inside(recipe)}
+            </Link>
+          ) : (
+            <button
+              type="submit"
+              name="recipe"
+              value={`${recipe.id} ${recipe.made}`}
+              className={row}
+            >
+              {inside(recipe)}
+            </button>
+          )}
         </li>
       ))}
     </ul>
