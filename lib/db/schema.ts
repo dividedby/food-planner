@@ -131,6 +131,8 @@ export const recipes = sqliteTable(
     // The highest line number ever given out, so a correction never reuses one.
     lastLineId: integer("last_line_id").notNull(),
     createdAt: instant("created_at").notNull(),
+    // When Claude last looked over its wording.
+    lookedAt: instant("looked_at"),
   },
   (t) => [
     uniqueIndex("recipes_url")
@@ -288,7 +290,11 @@ export const claudeCalls = sqliteTable(
     model: text().notNull(),
     inputTokens: integer("input_tokens").notNull(),
     outputTokens: integer("output_tokens").notNull(),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    // The most the call could cost until it's settled, then what it did.
     costMicros: integer("cost_micros").notNull(),
+    settled: integer({ mode: "boolean" }).notNull().default(true),
   },
   (t) => [
     check("claude_calls_cost", sql`${t.costMicros} >= 0`),

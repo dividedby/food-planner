@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
+import { claudeStatus } from "@/lib/claude";
 import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { listSources } from "@/lib/db/recipes";
@@ -20,6 +21,7 @@ export default async function NewRecipe({
     name,
   }));
   const start = (await searchParams).from === "type" ? "typed" : "start";
+  const { on, paused, note } = claudeStatus(getDb());
 
   return (
     <>
@@ -31,6 +33,7 @@ export default async function NewRecipe({
           token={randomUUID()}
           sources={sources}
           categories={listCategories(getDb())}
+          claude={{ looks: on && !paused, note }}
         />
       </main>
       <BottomNav current="recipes" />

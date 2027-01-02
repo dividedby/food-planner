@@ -32,6 +32,7 @@ import { StickyNote } from "@/components/StickyNote";
 import { TapeLabel } from "@/components/TapeLabel";
 import { Tub } from "@/components/Tub";
 import { WhichOne } from "@/components/WhichOne";
+import { WordsToCheck } from "@/components/WordsToCheck";
 import { RATINGS } from "@/lib/rating";
 import { KitchenDemo } from "./KitchenDemo";
 import { Shelves } from "./kitchenSample";
@@ -340,6 +341,30 @@ export default function Components() {
             { id: "jalapeno", label: "Jalapeño" },
           ]}
         />
+      </Example>
+
+      <Example name="WordsToCheck">
+        {/* A form each, so the two themes' radios stay apart. */}
+        <form>
+          <WordsToCheck
+            asked={[
+              {
+                line: "2 cups moon milk",
+                picked: "",
+                question: {
+                  ask: "Which moon milk?",
+                  word: "moon milk",
+                  at: 7,
+                  choices: ["whole milk", "buttermilk"].map((words) => ({
+                    id: words,
+                    label: words,
+                    words,
+                  })),
+                },
+              },
+            ]}
+          />
+        </form>
       </Example>
 
       <Example name="NightCard">

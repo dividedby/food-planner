@@ -10,6 +10,7 @@ import { useFormStatus } from "react-dom";
 import { ChoiceRadio } from "@/components/ChoiceRadio";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StickerPicker } from "@/components/StickerPicker";
+import { WordsToCheck } from "@/components/WordsToCheck";
 import {
   FIELDS,
   MAKE_FOR,
@@ -39,7 +40,10 @@ export function NewRecipeForm({
   token,
   sources,
   categories,
+  claude = { looks: false },
 }: {
+  /** Whether Claude can look, and what to say about its spending */
+  claude?: { looks: boolean; note?: string };
   /** The screen to open on */
   start: "start" | "typed";
   /** Tells a second send of this form from a new one */
@@ -56,6 +60,7 @@ export function NewRecipeForm({
     values: {},
   });
   const attempt = useAttempt(state);
+  const note = state.note ?? claude.note;
 
   return (
     // On the check screen the browser's own checks could stop Save without a
@@ -68,13 +73,15 @@ export function NewRecipeForm({
       <input type="hidden" name="token" defaultValue={token} />
       <div key={attempt} className={styles.form}>
         {state.view === "start" ? (
-          <Start state={state} pending={pending} />
+          <Start state={state} pending={pending} note={note} />
         ) : (
           <Recipe
             state={state}
             sources={sources}
             categories={categories}
             pending={pending}
+            looks={claude.looks}
+            note={note}
           />
         )}
       </div>
@@ -82,7 +89,15 @@ export function NewRecipeForm({
   );
 }
 
-function Start({ state, pending }: { state: AddState; pending: boolean }) {
+function Start({
+  state,
+  pending,
+  note,
+}: {
+  state: AddState;
+  pending: boolean;
+  note?: string;
+}) {
   const { errors, values, existingId } = state;
   return (
     <>
@@ -115,6 +130,7 @@ function Start({ state, pending }: { state: AddState; pending: boolean }) {
         </div>
         <small id="link-help">We’ll fetch the recipe. You check it.</small>
       </div>
+      {note && <p>{note}</p>}
       <GoButton />
       {/* A button, so the link in the box comes along */}
       <button
@@ -136,14 +152,18 @@ function Recipe({
   sources,
   categories,
   pending,
+  looks,
+  note,
 }: {
   state: AddState;
   sources: Source[];
   categories: Category[];
   pending: boolean;
+  looks: boolean;
+  note?: string;
 }) {
   const { view, errors, values, existingId, read, notice, hints } = state;
-  const { titleLine } = state;
+  const { titleLine, titleAnswered, words, looked, unsaved } = state;
   const check = view === "check";
   const wrong = FIELDS.find((name) => errors[name]);
   // Just after a link is tried, the message on top takes focus instead.
@@ -166,6 +186,17 @@ function Recipe({
     <>
       {fields.area("ingredients", "Ingredients, one per line", 8)}
       {titleLine !== undefined && <TitleAgain line={titleLine} />}
+      {words && words.length > 0 && (
+        <>
+          {/* The title's question takes focus when it's up too. */}
+          {unsaved && titleLine === undefined && (
+            <Problem>
+              <p>Not saved yet. Check the words below, then save.</p>
+            </Problem>
+          )}
+          <WordsToCheck asked={words} />
+        </>
+      )}
       {fields.area("steps", "Steps, one per line", 8)}
     </>
   );
@@ -192,6 +223,19 @@ function Recipe({
         </button>
       )}
       {state.tried && <input type="hidden" name="tried" value={state.tried} />}
+      {looked?.map((line) => (
+        <input key={line} type="hidden" name="looked" value={line} />
+      ))}
+      {titleAnswered && titleLine === undefined && (
+        <>
+          <input type="hidden" name="titleLine" value={titleAnswered.line} />
+          <input
+            type="hidden"
+            name="titleAnswer"
+            value={titleAnswered.answer}
+          />
+        </>
+      )}
       {state.tooLong?.map((list) => (
         <input key={list} type="hidden" name="tooLong" value={list} />
       ))}
@@ -237,7 +281,8 @@ function Recipe({
           autoFocus={!read && wrong === "sticker"}
         />
       </div>
-      <SaveButton />
+      {note && <p>{note}</p>}
+      <SaveButton looks={looks} />
       {(check || notice || values.url) && (
         // A full load, so the form starts over.
         // eslint-disable-next-line @next/next/no-html-link-for-pages
@@ -390,11 +435,12 @@ function RetryButton() {
   );
 }
 
-function SaveButton() {
+function SaveButton({ looks }: { looks: boolean }) {
   const { pending, reading } = useSending();
+  const busy = looks ? "Checking…" : "Saving…";
   return (
     <PrimaryButton type="submit" disabled={pending}>
-      {pending && !reading ? "Saving…" : "Save recipe"}
+      {pending && !reading ? busy : "Save recipe"}
     </PrimaryButton>
   );
 }

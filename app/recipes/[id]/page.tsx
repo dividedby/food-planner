@@ -14,6 +14,8 @@ import { StateChip } from "@/components/StateChip";
 import { WhichOne } from "@/components/WhichOne";
 import { checkRecipe, isHeading } from "@/lib/allergy/check";
 import { lineNotes, summarise, type Note } from "@/lib/allergy/words";
+import { claudeStatus } from "@/lib/claude";
+import { mayBeSent } from "@/lib/recipes/look";
 import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
@@ -132,6 +134,11 @@ export default async function RecipePage({
   const was = cookable ? planWas(getDb(), now) : "";
   const change = `${href}/change${picked && `?${picked}`}`;
   const canMake = !original && canMakeOriginal(recipe, saved);
+  const claude = claudeStatus(getDb());
+  const checkable =
+    claude.on &&
+    mayBeSent({ urls: [recipe.url], source: recipe.source?.name }) &&
+    recipe.original.ingredients.some(({ text }) => !isHeading(text));
 
   const clarify = clarifyIngredient.bind(null, recipe.id);
   // What a line's question sends along with the answer.
@@ -374,6 +381,20 @@ export default async function RecipePage({
             </Link>
           </div>
         )}
+        {checkable &&
+          (claude.paused ? (
+            <p>{claude.note}</p>
+          ) : (
+            <div>
+              {!recipe.lookedAt && <p>Claude hasn’t checked this one yet.</p>}
+              <Link href={`${href}/check`} className={styles.link}>
+                {recipe.lookedAt
+                  ? "Check the wording again"
+                  : "Have Claude check the wording"}
+              </Link>
+              {claude.note && <p>{claude.note}</p>}
+            </div>
+          ))}
         <div className={styles.quiet}>
           <Link href={`${href}/edit`} className={styles.link}>
             Edit source and sticker

@@ -7,6 +7,8 @@ export default defineConfig({
     include: ["tests/**/*.test.{ts,tsx}"],
     exclude: [...configDefaults.exclude, ".claude/**"],
     maxWorkers: 2,
+    // Claude is off unless a test turns it on, whatever the shell has.
+    env: { ANTHROPIC_API_KEY: "" },
   },
   resolve: {
     alias: {

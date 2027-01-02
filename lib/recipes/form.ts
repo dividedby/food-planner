@@ -26,6 +26,7 @@ import {
   type ChangeKind,
   type Verdict,
 } from "./categories";
+import type { Asked } from "./look";
 import { MOST } from "./size";
 import { suggestSticker } from "./sticker";
 
@@ -60,6 +61,16 @@ export type AddState = FormState & {
   suggested?: StickerId;
   /** The first ingredient line, which is the title again, to be asked about */
   titleLine?: string;
+  /** That question's answer, kept while there are words still to check */
+  titleAnswered?: { line: string; answer: string };
+  /** Words to check before saving */
+  words?: Asked[];
+  /** The ingredient lines Claude has looked at, so none is sent twice */
+  looked?: string[];
+  /** A save that stopped so the words could be checked */
+  unsaved?: boolean;
+  /** What to say about Claude's spending */
+  note?: string;
 };
 
 type Source = Pick<typeof sources.$inferSelect, "kind" | "name">;

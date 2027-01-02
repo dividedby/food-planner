@@ -16,6 +16,23 @@ const eslintConfig = defineConfig([
     // Agent worktrees are linted in their own checkout.
     ".claude/worktrees/**",
   ]),
+  // Every Claude call goes through lib/claude, so the monthly limit holds.
+  {
+    ignores: ["lib/claude/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@anthropic-ai/*"],
+              message: "Call Claude through lib/claude.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Must stay last: turns off stylistic rules that conflict with Prettier.
   prettier,
 ]);
