@@ -8,6 +8,7 @@ import Night from "@/app/plan/[date]/page";
 import SomethingElse from "@/app/plan/[date]/else/page";
 import SomethingSimple from "@/app/plan/[date]/simple/page";
 import SimplePicks from "@/app/plan/[date]/simple/[id]/page";
+import { planSimple } from "@/app/plan/actions";
 import Month from "@/app/plan/month/page";
 import Week from "@/app/plan/page";
 import Change from "@/app/recipes/[id]/change/page";
@@ -254,6 +255,21 @@ describe("the number-and-extras screen", () => {
     expect(html).toContain("Check the label");
     expect(html).toContain("Plan it for ");
     expect(html).toContain("Extras you don’t tick stay off the List.");
+  });
+
+  it("sends what it takes to be saved", async () => {
+    const id = save();
+    const html = await open(SimplePicks, at(id));
+    const data = new FormData();
+    for (const [, name, value] of html.matchAll(
+      /<input type="hidden" name="(\w+)" value="([^"]*)"/g,
+    )) {
+      data.set(name, value.replaceAll("&quot;", '"'));
+    }
+
+    await expect(planSimple(DATE, "plan", data)).rejects.toMatchObject({
+      digest: expect.stringContaining(`saved=${DATE}`),
+    });
   });
 
   it("opens with the night's picks, else the last ones", async () => {

@@ -37,6 +37,7 @@ import {
   type ToLookAt,
 } from "@/lib/recipes/look";
 import { listCategories } from "@/lib/db/categories";
+import { keepDroppedTicks } from "@/lib/db/list";
 import { cookedOn } from "@/lib/db/nights";
 import type { RecipeBody } from "@/lib/db/schema";
 import {
@@ -559,6 +560,7 @@ export async function changeSimpleMeal(
   if (did !== "saved") {
     return refuse({}, did === "stale" ? MEAL_STALE : HAS_STEPS);
   }
+  keepDroppedTicks(getDb(), recipe.id);
 
   revalidateRecipe();
   redirect(`/recipes/${recipe.id}`);

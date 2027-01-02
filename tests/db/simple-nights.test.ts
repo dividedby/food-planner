@@ -193,6 +193,22 @@ describe("the List for a simple meal", () => {
   });
 });
 
+describe("a planned simple meal's kitchen marks", () => {
+  it.each([
+    [1, { group: "everything", get: [] }],
+    [4, { group: "few", get: ["chicken-thigh"] }],
+  ])("go by the number eating: %i", (eating, stock) => {
+    const frozen = { quantity: 2, unit: null, frozenOn: TODAY };
+    freezeNew(db(), { name: "chicken thighs", ...frozen }, TODAY);
+    const id = save({ need: ["1 chicken thigh"], extras: [] });
+
+    plan(id, TODAY, eating);
+
+    const row = plannedRows(db(), [nightOf(TODAY)]).get(TODAY)!;
+    expect(row.stock).toMatchObject(stock);
+  });
+});
+
 describe("a planned simple meal's warnings", () => {
   it("go by the must-haves and that night's ticks", () => {
     addFoodRule(db(), "allergy", "allergen:peanut", NOW);

@@ -3,7 +3,7 @@
 
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dropFromPlate } from "@/app/list/actions";
+import { dropFromPlate, undoDropped } from "@/app/list/actions";
 import { cookTonight, planSimple, recordMeal } from "@/app/plan/actions";
 import {
   addMealSteps,
@@ -22,12 +22,14 @@ import { getNight, planWas, recordActual, setLocked } from "@/lib/db/nights";
 import {
   deleteRecipe,
   detailsOf,
+  editSimpleMeal,
   getChanges,
   getRecipe,
   listRecipes,
   saveSimpleMeal,
   simpleWas,
 } from "@/lib/db/recipes";
+import { ourSize } from "@/lib/recipes/our-version";
 import type { SimpleState } from "@/lib/recipes/simple";
 import { today } from "@/lib/today";
 import { NOW, testDb } from "../db/helpers";
@@ -396,7 +398,9 @@ const idOf = (id: number, text: string) =>
 /** The screen's form, with the extra ticked unless `fields` says otherwise. */
 const screen = (id: number, fields: Record<string, string | string[]> = {}) =>
   form({
+    token: randomUUID(),
     recipe: button(id),
+    meal: simpleWas(recipe(id)),
     was: planWas(db(), today()),
     eating: "none",
     other: "",
@@ -545,4 +549,97 @@ describe("planning a simple meal from its screen", () => {
     expect(to).toContain("did=dropped");
     expect(getNight(db(), today())!.plannedKind).toBeNull();
   });
+});
+
+/** Someone else saves the meal with these in its two boxes. */
+const boxes = (id: number, need: string[], extras: string[]) => {
+  const meal = { title: "Toast supper", need, extras };
+  editSimpleMeal(db(), id, meal, simpleWas(recipe(id)));
+};
+const NEEDED = ["2 slices bread", "1 tbsp butter"];
+const cheeseNeeded = (id: number) => boxes(id, [...NEEDED, "cheese"], []);
+const butterExtra = (id: number) =>
+  boxes(id, ["2 slices bread"], ["cheese", "1 tbsp butter"]);
+
+describe("a meal edited while its screen is open", () => {
+  it.each([
+    ["plan", "an unticked extra that's needed now", cheeseNeeded, false],
+    ["plan", "a needed line that's an extra now", butterExtra, true],
+    ["record", "an unticked extra that's needed now", cheeseNeeded, false],
+    ["record", "a needed line that's an extra now", butterExtra, true],
+  ] as const)("saves nothing to %s, with %s", async (mode, _, change, tick) => {
+    const id = save();
+    const cheese = idOf(id, "cheese");
+    const data = screen(id, { eating: "3", extra: tick ? [cheese] : [] });
+    change(id);
+
+    const { to } = await send(data, mode);
+
+    // Back on the screen, with the number and the ticks that still fit.
+    expect(to).toContain(`simple/${id}?for=3${tick ? `&x=${cheese}` : ""}`);
+    expect(to).toContain("did=meal");
+    expect(getNight(db(), today())).toBeUndefined();
+  });
+
+  it("says so on a tap on a number too", async () => {
+    const id = save();
+    const data = screen(id, { show: "3", extra: [] });
+    cheeseNeeded(id);
+
+    expect((await send(data)).to).toContain("did=meal");
+  });
+
+  it.each(["plan", "record"] as const)(
+    "counts a %s sent again after the edit as saved",
+    async (mode) => {
+      const id = save();
+      const data = screen(id, { eating: "3" });
+      const first = await send(data, mode);
+      const meal = getNight(db(), today())!.actualMeal;
+      cheeseNeeded(id);
+
+      const again = await send(data, mode);
+
+      expect(again.to).toBe(first.to);
+      expect(getNight(db(), today())!.actualMeal).toEqual(meal);
+    },
+  );
+});
+
+it.each(["before", "after"])(
+  "never brings back a tick on Undo, with the Undo %s it's an extra again",
+  async (when) => {
+    const id = save();
+    await send(screen(id));
+    const was = planWas(db(), today());
+    const { to } = await run(dropFromPlate(today(), form({ was })));
+    const token = new URL(to!, "http://picnic").searchParams.get("undo")!;
+    const undo = () => run(undoDropped(form({ token })));
+    const move = (need: string, extras: string) =>
+      run(changeSimpleMeal(id, EMPTY, edit(id, { need, extras })));
+
+    await move([...NEEDED, "cheese"].join("\n"), "");
+    if (when === "before") await undo();
+    await move(NEEDED.join("\n"), "cheese");
+    if (when === "after") await undo();
+
+    expect(getNight(db(), today())!.plannedPicks!.extras).toEqual([]);
+  },
+);
+
+it("makes our size the number the Add steps page stated", async () => {
+  const id = save();
+  await send(screen(id, { eating: "4" }));
+  const page = form({
+    made: made(id),
+    was: simpleWas(recipe(id)),
+    size: "4",
+    steps: "Toast.",
+  });
+  // Planned again since, for more.
+  await send(screen(id, { eating: "6" }));
+
+  await run(addMealSteps(id, EMPTY, page));
+
+  expect(ourSize(getChanges(db(), id))?.servings).toBe(4);
 });

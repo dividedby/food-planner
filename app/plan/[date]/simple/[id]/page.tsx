@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -23,6 +24,7 @@ import {
 } from "@/lib/db/household";
 import { getKitchen } from "@/lib/db/kitchen";
 import { getNight, planWas } from "@/lib/db/nights";
+import { simpleWas } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
 import { lineStock, stockNotes } from "@/lib/kitchen/stock";
 import { NOT_CHANGED } from "@/lib/recipes/categories";
@@ -184,6 +186,9 @@ export default async function SimplePicks({
             value={`${recipe.id} ${recipe.createdAt.getTime()}`}
           />
           <input type="hidden" name="was" value={was} />
+          {/* The meal as shown, and what tells a second send from a new one */}
+          <input type="hidden" name="meal" value={simpleWas(recipe)} />
+          <input type="hidden" name="token" value={randomUUID()} />
           <div className={list.block}>
             <div className={list.title}>
               <MealSticker

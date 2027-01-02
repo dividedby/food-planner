@@ -34,8 +34,9 @@ import { LEVELS } from "@/lib/kitchen/items";
 import { RATINGS } from "@/lib/rating";
 import { MAX } from "@/lib/recipes/categories";
 import { visible, whole, type FormState } from "@/lib/recipes/form";
-import { getRecipe } from "@/lib/db/recipes";
+import { getRecipe, simpleWas } from "@/lib/db/recipes";
 import { isEating } from "@/lib/recipes/simple";
+import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
 import { addDays, isPlanDay } from "@/lib/week";
 import { readWas, readWasFrozen } from "../kitchen/was";
@@ -269,6 +270,9 @@ export async function cookTonight(data: FormData) {
   afterCooking(date, fresh, String(data.get("picked") ?? ""));
 }
 
+// The simple meal screens that have saved, to know one of them sent again.
+const sentScreens = sendOnce<true>();
+
 /** A number of people as a form sends it, if it is one. */
 function readEating(value: string) {
   const number = /^\d{1,2}$/.test(value) ? Number(value) : 0;
@@ -328,12 +332,29 @@ export async function planSimple(
   };
 
   const db = getDb();
+  // Nothing below waits, so no edit slips between this check and the write.
   const recipe = getRecipe(db, choice.recipeId);
   const there = recipe?.createdAt.getTime() === choice.made;
   const picks = { eating, extras };
-  // Edited since, so a tick may stand for something else now.
-  if (there && recipe.kind === "simple" && !picksFit(recipe, picks)) {
-    screen("meal");
+  const meal = String(data.get("meal"));
+  const key = sentScreens.key(data, [date, mode, choice, was, meal, picks]);
+  // Edited since it was shown, so a line may be in the other box by now.
+  if (there && (meal !== simpleWas(recipe) || !picksFit(recipe, picks))) {
+    // Unless this is sent again after it saved, and the night still has it.
+    const night = getNight(db, date);
+    const holds =
+      mode === "plan" ? night?.plannedRecipeId : night?.actualRecipeId;
+    const again =
+      show === null &&
+      !badNumber &&
+      sentScreens.get(key) &&
+      holds === choice.recipeId;
+    if (!again) {
+      if (recipe.kind !== "simple") toNight(date, "stale");
+      screen("meal");
+    }
+    if (mode === "record") afterCooking(date, false);
+    redirect(`/plan?week=${date}&saved=${date}`, RedirectType.replace);
   }
   if (badNumber) screen("number");
   if (show !== null) screen(was === planWas(db, date) ? undefined : "stale");
@@ -343,6 +364,7 @@ export async function planSimple(
     const result = changePlan(db, date, was, dinner, today());
     revalidatePlan();
     if (result === "saved") {
+      sentScreens.remember(key, true);
       redirect(`/plan?week=${date}&saved=${date}`, RedirectType.replace);
     }
     const did = result === "fixed" ? "" : `?did=${result}`;
@@ -352,7 +374,10 @@ export async function planSimple(
   const fresh = !getNight(db, date)?.actualKind;
   const result = recordNight(db, date, was, { ...choice, picks }, today());
   revalidateNights();
-  if (result === "saved") afterCooking(date, fresh);
+  if (result === "saved") {
+    sentScreens.remember(key, true);
+    afterCooking(date, fresh);
+  }
   if (result === "fixed") redirect(`/plan/${date}`, RedirectType.replace);
   toNight(date, result);
 }

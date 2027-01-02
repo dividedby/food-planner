@@ -22,7 +22,7 @@ import {
 } from "../kitchen/list";
 import { PLACES } from "../kitchen/items";
 import { ourSize } from "../recipes/our-version";
-import { nightBody, nightPicks } from "../recipes/simple";
+import { cleanPicks, nightBody, nightPicks } from "../recipes/simple";
 import { shownSize, sizedLine } from "../recipes/size";
 import { foodName } from "../kitchen/stock";
 import { today as dayOf } from "../today";
@@ -442,6 +442,25 @@ export function dropFromList(
   return { result, token: remember(db, dropped) };
 }
 
+// A night's picks with only the ticks that still point at an extra.
+const stillTicked = (picks: NightPicks, extraLines: string[] | null) => ({
+  ...picks,
+  ...cleanPicks(picks, extraLines),
+});
+
+/**
+ * After a simple meal is edited, drops from what Undo holds any tick that no
+ * longer points at an extra, as the edit does on the nights themselves.
+ */
+export function keepDroppedTicks(db: Db, recipeId: number) {
+  const recipe = requireRecipe(db, recipeId);
+  for (const one of undoStore(db).values()) {
+    if (one.kind !== "drop" || !one.picks) continue;
+    if (one.picks.recipe !== recipeId) continue;
+    one.picks = stillTicked(one.picks, recipe.extraLines);
+  }
+}
+
 /**
  * Plans a dropped dinner again and puts its List lines back, unless something
  * has happened to the night since. `late` is when it's no longer remembered.
@@ -472,8 +491,9 @@ export function undoDrop(
     if (date < today || night?.locked) return "fixed";
     planNight(tx, date, { kind: "dinner", recipeId });
     // As it was, and not what's kept for the next time.
+    const { picks } = dropped;
     tx.update(nights)
-      .set({ plannedPicks: dropped.picks })
+      .set({ plannedPicks: picks && stillTicked(picks, recipe.extraLines) })
       .where(eq(nights.date, date))
       .run();
     for (const line of lines) {
