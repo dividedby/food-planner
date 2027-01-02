@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addRecipe,
   addRecipeChange,
+  clarifyIngredient,
   fixOriginal,
   removeRecipe,
   saveDetails,
@@ -16,11 +17,12 @@ import {
   getOurVersion,
   getRecipe,
   listRecipes,
+  saveRecipe,
 } from "@/lib/db/recipes";
 import { cookedIt, getNight, planNight } from "@/lib/db/nights";
 import { fetchPage } from "@/lib/import/fetch";
 import type { AddState } from "@/lib/recipes/form";
-import { saveSeveral, saveToast, SEVERAL, testDb } from "../db/helpers";
+import { NOW, saveSeveral, saveToast, SEVERAL, testDb } from "../db/helpers";
 
 // Only works inside a request.
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -1073,5 +1075,179 @@ describe("a recipe with several categories", () => {
     expect(stored("SELECT edit FROM changes")).toBe(
       '{"op":"set","field":"category","value":"wok"}',
     );
+  });
+});
+
+describe("answering Which pepper?", () => {
+  const save = () =>
+    saveRecipe(
+      db(),
+      {
+        title: "Comet Hash",
+        original: {
+          servings: 4,
+          ingredients: [{ text: "1 moon yam" }, { text: "1 pepper" }],
+          steps: [],
+        },
+      },
+      NOW,
+    );
+  const answer = (id: number, typed: Record<string, string> = {}) =>
+    form({
+      made: made(id),
+      line: "i2",
+      was: "1 pepper",
+      choice: "black-pepper",
+      tab: "",
+      picked: "",
+      ...typed,
+    });
+  const send = async (id: number, data: FormData) => {
+    const { to } = await run(clarifyIngredient(id, data));
+    const url = new URL(to!, "https://picnic.example");
+    return {
+      path: url.pathname,
+      hash: url.hash,
+      query: Object.fromEntries(url.searchParams),
+    };
+  };
+  const original = (id: number) => recipe(id).original.ingredients[1].text;
+
+  it.each(["", "original"])(
+    "corrects the recipe and comes back to the line (tab %j)",
+    async (tab) => {
+      const id = save();
+
+      const back = await send(id, answer(id, { tab, picked: "for=2" }));
+
+      expect(original(id)).toBe("1 black pepper");
+      expect(getChanges(db(), id)).toEqual([]);
+      expect(back).toMatchObject({
+        path: `/recipes/${id}`,
+        hash: "#line-i2",
+        query: {
+          for: "2",
+          did: "clarified",
+          line: "i2",
+          word: "pepper",
+          choice: "black-pepper",
+          ...(tab && { tab }),
+        },
+      });
+    },
+  );
+
+  it("says the same to a double tap", async () => {
+    const id = save();
+    const data = answer(id);
+    await send(id, data);
+
+    expect((await send(id, data)).query.did).toBe("clarified");
+    expect(original(id)).toBe("1 black pepper");
+  });
+
+  it.each([
+    ["the line says something else now", { was: "1/2 pepper" }],
+    ["the choice isn't one of ours", { choice: "moon-pepper" }],
+    ["the line is gone", { line: "i9" }],
+  ])("saves nothing and says so when %s", async (_, typed) => {
+    const id = save();
+
+    const back = await send(id, answer(id, typed));
+
+    expect(back.query.did).toBe("unclarified");
+    expect(original(id)).toBe("1 pepper");
+  });
+
+  it("takes nothing for a recipe that took a deleted one's id", async () => {
+    const id = save();
+    const data = answer(id, { made: "1" });
+
+    expect((await send(id, data)).query.did).toBe("gone");
+    expect(original(id)).toBe("1 pepper");
+  });
+});
+
+describe("a first line that's the title", () => {
+  const LINES = "Moon stew\n1 moon pear\n2 eggs";
+  const typed = (fields: Record<string, string> = {}) => ({
+    token: "one-token",
+    title: "Moon Stew",
+    ingredients: LINES,
+    ...fields,
+  });
+  const saved = (to?: string) =>
+    recipe(Number(to!.split("/")[2])).original.ingredients.map(
+      (line) => line.text,
+    );
+
+  it.each([
+    ["typed form", TYPED],
+    ["check screen", { view: "check", errors: {}, values: {} } as AddState],
+  ])("isn't saved unasked from the %s", async (_, view) => {
+    const { state } = await run(addRecipe(view, form(typed())));
+
+    expect(state).toMatchObject({
+      titleLine: "Moon stew",
+      values: { title: "Moon Stew", ingredients: LINES },
+    });
+    expect(listRecipes(db())).toHaveLength(0);
+  });
+
+  it.each([
+    ["drop", ["1 moon pear", "2 eggs"]],
+    ["keep", ["Moon stew", "1 moon pear", "2 eggs"]],
+  ])("saves once on %s", async (titleAnswer, expected) => {
+    const answered = typed({ titleLine: "Moon stew", titleAnswer });
+
+    const first = await create(answered);
+    const again = await create(answered);
+
+    expect(saved(first.to)).toEqual(expected);
+    expect(again.to).toBe(first.to);
+    expect(listRecipes(db())).toHaveLength(1);
+  });
+
+  it("saves on the plain Save once the line no longer matches", async () => {
+    const { to } = await create(
+      typed({ ingredients: "Moon stew mix\n2 eggs", titleLine: "Moon stew" }),
+    );
+
+    expect(saved(to)).toEqual(["Moon stew mix", "2 eggs"]);
+  });
+
+  it("asks again on an answer about another line", async () => {
+    const { state } = await create(
+      typed({
+        ingredients: "moon  stew!\n2 eggs",
+        titleLine: "Moon stew",
+        titleAnswer: "drop",
+      }),
+    );
+
+    expect(state).toMatchObject({ titleLine: "moon  stew!" });
+    expect(listRecipes(db())).toHaveLength(0);
+  });
+
+  it("can leave a recipe with no ingredients", async () => {
+    const { to } = await create(
+      typed({
+        ingredients: "Moon stew",
+        titleLine: "Moon stew",
+        titleAnswer: "drop",
+      }),
+    );
+
+    expect(saved(to)).toEqual([]);
+  });
+
+  it.each([
+    ["a heading", "Moon stew:\n2 eggs"],
+    ["not the first line", "2 eggs\nMoon stew"],
+    ["only part of the title", "Moon\n2 eggs"],
+  ])("isn't asked about when it's %s", async (_, ingredients) => {
+    const { to } = await create(typed({ ingredients }));
+
+    expect(saved(to)).toEqual(ingredients.split("\n"));
   });
 });

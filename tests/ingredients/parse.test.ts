@@ -376,7 +376,6 @@ describe("lines it must not claim to know", () => {
     ["peanut, butter", ["peanut"]],
     ["vegan, butter", [null]],
     ["butter, vegan", ["butter"]],
-    ["milk, evaporated", ["milk"]],
     ["flour, sugar, and salt", ["flour"]],
     ["2 eggs plus 1 egg yolk", ["egg"]],
     ["1 cup milk plus a splash of cream", ["milk"]],
@@ -607,6 +606,114 @@ describe("everyday lines", () => {
     "1 cup reduced fat sour cream",
   ])("still does not claim to know %s", (line) => {
     expect(parseIngredient(line).recognised).toBe(false);
+  });
+});
+
+describe("everyday wordings", () => {
+  it.each([
+    ["beans in chili sauce", "chili-beans"],
+    ["1 (15 oz) can beans in chile sauce", "chili-beans"],
+    ["2 cans chili beans", "chili-beans"],
+    ["1 can diced tomatoes with green chile", "tomatoes-and-green-chiles"],
+    ["diced tomatoes and green chile", "tomatoes-and-green-chiles"],
+    ["diced tomatoes with green chilies", "tomatoes-and-green-chiles"],
+    ["1 can diced tomatoes and green chili", "tomatoes-and-green-chiles"],
+    ["1 cup shredded Monterey cheese", "monterey-jack"],
+    ["2 chili peppers", "chili-pepper"],
+    ["1 chile pepper, minced", "chili-pepper"],
+    ["1 tsp lemon pepper", "lemon-pepper-seasoning"],
+    ["lemon pepper seasoning", "lemon-pepper-seasoning"],
+    ["lemon-pepper seasoning, to taste", "lemon-pepper-seasoning"],
+    // How it's sold or made.
+    ["Mac and cheese premade", "macaroni-and-cheese"],
+    ["mac and cheese, store-bought", "macaroni-and-cheese"],
+    ["1 pie crust (ready-made)", "pie-crust"],
+    ["1 jar pesto, prepared", "pesto"],
+    ["store-bought pesto", "pesto"],
+    ["1 pre-made pie crust", "pie-crust"],
+    // The word that makes it another food comes after the name.
+    ["Paprika (smoked)", "smoked-paprika"],
+    ["1 tsp paprika, smoked", "smoked-paprika"],
+    ["1 tsp paprika (smoked), to taste", "smoked-paprika"],
+    ["1/2 cup sugar (brown)", "brown-sugar"],
+    ["1 onion, red, finely chopped", "red-onion"],
+    ["1 cup milk (coconut)", "coconut-milk"],
+    ["1 cup milk, evaporated", "evaporated-milk"],
+    ["1 tsp oregano, fresh", "fresh-oregano"],
+    ["pepper, ground", "black-pepper"],
+    ["black pepper, freshly ground", "black-pepper"],
+  ])("reads %s as %s", (line, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(ids(parsed)).toEqual([food]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it.each([
+    // Preparation that fits the food doesn't turn it into another.
+    ["2 tomatoes, diced", "tomato"],
+    ["1/2 cup butter, unsalted", "butter"],
+    ["1 lemon", "lemon"],
+    ["1 onion, chopped", "onion"],
+  ])("still reads %s as %s", (line, food) => {
+    const parsed = parseIngredient(line);
+
+    expect(ids(parsed)).toEqual([food]);
+    expect(parsed.recognised).toBe(true);
+  });
+
+  it.each([
+    // A word nothing accounts for.
+    "beans in chili sauce with pork rinds",
+    "chili beans, moon style",
+    "diced tomatoes with green chile and moonroot",
+    "Monterey moon cheese",
+    "mac and cheese premade lobster",
+    "paprika (smoked moonwood)",
+    "moon paprika, smoked",
+    "paprika, smoked, mooned",
+    "lemon pepper moon rub",
+    // Bought meat and produce may be seasoned with anything.
+    "1 premade chicken breast",
+    "chicken breast, store-bought",
+    "mashed potatoes, premade",
+    // Fresh ones, not a can.
+    "3 tomatoes, whole",
+    // Two foods, not one by another name.
+    "salt, garlic",
+    "salt, minced garlic",
+    "lemon, pepper",
+    "butter, peanut",
+    // A blend or pepper that only a shared ending would name.
+    "lemon and black pepper",
+    "lemon or black pepper",
+    "chili and black pepper",
+    "chili and black beans",
+    // Bare pepper.
+    "pepper",
+    "2 peppers",
+    "pepper, to taste",
+    "salt and peppers",
+    "pepper (red)",
+  ])("does not claim to know %s", (line) => {
+    expect(parseIngredient(line).recognised).toBe(false);
+  });
+
+  it.each([
+    ["jalapeno or chili pepper", ["jalapeno", "chili-pepper"]],
+    ["lemon and bell pepper", ["lemon", "bell-pepper"]],
+    ["bell or chili pepper", ["bell-pepper", "chili-pepper"]],
+    ["kidney or chili beans", ["kidney-beans", "chili-beans"]],
+    ["salt and lemon pepper", ["salt", "lemon-pepper-seasoning"]],
+    [
+      "cajun or lemon pepper seasoning",
+      ["cajun-seasoning", "lemon-pepper-seasoning"],
+    ],
+  ])("reads both foods in %s", (line, foods) => {
+    const parsed = parseIngredient(line);
+
+    expect(ids(parsed)).toEqual(foods);
+    expect(parsed.recognised).toBe(true);
   });
 });
 

@@ -12,8 +12,10 @@ import {
   keptNotes,
   ourSize,
   ourVersion,
+  wordedBy,
 } from "../recipes/our-version";
 import { shownSize, sizedLine } from "../recipes/size";
+import { clarified } from "../recipes/unclear";
 import { addressKey } from "../recipes/url";
 import { listCategories } from "./categories";
 import type { Db } from "./client";
@@ -346,6 +348,65 @@ export function correctOriginal(
         and(eq(nights.plannedRecipeId, recipeId), isNull(nights.actualKind)),
       )
       .run();
+    return true;
+  });
+}
+
+/**
+ * Writes the answer to a line's question, such as "Which pepper?", over the
+ * unclear word: in the recipe's own line, and in our words for it where our
+ * version has them. It's a correction, so no change is added.
+ *
+ * `shown` is the line as the page had it. If it says something else now, or
+ * there's nothing to answer, nothing is written and this returns false.
+ */
+export function clarifyLine(
+  db: Db,
+  recipeId: number,
+  answer: {
+    line: string;
+    shown: string;
+    choice: string;
+    /** Whether it was the Original that showed the line */
+    onOriginal: boolean;
+  },
+): boolean {
+  const { line, shown, choice, onOriginal } = answer;
+  const wanted = clarified(shown, choice);
+  if (wanted === undefined) return false;
+  return db.transaction((tx) => {
+    const { title, original } = requireRecipe(tx, recipeId);
+    const all = getChanges(tx, recipeId);
+    const ours = ourVersion({ title, body: original }, all).body;
+    const find = (lines: Line[]) => lines.find(({ id }) => id === line);
+    const current = find((onOriginal ? original : ours).ingredients)?.text;
+    // Already so, such as the same button tapped twice.
+    if (current === wanted) return true;
+    if (current !== shown) return false;
+
+    const written = find(original.ingredients);
+    const fixed = written && clarified(written.text, choice);
+    if (fixed !== undefined) {
+      const ingredients = original.ingredients.map((one) =>
+        one.id === line ? { ...one, text: fixed } : one,
+      );
+      correctOriginal(tx, recipeId, {
+        title,
+        original: { ...original, ingredients },
+      });
+    }
+
+    const change = find(ours.ingredients) && wordedBy(all, line);
+    const edit = change?.edit;
+    if (change && edit && "text" in edit) {
+      const text = clarified(edit.text, choice);
+      if (text !== undefined) {
+        tx.update(changes)
+          .set({ edit: { ...edit, text } })
+          .where(eq(changes.id, change.id))
+          .run();
+      }
+    }
     return true;
   });
 }

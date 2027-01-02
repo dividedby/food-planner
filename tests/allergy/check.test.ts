@@ -827,3 +827,64 @@ describe("dishes that name what is in them", () => {
     },
   );
 });
+
+describe("a bare pepper", () => {
+  it.each(["1 pepper", "2 peppers", "pepper, to taste", "onion and pepper"])(
+    "leaves %j unknown for an allergy until it's answered",
+    (line) => {
+      const before = check({ lines: [line] }, "food:bell-pepper");
+
+      expect(before.unknownLines).toEqual(["i1"]);
+      expect(draftStatus(before, true)).toBe("check");
+    },
+  );
+
+  it("is found once it says which", () => {
+    const after = check({ lines: ["1 bell pepper"] }, "food:bell-pepper");
+
+    expect(after.unknownLines).toEqual([]);
+    expect(summary(after)).toEqual(["food:bell-pepper has i1"]);
+  });
+});
+
+describe("foods and wordings added for everyday lines", () => {
+  it.each([
+    ["lemon pepper", "food:lemon"],
+    ["1 tbsp lemon pepper seasoning", "food:lemon"],
+    ["lemon pepper seasoning", "food:black-pepper"],
+    ["1 can chili beans", "food:bean"],
+    ["beans in chili sauce", "allergen:soy"],
+    ["2 chili peppers", "food:green-chile"],
+    ["1 jalapeno", "food:chili-pepper"],
+    ["paprika (smoked)", "food:smoked-paprika"],
+    ["milk (coconut)", "food:coconut"],
+    ["mac and cheese premade", "allergen:wheat"],
+    // Still found in the words, though the line now reads as another milk.
+    ["1 cup milk, evaporated", "allergen:milk"],
+    ["1 cup milk (oat)", "allergen:milk"],
+  ] as const)("finds %j for %s, as an allergy or avoided", (line, rule) => {
+    for (const rules of [allergic(rule), avoiding(rule)]) {
+      const { hits } = checkRecipe(recipe({ lines: [line] }), rules);
+      expect(hits.map((hit) => hit.rule)).toContain(rule);
+    }
+  });
+
+  it("says a chili pepper may be the jalapeño we're allergic to", () => {
+    const result = check({ lines: ["1 chili pepper"] }, "food:jalapeno");
+
+    expect(summary(result)).toEqual(["food:jalapeno maybe i1"]);
+  });
+
+  it.each([
+    "mac and cheese premade lobster",
+    "paprika (smoked moonwood)",
+    "premade chicken breast",
+    "mashed potatoes, store-bought",
+    "chili beans in moon sauce",
+    "chili and black pepper",
+  ])("keeps %j to be checked", (line) => {
+    const result = check({ lines: [line] }, "allergen:peanut");
+
+    expect(result.unknownLines).toEqual(["i1"]);
+  });
+});

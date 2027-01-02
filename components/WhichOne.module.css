@@ -1,0 +1,25 @@
+/* The whole line is the target, and it reads as something to tap */
+.ask {
+  min-height: 44px;
+  padding: 11px 0;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 6px;
+}
+
+.choices button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px dotted var(--color-rule);
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+}

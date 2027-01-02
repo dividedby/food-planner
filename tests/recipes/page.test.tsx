@@ -585,3 +585,78 @@ describe("the Recipes list beside the kitchen", () => {
     expect(await heading()).toBe("We have everything");
   });
 });
+
+describe("Which pepper?", () => {
+  const asks = (html: string) =>
+    pieces(html).filter((text) => text === "Which pepper?").length;
+  const buttons = (html: string) =>
+    [...html.matchAll(/value="([a-z-]+)" name="choice"/g)].map(
+      (match) => match[1],
+    );
+
+  it.each([{}, { tab: "original" }] as Query[])(
+    "asks under each line with a bare pepper (%o)",
+    async (query) => {
+      const id = save(2, [
+        "onion and pepper",
+        "2 peppers",
+        "1 bell pepper",
+        "For the pepper:",
+      ]);
+
+      const html = await open(id, query);
+
+      expect(asks(html)).toBe(2);
+      expect(buttons(html)).toHaveLength(5 + 3);
+    },
+  );
+
+  it("says what was done under the line, and where to fix it", async () => {
+    const id = save(2, ["1 black pepper"]);
+
+    const html = await open(id, {
+      did: "clarified",
+      line: "i1",
+      word: "pepper",
+      choice: "black-pepper",
+      at: "1",
+    });
+
+    expect(html).toContain("“pepper” is now “black pepper” in the recipe.");
+    expect(html).toContain(`href="/recipes/${id}/fix"`);
+    expect(html).toContain('id="line-i1"');
+  });
+
+  it.each<[string, Query]>([
+    ["the line doesn't say it", { line: "i2", choice: "black-pepper" }],
+    ["the choice isn't ours", { line: "i1", choice: "moon" }],
+  ])("claims nothing when %s", async (_, query) => {
+    const id = save(2, ["1 black pepper", "1 moon yam"]);
+
+    const html = await open(id, { did: "clarified", word: "pepper", ...query });
+
+    expect(html).not.toContain("is now");
+  });
+
+  it.each<[string, Query, string]>([
+    [
+      "the line changed",
+      { did: "unclarified", line: "i1" },
+      "This line has changed since the page was opened, so nothing was saved.",
+    ],
+    [
+      "the line is gone",
+      { did: "unclarified", line: "i9" },
+      "This line has changed since the page was opened, so nothing was saved.",
+    ],
+    [
+      "the recipe was deleted",
+      { did: "gone" },
+      "Someone deleted that recipe, so nothing was saved.",
+    ],
+  ])("says so when %s", async (_, query, said) => {
+    const id = save(2, ["1 pepper"]);
+
+    expect(pieces(await open(id, query))).toContain(said);
+  });
+});

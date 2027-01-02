@@ -287,7 +287,7 @@ textarea.input {
   border-bottom: 1.5px dotted var(--color-line);
 }
 
-.line > span:last-child {
+.line > div:last-child {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);

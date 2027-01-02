@@ -31,6 +31,7 @@ import { StateChip } from "@/components/StateChip";
 import { StickyNote } from "@/components/StickyNote";
 import { TapeLabel } from "@/components/TapeLabel";
 import { Tub } from "@/components/Tub";
+import { WhichOne } from "@/components/WhichOne";
 import { RATINGS } from "@/lib/rating";
 import { KitchenDemo } from "./KitchenDemo";
 import { Shelves } from "./kitchenSample";
@@ -325,6 +326,20 @@ export default function Components() {
           <span>Cilantro</span>
           <StateChip state="have" />
         </RuledRow>
+      </Example>
+
+      <Example name="WhichOne">
+        <RuledRow>
+          <span>2 peppers</span>
+        </RuledRow>
+        <WhichOne
+          ask="Which pepper?"
+          choices={[
+            { id: "bell-pepper", label: "Bell pepper" },
+            { id: "chili-pepper", label: "Chili pepper" },
+            { id: "jalapeno", label: "Jalapeño" },
+          ]}
+        />
       </Example>
 
       <Example name="NightCard">
