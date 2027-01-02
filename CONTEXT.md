@@ -11,7 +11,9 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 
 ## Recipes
 
-- **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version.
+- **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version. A simple meal is a recipe too, with one version only.
+- **Simple meal**: a dinner that needs no recipe: a name, what you need, its extras and a sticker, with amounts for one person. No steps, times, source or category. "Edit this meal" changes it directly, and **Add steps** turns it into a recipe, with no way back.
+- **Extra, of a simple meal**: a food it can go without, picked when wanted. Not the List's Extras.
 - **Original**: the recipe as its source has it. Only a Correction changes it, or Make this the original.
 - **Correction**: a fix to an import mistake, or a clarification of what a line means, such as which pepper, made in the Original. It isn't a Change.
 - **Check the wording**: Claude looks at a recipe's ingredient lines and suggests clearer words for the vague ones. Code checks each suggestion, and nothing is written until we pick it. What's picked is a Correction. One run is a **look**. A **broad name**, such as "oil" or "broth", covers kinds with different things in them, so naming the kind can clear a "may have".

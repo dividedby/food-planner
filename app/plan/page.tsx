@@ -188,7 +188,11 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
             heading={howDidHeading(now, now)}
             action={recordMeal.bind(null, now)}
             was={planWas(db, now)}
-            made={tonight && `${tonight.id} ${tonight.made}`}
+            made={
+              tonight && tonight.kind !== "simple"
+                ? `${tonight.id} ${tonight.made}`
+                : undefined
+            }
             elseHref={`/plan/${now}/else`}
           />
         )}

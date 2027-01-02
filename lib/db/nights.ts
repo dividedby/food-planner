@@ -49,6 +49,21 @@ function refuseFixed(night: Night) {
   refuseRecorded(night);
 }
 
+// A night can't take a simple meal yet: nothing asks how many are eating, or
+// which extras.
+type Recipe = ReturnType<typeof getRecipe>;
+const isSimple = (recipe: Recipe) => recipe?.kind === "simple";
+
+function refuseSimple(recipe: Recipe) {
+  if (isSimple(recipe)) {
+    throw new Error(`${recipe!.id} is a simple meal, which no night takes yet`);
+  }
+}
+
+/** Whether the recipe a button named is still there for a night to take. */
+const canHold = (recipe: Recipe, made: number) =>
+  recipe?.createdAt.getTime() === made && !isSimple(recipe);
+
 // A night's plan as another night takes it on, under the recipe's title now.
 function planOf(db: Db, night: Night) {
   const { plannedKind, plannedRecipeId } = night;
@@ -97,6 +112,7 @@ export function planNight(db: Db, date: string, plan: Plan) {
   db.transaction((tx) => {
     const night = ensureNight(tx, date);
     refuseFixed(night);
+    if (plan.kind === "dinner") refuseSimple(getRecipe(tx, plan.recipeId));
     const sameDinner =
       plan.kind === "dinner" && plan.recipeId === night.plannedRecipeId;
     if (night.plannedKind === "dinner" && !sameDinner) deleteLines(tx, date);
@@ -189,7 +205,7 @@ export function changePlan(
     const night = getNight(tx, date);
     const there =
       choice.kind !== "dinner" ||
-      getRecipe(tx, choice.recipeId)?.createdAt.getTime() === choice.made;
+      canHold(getRecipe(tx, choice.recipeId), choice.made);
     const already =
       (night?.plannedKind ?? null) === choice.kind &&
       (choice.kind !== "dinner" ||
@@ -262,6 +278,7 @@ export function cookedIt(db: Db, date: string, recipeId: number) {
     const night = ensureNight(tx, date);
     refuseRecorded(night);
     const recipe = requireRecipe(tx, recipeId);
+    refuseSimple(recipe);
     const eaten = applyChanges(
       { title: recipe.title, body: recipe.original },
       eatenChanges(tx, recipeId, date),
@@ -359,7 +376,7 @@ export function recordNight(
     const night = getNight(tx, date);
     const there =
       choice.kind !== "recipe" ||
-      getRecipe(tx, choice.recipeId)?.createdAt.getTime() === choice.made;
+      canHold(getRecipe(tx, choice.recipeId), choice.made);
     if (night?.actualKind) {
       const same =
         choice.kind === "recipe"

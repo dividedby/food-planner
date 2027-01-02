@@ -440,7 +440,11 @@ export function undoDrop(
     ) {
       return "saved";
     }
-    if (getRecipe(tx, recipeId)?.createdAt.getTime() !== made) return "gone";
+    const recipe = getRecipe(tx, recipeId);
+    // No night takes a simple meal yet.
+    if (recipe?.createdAt.getTime() !== made || recipe.kind === "simple") {
+      return "gone";
+    }
     if (dropped.undone || night?.plannedKind || night?.actualKind) {
       return "taken";
     }

@@ -54,7 +54,9 @@ export function Picker({
   /** The night's plan as the page shows it */
   was: string;
 }) {
-  const shown = filterRecipes(all, { q });
+  // No night takes a simple meal yet.
+  const choices = all.filter((recipe) => recipe.kind !== "simple");
+  const shown = filterRecipes(choices, { q });
   return (
     <>
       <form
@@ -81,7 +83,7 @@ export function Picker({
           Clear the search
         </Link>
       )}
-      {all.length === 0 ? (
+      {choices.length === 0 ? (
         <>
           <p>No recipes yet. Add one you love.</p>
           <Link href="/recipes/new" className={list.link}>

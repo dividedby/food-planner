@@ -34,7 +34,9 @@ export default async function Delete({
           className={styles.form}
         >
           <input type="hidden" name="made" value={recipe.createdAt.getTime()} />
-          <PrimaryButton type="submit">Delete recipe</PrimaryButton>
+          <PrimaryButton type="submit">
+            {recipe.kind === "simple" ? "Delete meal" : "Delete recipe"}
+          </PrimaryButton>
         </form>
         <Link href={`/recipes/${recipe.id}`} className={styles.link}>
           No, go back

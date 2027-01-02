@@ -193,7 +193,12 @@ export default async function Night({
             heading={howDidHeading(date, now)}
             action={recordMeal.bind(null, date)}
             was={was}
-            made={planned && `${planned.id} ${planned.made}`}
+            // Only an older release could have planned a simple meal.
+            made={
+              planned && planned.kind !== "simple"
+                ? `${planned.id} ${planned.made}`
+                : undefined
+            }
             elseHref={`/plan/${date}/else`}
           />
         )}
