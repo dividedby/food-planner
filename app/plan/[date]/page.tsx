@@ -150,7 +150,7 @@ export default async function Night({
             recipe: planned,
             to: query.to,
             today: now,
-          }) ?? kitchenWords(query.kitchen, query.kept)}
+          }) ?? kitchenWords(query.kitchen, query.kept, query.unchecked)}
         </Done>
 
         {recorded ? (

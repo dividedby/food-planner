@@ -256,12 +256,9 @@ export function leftOut(db: Db, date: string): number[] {
     .map((one) => one.id);
 }
 
-/**
- * "Cooked it": keeps this night's own copy of the meal. The plan stays. Returns
- * the changes noted for the night that no longer fit.
- */
+/** "Cooked it": keeps this night's own copy of the meal. The plan stays. */
 export function cookedIt(db: Db, date: string, recipeId: number) {
-  return db.transaction((tx) => {
+  db.transaction((tx) => {
     const night = ensureNight(tx, date);
     refuseRecorded(night);
     const recipe = requireRecipe(tx, recipeId);
@@ -278,7 +275,6 @@ export function cookedIt(db: Db, date: string, recipeId: number) {
       actualSticker: recipe.sticker,
       actualMeal: eaten.body,
     });
-    return leftOut(tx, date);
   });
 }
 

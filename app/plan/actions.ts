@@ -219,7 +219,8 @@ function afterCooking(date: string, fresh: boolean, picked = ""): never {
   if (fresh) offerLeft(db, night);
   const asked = Object.fromEntries(new URLSearchParams(picked));
   const left = getLeft(db, date, asked, today());
-  const out = leftOut(db, date).join(",");
+  // Only as the night is recorded: a change noted since is in its meal.
+  const out = fresh ? leftOut(db, date).join(",") : "";
   const said = out && `out=${out}`;
   if (left?.rows.length && offering(db, night)) {
     const query = ["new=1", left.picked, said].filter(Boolean).join("&");
@@ -297,11 +298,11 @@ export async function saveWhatsLeft(date: string, data: FormData) {
   if (!left || data.get("record") !== recordedWas(left.night)) {
     toNight(date, "stale");
   }
-  const { saved, kept } = saveLeft(
+  const { saved, kept, unchecked } = saveLeft(
     db,
     left.night,
     answers,
-    { lines: left.lines, guessed: data.get("guess") === "1" },
+    { guessed: data.get("guess") === "1" },
     today(),
   );
   revalidateNights();
@@ -309,6 +310,7 @@ export async function saveWhatsLeft(date: string, data: FormData) {
 
   const said = new URLSearchParams(saved ? { kitchen: "updated" } : {});
   for (const name of kept) said.append("kept", name);
+  for (const name of unchecked) said.append("unchecked", name);
   // On the way from recording the night, Rate a meal is next.
   if (data.get("new") === "1") {
     const query = said.size ? `?${said}` : "";

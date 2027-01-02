@@ -44,7 +44,7 @@ export default async function Rate({
   // What the way here has to say.
   const query = await searchParams;
   const news = [
-    kitchenWords(query.kitchen, query.kept),
+    kitchenWords(query.kitchen, query.kept, query.unchecked),
     leftOutWords(query.out, nightChanges(getDb(), night)),
   ]
     .filter(Boolean)

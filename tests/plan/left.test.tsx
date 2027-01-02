@@ -12,6 +12,7 @@ import { addRecipeChange, setChangeVerdict } from "@/app/recipes/actions";
 import Change from "@/app/recipes/[id]/change/page";
 import RecipePage from "@/app/recipes/[id]/page";
 import {
+  changeFrozen,
   changeItem,
   freezeNew,
   listFrozen,
@@ -475,8 +476,78 @@ describe("What’s left", () => {
 
     const to = await send(answer(await left(), "Chicken thighs", amount));
 
-    expect(to).toBe(`/plan/${TODAY}/rate?kept=Chicken+thighs`);
+    expect(to).toBe(`/plan/${TODAY}/rate?unchecked=Chicken+thighs`);
     expect(thighs()).toEqual([4]);
+  });
+
+  const freeze = (name: string, quantity: number, unit: string) =>
+    freezeNew(db(), { name, quantity, unit, frozenOn: "2027-01-01" }, TODAY);
+  const addOil = (level: Level) => {
+    stockItem(db(), { place: "pantry", name: "Olive oil" }, TODAY);
+    setLevel(listItems(db(), "pantry")[0], level);
+  };
+  const butter = () =>
+    listFrozen(db()).find((row) => row.name === "Butter")!.quantity;
+  /** A meal that had frozen butter where a staple would also have done. */
+  const cookWithButter = async () => {
+    freeze("Butter", 2, "lb");
+    await cooked(save("Comet Stew", ["8 oz butter or olive oil"]));
+    return formOf(await left());
+  };
+
+  it.each([
+    ["low", () => addOil("low")],
+    ["out", () => addOil("out")],
+    ["in the freezer", () => freeze("Olive oil", 1, "cup")],
+  ])("saves the guess with the other choice, a staple, %s", async (_, oil) => {
+    oil();
+    const data = await cookWithButter();
+
+    expect(await send(data)).toBe(`/plan/${TODAY}/rate?kitchen=updated`);
+    expect(butter()).toBe(1.5);
+  });
+
+  it.each<[Level, Level]>([
+    ["low", "have"],
+    ["low", "out"],
+  ])("saves the guess when a staple goes %s to %s", async (was, now) => {
+    addOil(was);
+    const data = await cookWithButter();
+    setLevel(listItems(db(), "pantry")[0], now);
+
+    expect(await send(data)).toBe(`/plan/${TODAY}/rate?kitchen=updated`);
+    expect(butter()).toBe(1.5);
+  });
+
+  it("names a freezing changed since, and saves the rest", async () => {
+    await cook(["1 cup milk", "2 chicken thighs"]);
+    const data = formOf(await left());
+    const [row] = listFrozen(db());
+    changeFrozen(db(), row.id, row, { ...row, quantity: 3 }, TODAY);
+
+    expect(await send(data)).toBe(
+      `/plan/${TODAY}/rate?kitchen=updated&kept=Chicken+thighs`,
+    );
+    expect([milk().level, thighs()]).toEqual(["low", [3]]);
+  });
+
+  it("can't check a guess shown before a restart", async () => {
+    await cook(["1 cup milk", "2 chicken thighs"]);
+    const data = formOf(await left());
+    Object.assign(globalThis, { picnicSaved: undefined });
+
+    const to = await send(data);
+
+    expect(to).toBe(
+      `/plan/${TODAY}/rate?kitchen=updated&unchecked=Chicken+thighs`,
+    );
+    expect([milk().level, thighs()]).toEqual(["low", [4]]);
+    expect(text(await rate(TODAY, query(to)))).toContain(
+      "Chicken thighs couldn’t be checked, so they were left as they are.",
+    );
+    expect(text(await night(TODAY, { unchecked: "Milk" }))).toContain(
+      "Milk couldn’t be checked, so it was left as it is.",
+    );
   });
 
   it("takes a freezing out, and one tap twice is fine", async () => {
@@ -682,6 +753,20 @@ describe("what did we change?", () => {
       "Left out, because the recipe changed since: Swapped an ingredient for “1 cup cream”.",
     );
     expect(words).not.toContain("water");
+  });
+
+  it("names nothing left out when the night was already recorded", async () => {
+    const id = save("Comet Stew");
+    planNight(db(), TODAY, { kind: "dinner", recipeId: id });
+    const data = { was: planWas(db(), TODAY), made: button(id) };
+    await sentTo(recordMeal(TODAY, form(data)));
+    await sentTo(change(id, swap));
+    drop(id);
+
+    expect(await sentTo(recordMeal(TODAY, form(data)))).toBe(
+      `/plan/${TODAY}/rate`,
+    );
+    expect(meal()[0]).toBe("1 cup cream");
   });
 
   it("names what was left out on What’s left", async () => {

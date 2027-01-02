@@ -13,7 +13,7 @@ import { LeftRow } from "@/components/LeftRow";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { capital } from "@/lib/allergy/choices";
 import { getDb } from "@/lib/db/client";
-import { getLeft, offering } from "@/lib/db/left";
+import { getLeft, offering, showGuesses } from "@/lib/db/left";
 import { recordedWas } from "@/lib/db/nights";
 import { nightChanges } from "@/lib/db/recipes";
 import { showAmount } from "@/lib/kitchen/freezer";
@@ -53,6 +53,7 @@ export default async function Left({
   // Guessed on the way here only, and not once something's been saved, so a
   // second save can't take the same food twice.
   const guessing = flow && offering(db, left.night);
+  if (guessing) showGuesses(db, left.night, left.rows);
   const rows = guessing ? left.rows : left.rows.map(asItIs);
   const guessed = rows.filter(changes);
   const rest = rows.filter((row) => !changes(row));

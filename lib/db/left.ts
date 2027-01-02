@@ -1,7 +1,7 @@
 // "What’s left?": the kitchen rows a recorded meal used, and saving what we say
 // of them.
 
-import { whatsLeft, type Used } from "../kitchen/left";
+import { whatsLeft, type LeftRow, type Used } from "../kitchen/left";
 import { PLACES, type Level } from "../kitchen/items";
 import { ourSize } from "../recipes/our-version";
 import { readSize, shownSize, sizedLine, sizeQuery } from "../recipes/size";
@@ -53,20 +53,23 @@ export function getLeft(
     listFrozen(db),
     today,
   );
-  return { night, lines, rows, picked: sizeQuery(asked) };
+  return { night, rows, picked: sizeQuery(asked) };
 }
 
-// Suggestions are made once for a night and the recipe cooked, and this is what
-// has been saved since. Memory is enough, as there is only ever one app
-// container (ADR 0004): after a restart nothing more is suggested. On
+// For a night and the recipe cooked: the amounts left that a page has shown, and
+// the rows saved since. Once anything is saved no more is suggested, also when
+// the night is undone and recorded again. Memory is enough, as there is only
+// ever one app container (ADR 0004). A restart forgets both: an amount shown
+// before it is refused, and a night recorded after it is suggested afresh. On
 // globalThis so a page and an action are sure to share it.
+type Offer = { shown: Set<string>; saved: Set<string> };
 const cache = globalThis as typeof globalThis & {
-  picnicSaved?: WeakMap<Db, Map<string, Set<string>>>;
+  picnicSaved?: WeakMap<Db, Map<string, Offer>>;
 };
 
 function savedFor(db: Db) {
   const all = (cache.picnicSaved ??= new WeakMap());
-  const mine = all.get(db) ?? new Map<string, Set<string>>();
+  const mine = all.get(db) ?? new Map<string, Offer>();
   all.set(db, mine);
   return mine;
 }
@@ -74,16 +77,39 @@ function savedFor(db: Db) {
 // Undone and recorded again with the same recipe, it's still the same food.
 const nightKey = (night: Night) => `${night.date} ${night.actualRecipeId}`;
 
+function offerFor(db: Db, night: Night) {
+  const offers = savedFor(db);
+  const key = nightKey(night);
+  const offer = offers.get(key) ?? { shown: new Set(), saved: new Set() };
+  offers.set(key, offer);
+  return offer;
+}
+
 /** Call when a night has just been recorded. */
 export function offerLeft(db: Db, night: Night) {
-  const saved = savedFor(db);
-  const key = nightKey(night);
-  if (!saved.has(key)) saved.set(key, new Set());
+  offerFor(db, night);
 }
 
 /** Whether the guesses are still to be made: nothing's been saved. */
 export const offering = (db: Db, night: Night) =>
-  savedFor(db).get(nightKey(night))?.size === 0;
+  savedFor(db).get(nightKey(night))?.saved.size === 0;
+
+// An amount left, with the freezing as it was when shown.
+const amountLeft = (
+  id: number,
+  { name, quantity, unit, frozenOn }: WasFrozen,
+  left: number,
+) => JSON.stringify([id, name, quantity, unit, frozenOn, left]);
+
+/** Call with the guesses a page shows, so that saving can check them. */
+export function showGuesses(db: Db, night: Night, rows: LeftRow[]) {
+  const { shown } = offerFor(db, night);
+  for (const row of rows) {
+    if (row.place === "freezer" && typeof row.guess === "number") {
+      shown.add(amountLeft(row.item.id, row.item, row.guess));
+    }
+  }
+}
 
 /** One row's answer. A number is how much of a freezing is left. */
 export type LeftAnswer = { id: number } & (
@@ -127,34 +153,25 @@ function write(db: Db, answer: LeftAnswer, today: string) {
 }
 
 /**
- * Saves the rows that changed, and names the ones changed or removed since,
- * which are left alone. With `guessed`, the form showed our guesses: an amount
- * left has to be the one worked out again from what it showed, and a row saved
- * from this night before is never taken from again.
+ * Saves the rows that changed, and names the ones left alone: `kept` changed or
+ * were removed since, and `unchecked` have an amount left we've no record of
+ * showing. With `guessed`, the form showed our guesses, which is the only way to
+ * send an amount, and a row saved from this night before is never taken from
+ * again.
  */
 export function saveLeft(
   db: Db,
   night: Night,
   answers: LeftAnswer[],
-  { lines, guessed }: { lines: Used[]; guessed: boolean },
+  { guessed }: { guessed: boolean },
   today: string,
 ) {
-  const key = nightKey(night);
-  const before = savedFor(db).get(key);
-  // What's left of each freezing, going by what the form showed.
-  const guesses = new Map(
-    whatsLeft(
-      guessed ? lines : [],
-      answers.flatMap((one) =>
-        isFrozen(one) ? [] : [{ ...one.was, id: one.id }],
-      ),
-      answers.filter(isFrozen).map((one) => ({ ...one.frozen, id: one.id })),
-      today,
-    ).map((row) => [row.item.id, row.guess]),
-  );
+  const offer = savedFor(db).get(nightKey(night));
+  const before = offer?.saved;
 
   const wrote: string[] = [];
   const kept: string[] = [];
+  const unchecked: string[] = [];
   db.transaction((tx) => {
     for (const answer of answers) {
       const unchanged = isFrozen(answer)
@@ -164,13 +181,20 @@ export function saveLeft(
       const { name } = isFrozen(answer) ? answer.frozen : answer.was;
       const row = `${answer.id} ${name}`;
       const again = before?.has(row);
-      const wrong =
+      if (
         isFrozen(answer) &&
         typeof answer.left === "number" &&
-        guesses.get(answer.id) !== answer.left;
+        !(
+          guessed &&
+          offer?.shown.has(amountLeft(answer.id, answer.frozen, answer.left))
+        )
+      ) {
+        unchecked.push(name);
+        continue;
+      }
 
-      let saved = !wrong;
-      if (saved && !(again && already(tx, answer))) {
+      let saved = true;
+      if (!(again && already(tx, answer))) {
         saved = !(again && guessed) && write(tx, answer, today) === "saved";
       }
       if (saved) wrote.push(row);
@@ -179,7 +203,8 @@ export function saveLeft(
   });
 
   if (wrote.length) {
-    savedFor(db).set(key, new Set([...(before ?? []), ...wrote]));
+    const { saved } = offerFor(db, night);
+    for (const row of wrote) saved.add(row);
   }
-  return { saved: wrote.length, kept };
+  return { saved: wrote.length, kept, unchecked };
 }

@@ -225,25 +225,30 @@ function refusedWords(did: string | string[] | undefined) {
 type Param = string | string[] | undefined;
 
 /**
- * What saving What’s left came to, from the address. Only foods Picnic knows are
- * named, as every row it asks about is one.
+ * "Milk changed since, so it was left as it is.", or nothing. Only foods Picnic
+ * knows are named, as every row it asks about is one.
  */
-export function kitchenWords(done: Param, kept: Param) {
+function leftAlone(sent: Param, why: string) {
   const names = [
     ...new Set(
-      [kept ?? []]
+      [sent ?? []]
         .flat()
         .filter((name) => matchFood(name))
         .map(capital),
     ),
   ];
-  const many = names.length > 1 || /s$/i.test(names[0] ?? "");
+  if (!names.length) return "";
+  const many = names.length > 1 || /s$/i.test(names[0]);
+  const left = many ? "they were left as they are" : "it was left as it is";
+  return `${new Intl.ListFormat("en").format(names)} ${why}, so ${left}.`;
+}
+
+/** What saving What’s left came to, from the address. */
+export function kitchenWords(done: Param, kept: Param, unchecked: Param) {
   return [
     done === "updated" && "Kitchen updated.",
-    names.length > 0 &&
-      `${new Intl.ListFormat("en").format(names)} changed since, so ${
-        many ? "they were left as they are" : "it was left as it is"
-      }.`,
+    leftAlone(kept, "changed since"),
+    leftAlone(unchecked, "couldn’t be checked"),
   ]
     .filter(Boolean)
     .join(" ");
