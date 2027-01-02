@@ -185,7 +185,7 @@ describe("New recipe", () => {
     await create({
       ...stew,
       ...answer(""),
-      looked: ["2 cups moon milk", "Moon stew"],
+      looked: ["2 cups moon milk"],
       titleLine: "Moon stew",
       titleAnswer: "drop",
     });
@@ -194,16 +194,20 @@ describe("New recipe", () => {
     expect(api).toHaveBeenCalledTimes(1);
   });
 
-  it("isn't marked checked when the title's line is kept, as it wasn't sent", async () => {
+  it("sends a kept title line on the next save, then calls it checked", async () => {
+    const stew = { ...STEW, ingredients: "Moon stew\n2 cups moon milk" };
+
+    const first = await create(stew);
+    expect(first.state!.looked).toEqual(["2 cups moon milk"]);
     await create({
-      ...STEW,
-      ingredients: "Moon stew\n2 cups moon milk",
-      looked: ["2 cups moon milk", "Moon stew"],
+      ...stew,
+      looked: first.state!.looked!,
       titleLine: "Moon stew",
       titleAnswer: "keep",
     });
 
-    expect(saved()[0].lookedAt).toBeNull();
+    expect(sent().ingredients).toEqual([{ line: 1, text: "Moon stew" }]);
+    expect(saved()[0].lookedAt).not.toBeNull();
   });
 
   it("asks which pepper in the same list", async () => {

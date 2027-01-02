@@ -2,8 +2,15 @@
 // throws away anything it can't stand behind, and words every question. Nothing
 // here writes a recipe. Server only.
 
+import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
-import { checkRecipe, isHeading, type Hit } from "../allergy/check";
+import {
+  checkRecipe,
+  isHeading,
+  shortNamesOn,
+  type Hit,
+} from "../allergy/check";
+import { screen } from "../allergy/screen";
 import { ALLERGENS, GROUPS } from "../allergy/tags";
 import { askClaude, type Why } from "../claude";
 import { LOOK_SCHEMA, LOOK_SYSTEM } from "../claude/look-prompt";
@@ -36,6 +43,9 @@ export type Dropped = {
 const MOST_WORDINGS = 5;
 const LONGEST_WORDING = 60;
 const MOST_ASKED = MAX.ingredients.lines;
+// A person won't answer more, and each line costs work to check.
+const MOST_QUESTIONS = 20;
+const TOO_MANY = `only ${MOST_QUESTIONS} lines to a look`;
 const MOST_STEPS = 6000;
 
 // Where a recipe says it's from, in the forms and on a saved one. The title
@@ -43,17 +53,19 @@ const MOST_STEPS = 6000;
 const ADDRESS_FIELDS = ["url", "link", "tried"];
 const NAME_FIELDS = ["sourceName", "bookName", "personName", "sourceDetail"];
 // Anywhere in an address, as in an archive's copy of a page.
-const DELISH_ADDRESS = /(?<![a-z0-9-])delish\.com(?![a-z0-9-]|\.[a-z0-9])/i;
+// Google Translate's copy of a page puts "-" for "." in the host.
+const DELISH_ADDRESS =
+  /(?<![a-z0-9-])delish\.com(?![a-z0-9-]|\.[a-z0-9])|(?<![a-z0-9])delish-com\.translate\.goog/i;
 const DELISH_NAME = /\bdelish\b/i;
 
-/** An address may carry another one, spelled with %2F and the like. */
-function spelledOut(address: string) {
-  try {
-    return decodeURIComponent(address);
-  } catch {
-    return address;
-  }
-}
+/**
+ * An address may carry another one, spelled with %2F and the like. One at a
+ * time, so a broken "%" elsewhere doesn't keep the rest from being read.
+ */
+const spelledOut = (address: string) =>
+  address.replace(/%([0-9a-f]{2})/gi, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
 
 function delishAddress(address: string) {
   const link = findLink(address);
@@ -101,11 +113,12 @@ const EVERY_RULE = {
 };
 
 type Recipe = Parameters<typeof checkRecipe>[0];
-const recipeOf = (lines: string[], title = "", steps: string[] = []) => ({
-  title,
+/** One line, with names standing where steps would. */
+const recipeOf = (line?: string, names: Iterable<string> = []): Recipe => ({
+  title: "",
   body: {
-    ingredients: lines.map((text, i) => ({ id: `i${i + 1}`, text })),
-    steps: steps.map((text, i) => ({ id: `s${i + 1}`, text })),
+    ingredients: line === undefined ? [] : [{ id: "i1", text: line }],
+    steps: [...names].map((name) => ({ id: name, text: name })),
   },
 });
 const hitsOn = (recipe: Recipe) => checkRecipe(recipe, EVERY_RULE).hits;
@@ -118,6 +131,22 @@ const softening = (hit: Hit) =>
     Object.entries(hit).filter(([name]) => !PLACE.includes(name)),
   );
 
+const ruleOf = ({ kind, rule }: Hit) => `${kind} ${rule}`;
+const placed = (hit: Hit) => `${ruleOf(hit)} ${hit.where.id}`;
+
+// A "maybe" for one food, such as red onion on "onion", is what a clarification
+// settles, so it's never compared. A made product gives one for every food.
+const settles = (hit: Hit) =>
+  hit.rule.startsWith("food:") && hit.level === "maybe";
+
+/** The rules these hits are about, so no others are looked for. */
+function rulesIn(hits: Hit[]) {
+  const of = (kind: Hit["kind"]) => [
+    ...new Set(hits.filter((hit) => hit.kind === kind).map((hit) => hit.rule)),
+  ];
+  return { allergies: of("allergy"), avoid: of("avoid") };
+}
+
 /** Whether the new warning says at least as much as the old one did. */
 function asStrong(now: Hit, was: Hit) {
   const soft = softening(now);
@@ -127,58 +156,104 @@ function asStrong(now: Hit, was: Hit) {
   );
 }
 
-/** Whether any of these warnings is weaker, or gone, on `after`. */
-function weakens(before: Hit[], after: Recipe) {
-  // Only what was there can get weaker, so only that is looked for.
-  const rules = (kind: Hit["kind"]) => [
-    ...new Set(
-      before.filter((hit) => hit.kind === kind).map((hit) => hit.rule),
-    ),
-  ];
-  const { hits } = checkRecipe(after, {
-    allergies: rules("allergy"),
-    avoid: rules("avoid"),
+/** Whether any warning the line gave by itself is weaker, or gone, on `after`. */
+function weakens(before: Hit[], after: string) {
+  // Only what was there can get weaker.
+  const { hits } = checkRecipe(recipeOf(after), rulesIn(before));
+  return before.some(
+    (was) =>
+      !settles(was) &&
+      !hits.some((now) => ruleOf(now) === ruleOf(was) && asStrong(now, was)),
+  );
+}
+
+/**
+ * What an ingredient line leaves of the warnings from the title and steps. It
+ * can only change one by having the food itself, or a longer name for it, so
+ * only those names are checked again. Also how surely the line has each.
+ */
+function beside(line: string, said: Hit[]) {
+  const short = shortNamesOn(line);
+  const again = new Set(
+    said.map((hit) => hit.where.id!).filter((name) => short.has(name)),
+  );
+  const { hits } = checkRecipe(recipeOf(line, again), rulesIn(said));
+
+  const surest = new Map<string, number>();
+  const rechecked = new Map<string, Hit>();
+  for (const hit of hits) {
+    if (hit.where.type === "step") rechecked.set(placed(hit), hit);
+    else if (!Object.keys(softening(hit)).length) {
+      surest.set(ruleOf(hit), RANK[hit.level]);
+    }
+  }
+  const left = said.flatMap((hit) => {
+    if (again.has(hit.where.id!)) return rechecked.get(placed(hit)) ?? [];
+    return RANK[hit.level] > (surest.get(ruleOf(hit)) ?? 0) ? hit : [];
   });
-  return before.some((was) => {
-    // A "maybe" for one food, such as red onion on "onion", is what a
-    // clarification settles.
-    if (was.rule.startsWith("food:") && was.level === "maybe") return false;
-    return !hits.some(
-      (now) =>
-        now.rule === was.rule &&
-        now.kind === was.kind &&
-        asStrong(now, was) &&
-        (isDeepStrictEqual(now.where, was.where) ||
-          // A step needn't say what a line now plainly has.
-          (was.where.type !== "ingredient" &&
-            now.where.type === "ingredient" &&
-            now.level === "has")),
-    );
-  });
+  return { left: left.filter((hit) => !settles(hit)), surest };
+}
+
+/** Whether `after`, in a line's place, would quiet the title or a step. */
+function quiets(after: string, said: Hit[]) {
+  const { left, surest } = beside(after, said);
+  const now = new Map(left.map((hit) => [placed(hit), RANK[hit.level]]));
+  return said.some(
+    (was) =>
+      (now.get(placed(was)) ?? 0) < RANK[was.level] &&
+      // A step needn't say what a line now plainly has.
+      surest.get(ruleOf(was)) !== RANK.has,
+  );
 }
 
 /** The rest of a recipe, for what its title and steps say about a line. */
 export type Context = { title: string; steps: string[] };
 
+// How much is done between one chance for other work to run and the next.
+const TEXTS_AT_ONCE = 10;
+const NAMES_AT_ONCE = 200;
+const LINES_AT_ONCE = 5;
+
+/**
+ * The warnings from the title, steps and headings that the recipe's lines
+ * leave standing, each placed at the name that gave it. The long text is read
+ * once, and the names stand for it from then on.
+ */
+function* proseOf(
+  lines: string[],
+  { title, steps }: Context,
+): Generator<void, Hit[]> {
+  const found = new Set<string>();
+  const texts = [title, ...steps, ...lines.filter(isHeading)];
+  for (const [i, text] of texts.entries()) {
+    for (const { name } of screen(text)) found.add(name);
+    if (i % TEXTS_AT_ONCE === TEXTS_AT_ONCE - 1) yield;
+  }
+  const names = [...found];
+  let said: Hit[] = [];
+  for (let at = 0; at < names.length; at += NAMES_AT_ONCE) {
+    yield;
+    const some = hitsOn(
+      recipeOf(undefined, names.slice(at, at + NAMES_AT_ONCE)),
+    );
+    said = said.concat(some.filter((hit) => !settles(hit)));
+  }
+  for (const [i, line] of lines.entries()) {
+    if (said.length && !isHeading(line)) said = beside(line, said).left;
+    if (i % LINES_AT_ONCE === 0) yield;
+  }
+  return said;
+}
+
 /** Whether writing `after` over a line would weaken a warning. */
 type Loses = (after: string) => boolean;
 
-function losesFrom(line: string, whole?: Context & { lines: string[] }): Loses {
-  const alone = hitsOn(recipeOf([line]));
-  const around =
-    whole && hitsOn(recipeOf(whole.lines, whole.title, whole.steps));
+function losesFrom(line: string, said?: Hit[]): Loses {
+  const alone = hitsOn(recipeOf(line));
   return (after) =>
-    weakens(alone, recipeOf([after])) ||
+    weakens(alone, after) ||
     // A longer name can change what "milk" in a step is taken to mean.
-    (around !== undefined &&
-      weakens(
-        around,
-        recipeOf(
-          whole!.lines.map((one) => (one === line ? after : one)),
-          whole!.title,
-          whole!.steps,
-        ),
-      ));
+    Boolean(said?.length && quiets(after, said));
 }
 
 // Words that say how much, besides the units.
@@ -273,12 +348,13 @@ function wordingQuestion(
   line: string,
   word: unknown,
   better: unknown,
-  whole?: Context & { lines: string[] },
+  said?: Hit[],
 ) {
   const dropped: Dropped[] = [];
-  const drop = (why: string, wording?: string) => {
-    dropped.push({ line, words: String(word), wording, why });
-    return { question: undefined, dropped };
+  // `checked` is whether it came to the costly part.
+  const drop = (why: string) => {
+    dropped.push({ line, words: String(word), why });
+    return { question: undefined, dropped, checked: false };
   };
   if (isHeading(line)) return drop("the line is a heading");
   // The code's own question wins, and there's one to a line.
@@ -289,18 +365,22 @@ function wordingQuestion(
       : undefined;
   if (at === undefined) return drop("those words aren't there exactly once");
   const words = word as string;
-  const loses = losesFrom(line, whole);
-
-  const wordings = (Array.isArray(better) ? better : []).filter(
-    (one): one is string => {
-      if (typeof one !== "string") return false;
-      const why = refusal(line, at, words, one, loses);
-      if (why) dropped.push({ line, words, wording: one, why });
-      return !why;
-    },
-  );
-  const kept = [...new Set(wordings)].slice(0, MOST_WORDINGS);
-  if (!kept.length) return { question: undefined, dropped };
+  // Each once, and no more than could be shown, before any is checked.
+  const offered = [
+    ...new Set(
+      (Array.isArray(better) ? better : []).filter(
+        (one): one is string => typeof one === "string",
+      ),
+    ),
+  ].slice(0, MOST_WORDINGS);
+  if (!offered.length) return drop("no wording was offered");
+  const loses = losesFrom(line, said);
+  const kept = offered.filter((one) => {
+    const why = refusal(line, at, words, one, loses);
+    if (why) dropped.push({ line, words, wording: one, why });
+    return !why;
+  });
+  if (!kept.length) return { question: undefined, dropped, checked: true };
   const question: Question = {
     ask: kept.length === 1 ? `Did you mean “${kept[0]}”?` : `Which ${words}?`,
     word: words,
@@ -311,18 +391,18 @@ function wordingQuestion(
       words: one,
     })),
   };
-  return { question, dropped };
+  return { question, dropped, checked: true };
 }
 
-/**
- * Claude's answer, checked against the numbered lines it was sent. Undefined
- * when it isn't an answer at all.
- */
-export function sift(lines: string[], answer: unknown, context?: Context) {
+// `sift`, stopping between lines so a caller can let other work run.
+function* sifting(lines: string[], answer: unknown, context?: Context) {
   const unclear = (answer as { unclear?: unknown } | null)?.unclear;
   if (!Array.isArray(unclear)) return;
+  const said =
+    context && unclear.length ? yield* proseOf(lines, context) : undefined;
   const questions = new Map<string, Question>();
   const dropped: Dropped[] = [];
+  const checked = new Set<string>();
   for (const one of unclear.slice(0, MOST_ASKED)) {
     const {
       line: number,
@@ -332,18 +412,33 @@ export function sift(lines: string[], answer: unknown, context?: Context) {
     const line = Number.isInteger(number)
       ? lines[(number as number) - 1]
       : undefined;
-    if (line === undefined) {
-      dropped.push({ words: String(words), why: "there's no such line" });
-    } else if (questions.has(line)) {
-      dropped.push({ line, words: String(words), why: "one question a line" });
-    } else {
-      const whole = context && { ...context, lines };
-      const made = wordingQuestion(line, words, better, whole);
+    const drop = (why: string) =>
+      dropped.push({ line, words: String(words), why });
+    if (line === undefined) drop("there's no such line");
+    else if (checked.has(line)) drop("one question a line");
+    else if (checked.size >= MOST_QUESTIONS) drop(TOO_MANY);
+    else {
+      const made = wordingQuestion(line, words, better, said);
       dropped.push(...made.dropped);
       if (made.question) questions.set(line, made.question);
+      if (made.checked) {
+        checked.add(line);
+        yield;
+      }
     }
   }
   return { questions, dropped };
+}
+
+/**
+ * Claude's answer, checked against the numbered lines it was sent. Undefined
+ * when it isn't an answer at all.
+ */
+export function sift(lines: string[], answer: unknown, context?: Context) {
+  const work = sifting(lines, answer, context);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }
 
 export type Looked =
@@ -383,19 +478,31 @@ export async function lookOver(
     schema: LOOK_SCHEMA,
   });
   if (!result.ok) return result;
-  const sifted = sift(sent, result.answer, { title, steps });
+  const work = sifting(sent, result.answer, { title, steps });
+  let step = work.next();
+  while (!step.done) {
+    // Other requests run in between, as checking takes a while.
+    await setImmediate();
+    step = work.next();
+  }
+  const sifted = step.value;
   if (!sifted) return { ok: false, why: "failed" };
 
-  const questions = new Map(
-    sent.flatMap((line) => {
-      const question = questionFor(line) ?? sifted.questions.get(line);
-      return question ? [[line, question] as const] : [];
-    }),
-  );
+  const asked = [
+    ...new Map(
+      sent.flatMap((line) => {
+        const question = questionFor(line) ?? sifted.questions.get(line);
+        return question ? [[line, question] as const] : [];
+      }),
+    ),
+  ];
   return {
     ok: true,
-    questions,
-    dropped: sifted.dropped,
+    questions: new Map(asked.slice(0, MOST_QUESTIONS)),
+    dropped: [
+      ...sifted.dropped,
+      ...asked.slice(MOST_QUESTIONS).map(([line]) => ({ line, why: TOO_MANY })),
+    ],
     answer: result.answer,
   };
 }

@@ -87,6 +87,17 @@ describe("sift", () => {
     expect(sift(["1 cup moon drink"], answer, context)!.questions.size).toBe(0);
   });
 
+  // Beside "coconut milk" the step's "milk" already reads as that.
+  it("minds only what the other lines leave the steps saying", () => {
+    const lines = ["1 cup coconut milk", "1 cup moon drink"];
+    const answer = {
+      unclear: [{ line: 2, words: "moon drink", better: ["oat milk"] }],
+    };
+    const context = { title: "Moon pudding", steps: ["Pour in the milk."] };
+
+    expect(sift(lines, answer, context)!.questions.size).toBe(1);
+  });
+
   it.each([
     "milk, three cups",
     "milk, doubled",
@@ -107,6 +118,35 @@ describe("sift", () => {
 
   it("never leaves a line less known than it was", () => {
     expect(choices("1 cup milk", "milk", "milk, moonwise")).toEqual([]);
+  });
+
+  it("asks about 20 lines at most, and says which it left", () => {
+    const lines = Array.from(
+      { length: 25 },
+      (_, i) => `${i + 1} cups moon milk`,
+    );
+    const unclear = lines.map((_, i) => ({
+      line: i + 1,
+      words: "moon milk",
+      better: ["whole milk"],
+    }));
+
+    const result = sift(lines, { unclear })!;
+
+    expect(result.questions.size).toBe(20);
+    expect(result.dropped).toHaveLength(5);
+    expect(result.dropped[0].why).toContain("20 lines");
+  });
+
+  it("tries each wording once, and five at most", () => {
+    const copies = Array<string>(500).fill("sun milk");
+
+    expect(
+      suggest("2 cups moon milk", "moon milk", ...copies).dropped,
+    ).toHaveLength(1);
+    expect(
+      choices("2 cups moon milk", "moon milk", ...copies, "whole milk"),
+    ).toEqual(["whole milk"]);
   });
 
   it("lets check the label go, and keeps the wordings that pass", () => {
@@ -182,6 +222,8 @@ describe("mayBeSent", () => {
     ["bookName", "Delish"],
     ["personName", "delish kitchen"],
     ["sourceDetail", "from delish.com"],
+    ["url", "https://www-delish-com.translate.goog/a"],
+    ["url", "https://example.com/%E0%A4%A?of=https%3A%2F%2Fdelish.com%2Fa"],
   ])("never sends a form with %s %s", (name, value) => {
     expect(mayBeSent(form(name, value))).toBe(false);
     expect(mayBeSent({ [name]: value })).toBe(false);

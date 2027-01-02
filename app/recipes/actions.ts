@@ -381,7 +381,7 @@ async function createRecipe(
       });
       note = noteAfter(look);
       if (look.ok) {
-        looked = [...looked, ...unseen, ...(titleLine ? [titleLine] : [])];
+        looked = [...looked, ...unseen];
         const found = newQuestions(look);
         asked = [
           // A question about a line that's been edited away goes with it.
@@ -410,11 +410,8 @@ async function createRecipe(
       const text = answer && writeFor(answer)(line.text);
       return text ? { ...line, text } : line;
     });
-    // The title's line isn't sent, so a recipe that keeps it wasn't all seen.
     const seen =
-      titleAnswer !== "keep" &&
-      checked.length > 0 &&
-      checked.every((line) => looked.includes(line));
+      checked.length > 0 && checked.every((line) => looked.includes(line));
     id = saveRecipe(
       getDb(),
       {
