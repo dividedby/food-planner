@@ -18,6 +18,12 @@ import { formValues, type FormState } from "@/lib/recipes/form";
 
 const PAGE = "/settings/food-rules";
 
+// The List says each dinner's warning.
+function changed() {
+  revalidatePath(PAGE);
+  revalidatePath("/list");
+}
+
 /** What a typed food is called on the allergy list. */
 const ruleNames = (typed: string) =>
   typedRules("allergy", typed)!.keys.map(ruleName).join(" and ");
@@ -41,7 +47,7 @@ function add(kind: Kind, keys: string[]) {
 
 /** Back to the page, which says what happened and takes focus there. */
 function done(did: "added" | "removed" | "none", kind: Kind, key = "") {
-  revalidatePath(PAGE);
+  changed();
   const said = new URLSearchParams({ did, list: kind, key });
   redirect(`${PAGE}?${said}`, RedirectType.replace);
 }
@@ -101,7 +107,7 @@ export async function addTyped(
     add(kind, found.keys);
   }
 
-  revalidatePath(PAGE);
+  changed();
   return { errors: {}, values: {}, message };
 }
 

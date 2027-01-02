@@ -61,6 +61,14 @@ export function readKitchen(
   freezer: readonly ({ name: string } & Amount)[],
 ): Kitchen | undefined {
   if (!freezer.length && shelves.every((row) => row.level === "out")) return;
+  return foodsHeld(shelves, freezer);
+}
+
+/** The same rows by food, also when every one of them is out. */
+export function foodsHeld(
+  shelves: readonly { name: string; level: Level }[],
+  freezer: readonly ({ name: string } & Amount)[],
+): Kitchen {
   const kitchen = new Map<FoodId, Held>();
   const held = (name: string) => {
     const food = matchFood(name)?.id as FoodId | undefined;
@@ -76,7 +84,7 @@ export function readKitchen(
   return kitchen;
 }
 
-const ALWAYS = new Set<FoodId>(["water", "ice"]);
+export const ALWAYS = new Set<FoodId>(["water", "ice"]);
 const OUNCES: Record<string, number> = {
   oz: 1,
   lb: 16,
@@ -98,7 +106,7 @@ export function inUnit({ quantity, unit }: Amount, to: string | null) {
 }
 
 /** False when any freezing can't be compared with what's needed. */
-function isShort(frozen: Amount[], need: Need) {
+export function isShort(frozen: Amount[], need: Need) {
   let total = 0;
   for (const row of frozen) {
     const quantity = inUnit(row, need.unit);
@@ -110,7 +118,7 @@ function isShort(frozen: Amount[], need: Need) {
 }
 
 /** One amount for each unit, in the order first seen. */
-function addUp(frozen: Amount[]): Amount[] {
+export function addUp(frozen: Amount[]): Amount[] {
   const totals = new Map<string | null, number>();
   for (const { quantity, unit } of frozen) {
     totals.set(unit, (totals.get(unit) ?? 0) + quantity);
@@ -176,7 +184,7 @@ function stockOfFood(kitchen: Kitchen, food: FoodId, need?: Need): Food {
 const MOST_READ = 10_000;
 const read = new Map<string, ParsedLine>();
 
-function readLine(text: string) {
+export function readLine(text: string) {
   let parsed = read.get(text);
   if (!parsed) {
     parsed = parseIngredient(text);

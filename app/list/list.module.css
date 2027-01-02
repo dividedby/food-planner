@@ -1,0 +1,49 @@
+/* A row of the Extras under Add something */
+.extra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+/* The name wraps; "Remove" keeps its shape */
+.what {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.extra form {
+  flex: none;
+}
+
+.extra button {
+  min-width: 44px;
+}
+
+.week {
+  margin-top: 6px;
+}
+
+/* A passed dinner, with Clear at its end or under it. Over the block's grid,
+   whichever stylesheet loads last. */
+div.passed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+div.passed p {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.empty {
+  text-align: center;
+  font-weight: 700;
+}
+
+.undo {
+  justify-self: start;
+}
