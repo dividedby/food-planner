@@ -4,17 +4,23 @@
 
 import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
+import { isBroad, isKind } from "../allergy/broad";
 import {
   checkRecipe,
   isHeading,
+  isOptional,
   shortNamesOn,
   type Hit,
+  type Rules,
 } from "../allergy/check";
+import { ruleName } from "../allergy/choices";
 import { screen } from "../allergy/screen";
 import { ALLERGENS, GROUPS } from "../allergy/tags";
+import { lineNotes } from "../allergy/words";
 import { askClaude, type Why } from "../claude";
 import { LOOK_SCHEMA, LOOK_SYSTEM } from "../claude/look-prompt";
 import type { Db } from "../db/client";
+import { getAllergies, getFoodsToAvoid } from "../db/household";
 import { findLink, isDelish } from "../import";
 import { FOODS, matchFood, parseIngredient } from "../ingredients";
 import { normalise } from "../ingredients/match";
@@ -156,17 +162,6 @@ function asStrong(now: Hit, was: Hit) {
   );
 }
 
-/** Whether any warning the line gave by itself is weaker, or gone, on `after`. */
-function weakens(before: Hit[], after: string) {
-  // Only what was there can get weaker.
-  const { hits } = checkRecipe(recipeOf(after), rulesIn(before));
-  return before.some(
-    (was) =>
-      !settles(was) &&
-      !hits.some((now) => ruleOf(now) === ruleOf(was) && asStrong(now, was)),
-  );
-}
-
 /**
  * What an ingredient line leaves of the warnings from the title and steps. It
  * can only change one by having the food itself, or a longer name for it, so
@@ -194,16 +189,24 @@ function beside(line: string, said: Hit[]) {
   return { left: left.filter((hit) => !settles(hit)), surest };
 }
 
-/** Whether `after`, in a line's place, would quiet the title or a step. */
-function quiets(after: string, said: Hit[]) {
+/**
+ * Whether `after`, in a line's place, would quiet the title or a step. `gone`
+ * is the warnings it takes off the line.
+ */
+function quiets(after: string, said: Hit[], gone: ReadonlySet<string>) {
   const { left, surest } = beside(after, said);
   const now = new Map(left.map((hit) => [placed(hit), RANK[hit.level]]));
-  return said.some(
-    (was) =>
+  const short = shortNamesOn(after);
+  return said.some((was) => {
+    const may = was.level === "maybe";
+    return (
       (now.get(placed(was)) ?? 0) < RANK[was.level] &&
-      // A step needn't say what a line now plainly has.
-      surest.get(ruleOf(was)) !== RANK.has,
-  );
+      // A step needn't say what the line now says as surely: its "has" or "may".
+      (surest.get(ruleOf(was)) ?? 0) < (may ? RANK.maybe : RANK.has) &&
+      // Nor keep the "may" of the broad name the wording has just settled.
+      !(may && gone.has(ruleOf(was)) && short.has(was.where.id!))
+    );
+  });
 }
 
 /** The rest of a recipe, for what its title and steps say about a line. */
@@ -245,15 +248,83 @@ function* proseOf(
   return said;
 }
 
-/** Whether writing `after` over a line would weaken a warning. */
-type Loses = (after: string) => boolean;
-
-function losesFrom(line: string, said?: Hit[]): Loses {
+/**
+ * The warnings that writing `wording` over the words takes off a line, or
+ * undefined when it may not be written. A "has" is never lost or said more
+ * weakly. A "may have" goes only when the words are a broad name and the wording
+ * is one of its kinds, without making the food optional.
+ */
+function judgeFrom(line: string, words: string, said?: Hit[]) {
   const alone = hitsOn(recipeOf(line));
-  return (after) =>
-    weakens(alone, after) ||
+  return (after: string, wording: string): Hit[] | undefined => {
+    // Only what was there can get weaker.
+    const { hits } = checkRecipe(recipeOf(after), rulesIn(alone));
+    const settled =
+      isKind(words, wording) && (isOptional(line) || !isOptional(after));
+    const gone: Hit[] = [];
+    for (const was of alone) {
+      const now = hits.filter((hit) => ruleOf(hit) === ruleOf(was));
+      if (now.some((hit) => asStrong(hit, was))) continue;
+      const may = was.level === "maybe" && !now.length;
+      if (may && (settles(was) || settled)) gone.push(was);
+      else if (!settles(was)) return;
+    }
     // A longer name can change what "milk" in a step is taken to mean.
-    Boolean(said?.length && quiets(after, said));
+    if (said?.length && quiets(after, said, new Set(gone.map(ruleOf)))) return;
+    return gone;
+  };
+}
+
+const NO_RULES: Rules = { allergies: null, avoid: [] };
+const OR = new Intl.ListFormat("en", { type: "disjunction" });
+
+/**
+ * "Clears “may have peanuts or soy”", the household's own first. Beef, pork and
+ * the like, and a single food, are only named when they're on their list.
+ */
+function clearsText(gone: Hit[], { allergies, avoid }: Rules) {
+  const theirs = new Set([...(allergies ?? []), ...avoid]);
+  const named = gone
+    .map((hit) => hit.rule)
+    .filter((rule) =>
+      rule.startsWith("food:")
+        ? allergies?.includes(rule)
+        : rule.startsWith("allergen:") || theirs.has(rule),
+    )
+    .sort((a, b) => Number(theirs.has(b)) - Number(theirs.has(a)));
+  if (!named.length) return;
+  return `Clears “may have ${OR.format(new Set(named.map(ruleName)))}”`;
+}
+
+/** What of the household's a line would warn of, in the app's own words. */
+function warnsOf(line: string, rules: Rules) {
+  const body = { ingredients: [{ id: "i1", text: line }], steps: [] };
+  const result = checkRecipe({ title: "", body }, rules);
+  // Only what it has or may have. An unread line isn't either.
+  return lineNotes({ ...result, unknownLines: [] }, rules, body).get("i1");
+}
+
+/**
+ * Each choice says what of the household's it warns of, and those go after the
+ * ones that don't. None is hidden: it may be what the recipe really uses.
+ */
+function forHousehold(
+  line: string,
+  question: Question,
+  rules: Rules,
+): Question {
+  if (!rules.allergies?.length && !rules.avoid.length) return question;
+  const choices = question.choices.map((choice) => {
+    const warns = warnsOf(worded(line, question, choice.words), rules);
+    return warns ? { ...choice, warns } : choice;
+  });
+  return {
+    ...question,
+    choices: [
+      ...choices.filter((choice) => !choice.warns),
+      ...choices.filter((choice) => choice.warns),
+    ],
+  };
 }
 
 // Words that say how much, besides the units.
@@ -319,13 +390,7 @@ const HIDDEN =
   /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 /** Why this wording can't take the words' place, if it can't. */
-function refusal(
-  line: string,
-  at: number,
-  word: string,
-  wording: string,
-  loses: Loses,
-) {
+function refusal(line: string, at: number, word: string, wording: string) {
   if (HIDDEN.test(wording)) return "hidden characters or more than one line";
   if (!wording || visible(wording) !== wording) return "blank or padded";
   if (wording.length > LONGEST_WORDING) return "too long";
@@ -340,7 +405,6 @@ function refusal(
   if (!parseIngredient(after).recognised) {
     return "Picnic wouldn't know the line";
   }
-  if (loses(after)) return "weakens an allergy warning";
 }
 
 /** The question these wordings make about a line, and what was thrown away. */
@@ -349,6 +413,7 @@ function wordingQuestion(
   word: unknown,
   better: unknown,
   said?: Hit[],
+  rules = NO_RULES,
 ) {
   const dropped: Dropped[] = [];
   // `checked` is whether it came to the costly part.
@@ -374,28 +439,46 @@ function wordingQuestion(
     ),
   ].slice(0, MOST_WORDINGS);
   if (!offered.length) return drop("no wording was offered");
-  const loses = losesFrom(line, said);
-  const kept = offered.filter((one) => {
-    const why = refusal(line, at, words, one, loses);
-    if (why) dropped.push({ line, words, wording: one, why });
-    return !why;
+  const judge = judgeFrom(line, words, said);
+  const kept = offered.flatMap((one) => {
+    const wrong = refusal(line, at, words, one);
+    const gone = wrong
+      ? undefined
+      : judge(worded(line, { word: words, at }, one), one);
+    if (gone) return [{ words: one, clears: clearsText(gone, rules) }];
+    const why = wrong ?? "weakens an allergy warning";
+    dropped.push({ line, words, wording: one, why });
+    return [];
   });
   if (!kept.length) return { question: undefined, dropped, checked: true };
-  const question: Question = {
-    ask: kept.length === 1 ? `Did you mean “${kept[0]}”?` : `Which ${words}?`,
-    word: words,
-    at,
-    choices: kept.map((one) => ({
-      id: one,
-      label: one[0].toUpperCase() + one.slice(1),
-      words: one,
-    })),
-  };
+  const question = forHousehold(
+    line,
+    {
+      ask:
+        kept.length === 1
+          ? `Did you mean “${kept[0].words}”?`
+          : `Which ${words}?`,
+      word: words,
+      at,
+      choices: kept.map(({ words: one, clears }) => ({
+        id: one,
+        label: one[0].toUpperCase() + one.slice(1),
+        words: one,
+        ...(clears && { clears }),
+      })),
+    },
+    rules,
+  );
   return { question, dropped, checked: true };
 }
 
 // `sift`, stopping between lines so a caller can let other work run.
-function* sifting(lines: string[], answer: unknown, context?: Context) {
+function* sifting(
+  lines: string[],
+  answer: unknown,
+  context?: Context,
+  rules?: Rules,
+) {
   const unclear = (answer as { unclear?: unknown } | null)?.unclear;
   if (!Array.isArray(unclear)) return;
   const said =
@@ -418,7 +501,7 @@ function* sifting(lines: string[], answer: unknown, context?: Context) {
     else if (checked.has(line)) drop("one question a line");
     else if (checked.size >= MOST_QUESTIONS) drop(TOO_MANY);
     else {
-      const made = wordingQuestion(line, words, better, said);
+      const made = wordingQuestion(line, words, better, said, rules);
       dropped.push(...made.dropped);
       if (made.question) questions.set(line, made.question);
       if (made.checked) {
@@ -432,10 +515,15 @@ function* sifting(lines: string[], answer: unknown, context?: Context) {
 
 /**
  * Claude's answer, checked against the numbered lines it was sent. Undefined
- * when it isn't an answer at all.
+ * when it isn't an answer at all. `rules` are the household's.
  */
-export function sift(lines: string[], answer: unknown, context?: Context) {
-  const work = sifting(lines, answer, context);
+export function sift(
+  lines: string[],
+  answer: unknown,
+  context?: Context,
+  rules?: Rules,
+) {
+  const work = sifting(lines, answer, context, rules);
   let step = work.next();
   while (!step.done) step = work.next();
   return step.value;
@@ -451,6 +539,11 @@ export type Looked =
   | { ok: false; why: Why };
 
 export type ToLookAt = { title: string; lines: string[]; steps: string[] };
+
+export const householdRules = (db: Db): Rules => ({
+  allergies: getAllergies(db),
+  avoid: getFoodsToAvoid(db),
+});
 
 /**
  * One look. Only the title, the numbered lines and the steps are sent. The
@@ -470,6 +563,7 @@ export async function lookOver(
     unknown: sent.flatMap((line, i) =>
       isHeading(line) || parseIngredient(line).recognised ? [] : [i + 1],
     ),
+    broad: sent.flatMap((line, i) => (isBroad(line) ? [i + 1] : [])),
   });
   const result = await askClaude(db, {
     job: "look",
@@ -478,7 +572,9 @@ export async function lookOver(
     schema: LOOK_SCHEMA,
   });
   if (!result.ok) return result;
-  const work = sifting(sent, result.answer, { title, steps });
+  // Used here only. Nothing about the household is sent.
+  const rules = householdRules(db);
+  const work = sifting(sent, result.answer, { title, steps }, rules);
   let step = work.next();
   while (!step.done) {
     // Other requests run in between, as checking takes a while.
@@ -491,7 +587,10 @@ export async function lookOver(
   const asked = [
     ...new Map(
       sent.flatMap((line) => {
-        const question = questionFor(line) ?? sifted.questions.get(line);
+        const own = questionFor(line);
+        const question = own
+          ? forHousehold(line, own, rules)
+          : sifted.questions.get(line);
         return question ? [[line, question] as const] : [];
       }),
     ),
@@ -507,8 +606,11 @@ export async function lookOver(
   };
 }
 
-/** The questions a form carries, checked again: a browser can post anything. */
-export function readAsked(data: FormData): Asked[] {
+/**
+ * The questions a form carries, checked again: a browser can post anything. What
+ * each choice clears and warns of is worked out here, never read from it.
+ */
+export function readAsked(data: FormData, rules = NO_RULES): Asked[] {
   const asked: Asked[] = [];
   for (let i = 0; i < MOST_ASKED; i += 1) {
     const text = (name: string) => {
@@ -519,9 +621,10 @@ export function readAsked(data: FormData): Asked[] {
     if (line === undefined) break;
     if (line.length > MAX.ingredients.length) continue;
     const options = data.getAll(`ask${i}option`).slice(0, MOST_WORDINGS);
-    const question =
-      questionFor(line) ??
-      wordingQuestion(line, text("word"), options).question;
+    const own = questionFor(line);
+    const question = own
+      ? forHousehold(line, own, rules)
+      : wordingQuestion(line, text("word"), options, undefined, rules).question;
     if (!question) continue;
     const pick = text("pick");
     const picked = question.choices.find(({ words }) => words === pick)?.words;

@@ -24,6 +24,7 @@ import {
 import { isHeading } from "@/lib/allergy/check";
 import { claudeStatus, pausedNote } from "@/lib/claude";
 import {
+  householdRules,
   lookOver,
   mayBeSent,
   readAsked,
@@ -306,7 +307,7 @@ async function createRecipe(
   data: FormData,
 ): Promise<AddState> {
   const values = formValues(data);
-  let asked = readAsked(data);
+  let asked = readAsked(data, householdRules(getDb()));
   let looked = data.getAll("looked").map(String);
   let note: string | undefined;
   const titleAnswer = data.get("titleAnswer");
@@ -500,7 +501,7 @@ export async function checkWording(
     return asked.length ? { asked } : { nothing: true };
   }
 
-  const answers = readAsked(data).flatMap((one) =>
+  const answers = readAsked(data, householdRules(getDb())).flatMap((one) =>
     one.id && one.picked
       ? [
           {

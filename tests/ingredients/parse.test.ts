@@ -963,3 +963,20 @@ describe("long and hostile lines", () => {
     expect(parsed.recognised).toBe(false);
   });
 });
+
+it.each([
+  ["1 handful basil leaves", "basil"],
+  ["a handful of parsley leaves", "parsley"],
+  ["1 tbsp rosemary leaves", "rosemary"],
+  ["1 glug oil", "oil"],
+  ["1 can green curry paste", "green-curry-paste"],
+  ["3 tbsp Thai yellow curry paste", "yellow-curry-paste"],
+  ["1/2 cup Caesar dressing", "caesar-dressing"],
+  ["1/4 cup Italian dressing", "italian-dressing"],
+  ["2 tbsp blue cheese dressing", "blue-cheese-dressing"],
+])("knows %j", (line, id) => {
+  expect(parseIngredient(line)).toMatchObject({
+    recognised: true,
+    foods: [{ foodId: id }],
+  });
+});

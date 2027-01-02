@@ -459,6 +459,21 @@ function readPiece(words: string[], at: number) {
   return { prep, next: words[end] === "of" ? end + 1 : end };
 }
 
+// Nobody can add these up, so they're read as no amount at all.
+const LOOSE = new Set(["handful", "handfuls", "glug", "glugs"]);
+
+/** "a good glug of": how much, loosely. */
+function readLoose(words: string[], at: number) {
+  const from = readAmount(words, at)?.next ?? at;
+  for (let end = from; end <= from + 2; end += 1) {
+    if (!LOOSE.has(words[end])) continue;
+    if (!readPreparation(words.slice(from, end), "front")) return null;
+    const prep: Prep = { text: words.slice(at, end + 1).join(" ") };
+    return { prep, next: words[end + 1] === "of" ? end + 2 : end + 1 };
+  }
+  return null;
+}
+
 /** Reads the amounts at the front of a line and returns the words left. */
 function readQuantities(words: string[], found: Found) {
   let at = 0;
@@ -476,6 +491,12 @@ function readQuantities(words: string[], found: Found) {
   if (words[at] === "about" || words[at] === "approximately") {
     found.preps.push({ text: words[at] });
     at += 1;
+  }
+
+  const loose = readLoose(words, at);
+  if (loose) {
+    found.preps.push(loose.prep);
+    return words.slice(loose.next);
   }
 
   let piece = readPiece(words, at);

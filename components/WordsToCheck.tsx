@@ -1,4 +1,6 @@
+import warnings from "@/app/recipes/warnings.module.css";
 import type { Asked } from "@/lib/recipes/look";
+import type { Choice } from "@/lib/recipes/unclear";
 import styles from "./WordsToCheck.module.css";
 
 /**
@@ -31,7 +33,7 @@ export function WordsToCheck({ asked }: { asked: Asked[] }) {
           {[
             ...question.choices,
             { id: "", label: "Leave it as written", words: "" },
-          ].map(({ id: key, label, words }) => (
+          ].map(({ id: key, label, words, clears, warns }: Choice) => (
             <label key={key} className={styles.choice}>
               <input
                 type="radio"
@@ -39,7 +41,18 @@ export function WordsToCheck({ asked }: { asked: Asked[] }) {
                 value={words}
                 defaultChecked={picked === words}
               />
-              <span>{label}</span>
+              <span>
+                {label}
+                {clears && <small className={warnings.note}>{clears}</small>}
+                {warns?.map(({ text, allergy }) => (
+                  <small
+                    key={text}
+                    className={`${warnings.note} ${allergy ? warnings.allergy : ""}`}
+                  >
+                    {text}
+                  </small>
+                ))}
+              </span>
             </label>
           ))}
         </fieldset>

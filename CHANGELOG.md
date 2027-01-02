@@ -11,10 +11,12 @@ All notable changes to this project are documented in this file. The format is b
 - A recipe's Our version has "Cooked it" as its main button. The Original tab hasn't.
 - "Change it" is now "Change our version", "Fix a mistake" is "Fix the Original" and "Edit details" is "Edit source and sticker". On Our version, fixing and changing stand side by side, each saying what it's for, with one line that changes there leave the Original alone, and each of those two pages links to the other. Once tonight is recorded, that pair takes the place of the big change button.
 - A saved recipe picked under "Made something else" now goes on to What's left and Rate a meal, as "Made it" does.
+- Claude's recipe check can now settle a broad name such as "oil", "broth" or "tortillas". A kind of it may clear a "may have" warning, and the choice says which before it's picked. A "has" is still never lost. A vague food gets two to five likely kinds, and one that has or may have something on your allergies or foods to avoid says so and comes last. A suggestion is also no longer thrown away because a step names the same food and the line now says so.
 
 ### Fixed
 
 - More everyday ingredient wordings are known: "chile" in the singular, "store-bought", "premade", "ready-made" or "prepared" around a food that's always a made product, such as pesto, and a word after a comma or in brackets that makes it another food, as in "sugar (brown)". A line with a word left over still says to check the label.
+- Picnic knows green and yellow curry paste, Caesar, Italian and blue cheese dressing, beef and vegetable bouillon, Mexican crema, and more herb leaves, such as "parsley leaves". A handful or a glug of something is read as that food with no amount.
 - The Our version and Original tabs no longer make a narrow screen scroll sideways at large text.
 - A long word in a page's title, as in "Freeze something", no longer makes a narrow screen scroll sideways at large text.
 - A change noted for a night whose recipe line was corrected since was left out of that night's meal without a word. The next page now names it.

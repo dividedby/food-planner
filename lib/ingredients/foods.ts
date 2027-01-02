@@ -113,12 +113,12 @@ const herbs = [
   ["basil", "fresh-herbs", "basil", "basil leaf|basil leaves"],
   ["chives", "fresh-herbs", "chive|chives"],
   ["cilantro", "fresh-herbs", "cilantro", "cilantro leaf|cilantro leaves", "coriander leaves"],
-  ["dill", "fresh-herbs", "dill"],
-  ["fresh-oregano", "fresh-herbs", "fresh oregano"],
+  ["dill", "fresh-herbs", "dill", "dill leaf|dill leaves"],
+  ["fresh-oregano", "fresh-herbs", "fresh oregano", "oregano leaf|oregano leaves"],
   ["lemongrass", "fresh-herbs", "lemongrass", "lemon grass", "lemongrass stalk|lemongrass stalks"],
   ["mint", "fresh-herbs", "mint", "mint leaf|mint leaves"],
-  ["parsley", "fresh-herbs", "parsley", "flat leaf parsley", "italian parsley"],
-  ["rosemary", "fresh-herbs", "rosemary"],
+  ["parsley", "fresh-herbs", "parsley", "flat leaf parsley", "italian parsley", "parsley leaf|parsley leaves"],
+  ["rosemary", "fresh-herbs", "rosemary", "rosemary leaf|rosemary leaves"],
   ["sage", "fresh-herbs", "sage", "sage leaf|sage leaves"],
   ["thyme", "fresh-herbs", "thyme", "thyme leaf|thyme leaves"],
 ] as const satisfies readonly Row[];
@@ -232,6 +232,7 @@ const dairyAndEggs = [
   ["sharp-cheddar", "cheese", "sharp cheddar", "sharp cheddar cheese", "sharp white cheddar"],
   ["shredded-cheese", "shredded-cheese", "shredded cheese"],
   ["skim-milk", "milk-jug", "skim milk", "nonfat milk", "non fat milk", "fat free milk"],
+  ["mexican-crema", "sour-cream", "mexican crema", "crema mexicana"],
   ["sour-cream", "sour-cream", "sour cream"],
   ["sweetened-condensed-milk", "milk", "sweetened condensed milk"],
   ["swiss-cheese", "cheese", "swiss cheese"],
@@ -386,6 +387,8 @@ const cannedAndJarred = [
 const saucesAndCondiments = [
   ["anchovy-paste", "fish", "anchovy paste"],
   ["barbecue-sauce", "barbecue-sauce", "barbecue sauce", "bbq sauce"],
+  ["blue-cheese-dressing", "ranch", "blue cheese dressing"],
+  ["caesar-dressing", "ranch", "caesar dressing"],
   ["chili-crisp", "hot-sauce", "chili crisp", "chili oil", "chili crunch"],
   ["chili-garlic-sauce", "hot-sauce", "chili garlic sauce"],
   ["coconut-aminos", "soy-sauce", "coconut aminos"],
@@ -393,8 +396,10 @@ const saucesAndCondiments = [
   ["dijon-mustard", "mustard", "dijon mustard", "dijon"],
   ["fish-sauce", "soy-sauce", "fish sauce"],
   ["gochujang", "hot-sauce", "gochujang"],
+  ["green-curry-paste", "curry-powder", "green curry paste", "thai green curry paste"],
   ["hoisin-sauce", "soy-sauce", "hoisin sauce", "hoisin"],
   ["hot-sauce", "hot-sauce", "hot sauce"],
+  ["italian-dressing", "ranch", "italian dressing"],
   ["ketchup", "ketchup", "ketchup", "catsup"],
   ["low-sodium-soy-sauce", "soy-sauce", "low sodium soy sauce", "reduced sodium soy sauce"],
   ["miso", "soy-sauce", "miso", "miso paste"],
@@ -402,7 +407,7 @@ const saucesAndCondiments = [
   ["oyster-sauce", "soy-sauce", "oyster sauce"],
   ["peanut-sauce", "peanut-butter", "peanut sauce"],
   ["ranch-dressing", "ranch", "ranch dressing"],
-  ["red-curry-paste", "curry-powder", "red curry paste"],
+  ["red-curry-paste", "curry-powder", "red curry paste", "thai red curry paste"],
   ["shrimp-paste", "fish", "shrimp paste"],
   ["soy-sauce", "soy-sauce", "soy sauce", "soya sauce"],
   ["sriracha", "hot-sauce", "sriracha", "sriracha sauce"],
@@ -413,6 +418,7 @@ const saucesAndCondiments = [
   ["tartar-sauce", "mayo", "tartar sauce"],
   ["teriyaki-sauce", "soy-sauce", "teriyaki sauce"],
   ["worcestershire", "worcestershire", "worcestershire sauce", "worcestershire"],
+  ["yellow-curry-paste", "curry-powder", "yellow curry paste", "thai yellow curry paste"],
 ] as const satisfies readonly Row[];
 
 // prettier-ignore
@@ -442,6 +448,7 @@ const oilsAndVinegars = [
 const spices = [
   ["allspice", "other-spices", "allspice", "ground allspice"],
   ["bay-leaf", "bay-leaves", "bay leaf|bay leaves"],
+  ["beef-bouillon", "seasoning-packet", "beef bouillon", "beef bouillon cube|beef bouillon cubes"],
   ["black-pepper", "black-pepper", "black pepper", "ground black pepper", "ground pepper", "cracked black pepper", "cracked pepper"],
   ["cajun-seasoning", "other-spices", "cajun seasoning"],
   ["cayenne", "chili-powder", "cayenne", "cayenne pepper", "ground cayenne", "ground cayenne pepper"],
@@ -482,6 +489,7 @@ const spices = [
   ["smoked-paprika", "paprika", "smoked paprika"],
   ["taco-seasoning", "seasoning-packet", "taco seasoning", "taco seasoning mix"],
   ["turmeric", "curry-powder", "turmeric", "ground turmeric"],
+  ["vegetable-bouillon", "seasoning-packet", "vegetable bouillon", "vegetable bouillon cube|vegetable bouillon cubes"],
 ] as const satisfies readonly Row[];
 
 // prettier-ignore

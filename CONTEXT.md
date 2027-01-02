@@ -14,7 +14,7 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version.
 - **Original**: the recipe as its source has it. Only a Correction changes it, or Make this the original.
 - **Correction**: a fix to an import mistake, or a clarification of what a line means, such as which pepper, made in the Original. It isn't a Change.
-- **Check the wording**: Claude looks at a recipe's ingredient lines and suggests clearer words for the vague ones. Code checks each suggestion, and nothing is written until we pick it. What's picked is a Correction. One run is a **look**.
+- **Check the wording**: Claude looks at a recipe's ingredient lines and suggests clearer words for the vague ones. Code checks each suggestion, and nothing is written until we pick it. What's picked is a Correction. One run is a **look**. A **broad name**, such as "oil" or "broth", covers kinds with different things in them, so naming the kind can clear a "may have".
 - **Make this the original**: for a recipe typed in by hand, never one from a website, putting our version's title and lines in the Original's place, once confirmed. The old Original is gone. The changes written into it are **folded**: listed only on the night they were noted on.
 - **As written**: a recipe's amounts as they are, worked out for no other size.
 - **Our size**: how many we make a recipe for, kept as a change. Our version opens at that size, and the recipe still says what it makes.

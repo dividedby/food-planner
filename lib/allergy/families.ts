@@ -138,6 +138,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
     "soybean",
   ],
   beef: [
+    "beef-bouillon",
     "beef-broth",
     "beef-stock",
     "brisket",
@@ -246,6 +247,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
     "heavy-cream",
     "whipped-cream",
     "creme-fraiche",
+    "mexican-crema",
     "sour-cream",
     "half-and-half",
   ],
@@ -491,7 +493,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   ],
   "diced-tomatoes": ["tomatoes-and-green-chiles"],
   pickle: ["pickle-relish"],
-  "curry-paste": ["red-curry-paste"],
+  "curry-paste": ["red-curry-paste", "green-curry-paste", "yellow-curry-paste"],
   "sesame-oil": ["toasted-sesame-oil"],
   "olive-oil": ["extra-virgin-olive-oil"],
   "chocolate-chips": [
@@ -516,10 +518,19 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
 // Made with the food, but not a form of it. Never read backwards: a line of
 // parmesan doesn't mention pesto.
 const MADE_WITH: Partial<Record<FoodId, FoodId[]>> = {
+  anchovy: ["caesar-dressing"],
+  "blue-cheese": ["blue-cheese-dressing"],
   "black-pepper": ["lemon-pepper-seasoning"],
   bread: ["breadcrumbs", "italian-breadcrumbs", "panko", "crouton"],
   "canned-green-chiles": ["tomatoes-and-green-chiles"],
-  cheese: ["macaroni-and-cheese", "alfredo-sauce", "pesto", "frozen-pizza"],
+  cheese: [
+    "macaroni-and-cheese",
+    "alfredo-sauce",
+    "pesto",
+    "frozen-pizza",
+    "blue-cheese-dressing",
+    "caesar-dressing",
+  ],
   cream: [
     "cream-cheese",
     "ice-cream",
@@ -533,7 +544,7 @@ const MADE_WITH: Partial<Record<FoodId, FoodId[]>> = {
   milk: ["milk-chocolate", "milk-chocolate-chips"],
   noodle: ["chicken-noodle-soup"],
   oil: ["chili-crisp"],
-  parmesan: ["pesto", "alfredo-sauce"],
+  parmesan: ["pesto", "alfredo-sauce", "caesar-dressing"],
   "pine-nut": ["pesto"],
   "pizza-dough": ["frozen-pizza"],
   "ranch-dressing": ["ranch-seasoning"],

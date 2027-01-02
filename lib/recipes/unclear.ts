@@ -4,13 +4,22 @@
 // what it says.
 
 import { isHeading } from "../allergy/check";
+import type { Note } from "../allergy/words";
 import { parseIngredient } from "../ingredients";
 import { normalise } from "../ingredients/match";
 import { isPreparation } from "../ingredients/parse";
 import { readAmount, readUnit } from "../ingredients/units";
 
 /** `words` is what takes the unclear word's place. */
-export type Choice = { id: string; label: string; words: string };
+export type Choice = {
+  id: string;
+  label: string;
+  words: string;
+  /** The "may have" it takes off the line, in words */
+  clears?: string;
+  /** What of the household's it would leave the line warning of */
+  warns?: Note[];
+};
 /** What to ask about a line. A suggestion from elsewhere would be one too. */
 export type Question = {
   ask: string;

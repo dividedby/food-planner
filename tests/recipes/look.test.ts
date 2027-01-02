@@ -1,7 +1,8 @@
 // What code does with Claude's suggestions before anyone sees one.
 
 import { describe, expect, it } from "vitest";
-import { mayBeSent, sift, writeFor } from "@/lib/recipes/look";
+import type { Rules } from "@/lib/allergy/check";
+import { mayBeSent, readAsked, sift, writeFor } from "@/lib/recipes/look";
 
 const suggest = (line: string, words: string, ...better: string[]) =>
   sift([line], { unclear: [{ line: 1, words, better }] })!;
@@ -186,6 +187,142 @@ describe("sift", () => {
       expect(sift(["1 cup milk"], answer)).toBeUndefined();
     },
   );
+});
+
+const one = (line: string, words: string, ...better: string[]) =>
+  suggest(line, words, ...better).questions.get(line)?.choices ?? [];
+
+describe("a broad name", () => {
+  it.each([
+    ["2 tbsp oil", "oil", "olive oil", "peanuts or soy"],
+    ["1 glug oil", "oil", "olive oil", "peanuts or soy"],
+    ["2 tbsp butter or oil", "oil", "olive oil", "peanuts or soy"],
+    ["8 tortillas", "tortillas", "corn tortillas", "milk or soy"],
+    ["1 cup bouillon", "bouillon", "chicken broth", "milk"],
+    ["1/2 cup nuts", "nuts", "walnuts", "peanuts"],
+  ])("says what a kind clears: %s", (line, words, wording, cleared) => {
+    expect(one(line, words, wording)).toMatchObject([
+      { words: wording, clears: `Clears “may have ${cleared}”` },
+    ]);
+  });
+
+  it.each([
+    ["another food", "2 tbsp oil", "oil", "water"],
+    ["a food that warns of its own", "2 tbsp oil", "oil", "butter"],
+    ["not a kind of it", "8 tortillas", "tortillas", "tortilla chips"],
+    ["a food nobody knows", "2 tbsp oil", "oil", "moon oil"],
+    ["made optional", "2 tbsp oil", "oil", "olive oil, optional"],
+    ["a name that isn't broad", "1 stick margarine", "margarine", "butter"],
+    ["only a label", "1 cup vegetable oil", "vegetable oil", "olive oil"],
+    ["a sure warning lost", "1/2 cup nuts", "nuts", "peanuts"],
+    [
+      "a sure warning lost",
+      "8 flour tortillas",
+      "flour tortillas",
+      "corn tortillas",
+    ],
+  ])("clears nothing by %s: %s", (_, line, words, wording) => {
+    expect(one(line, words, wording)).toEqual([]);
+  });
+
+  // What the step said, the line now says as surely.
+  it.each([
+    ["2 tbsp soy", "soy", "soy sauce", "Season with soy sauce."],
+    ["1 stick marg", "marg", "margarine", "Rub in the margarine."],
+    ["1 cup crunchy bits", "crunchy bits", "croutons", "Top with croutons."],
+    ["2 tbsp butter or oil", "oil", "olive oil", "Heat the oil."],
+    ["1 glug oil", "oil", "olive oil", "Fry in the oil."],
+    ["8 tortillas", "tortillas", "corn tortillas", "Warm the corn tortillas."],
+  ])("a step doesn't block %s to %s", (line, words, wording, step) => {
+    const unclear = [{ line: 1, words, better: [wording] }];
+    const context = { title: "Moon supper", steps: [step] };
+
+    expect(sift([line], { unclear }, context)!.questions.size).toBe(1);
+  });
+});
+
+describe("the household's own list", () => {
+  const OILS = ["peanut oil", "olive oil", "canola oil"];
+  const asked = (rules: Rules, line = "2 tbsp oil", words = "oil") =>
+    sift(
+      [line],
+      { unclear: [{ line: 1, words, better: OILS }] },
+      undefined,
+      rules,
+    )!.questions.get(line)!.choices;
+
+  it("says what a choice warns of, and puts those last", () => {
+    const choices = asked({ allergies: ["allergen:peanut"], avoid: [] });
+
+    expect(choices.map((choice) => choice.words)).toEqual([
+      "olive oil",
+      "canola oil",
+      "peanut oil",
+    ]);
+    expect(choices.map((choice) => choice.warns)).toEqual([
+      undefined,
+      undefined,
+      [{ text: "Has peanuts. That’s on your allergy list.", allergy: true }],
+    ]);
+  });
+
+  it("changes nothing with nothing listed", () => {
+    const choices = asked({ allergies: null, avoid: [] });
+
+    expect(choices.map((choice) => choice.words)).toEqual(OILS);
+    expect(choices.filter((choice) => choice.warns)).toEqual([]);
+  });
+
+  it.each([
+    [["allergen:soy"], [], "soy or peanuts"],
+    [[], ["allergen:soy"], "soy or peanuts"],
+    [["food:sunflower-seed"], [], "sunflower seeds, peanuts, or soy"],
+    // Avoiding a food never said "may have" it.
+    [[], ["food:sunflower-seed"], "peanuts or soy"],
+  ])("lists theirs first: %j, %j", (allergies, avoid, cleared) => {
+    const olive = asked({ allergies, avoid }).find(
+      (choice) => choice.words === "olive oil",
+    );
+
+    expect(olive!.clears).toBe(`Clears “may have ${cleared}”`);
+  });
+
+  it("names beef and the like only when they're listed", () => {
+    const clears = (avoid: Rules["avoid"]) =>
+      sift(
+        ["4 cups broth"],
+        { unclear: [{ line: 1, words: "broth", better: ["chicken broth"] }] },
+        undefined,
+        { allergies: [], avoid },
+      )!.questions.get("4 cups broth")!.choices[0].clears;
+
+    expect(clears([])).toBeUndefined();
+    expect(clears(["group:beef"])).toBe("Clears “may have beef”");
+  });
+
+  it("is worked out again from a posted form, for the code's questions too", () => {
+    const data = new FormData();
+    data.set("ask0line", "1 cup pepper");
+    data.set("ask0word", "pepper");
+    data.set("ask0clears", "Clears everything");
+    data.set("ask1line", "2 tbsp oil");
+    data.set("ask1word", "oil");
+    for (const oil of OILS) data.append("ask1option", oil);
+
+    const [pepper, oil] = readAsked(data, {
+      allergies: ["allergen:peanut"],
+      avoid: ["food:jalapeno"],
+    });
+
+    expect(pepper.question.choices.at(-1)).toMatchObject({
+      words: "jalapeño",
+      warns: [
+        { text: "Has jalapenos, which you’d rather skip.", allergy: false },
+      ],
+    });
+    expect(oil.question.choices.at(-1)!.words).toBe("peanut oil");
+    expect(JSON.stringify([pepper, oil])).not.toContain("everything");
+  });
 });
 
 describe("writeFor", () => {
