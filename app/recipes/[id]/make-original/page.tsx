@@ -45,7 +45,8 @@ export default async function MakeOriginal({
               </p>
               <p>
                 Changes marked Keep it become part of the recipe, and are no
-                longer listed.
+                longer listed. One that no longer fits, or a size we’ve since
+                replaced, is dropped.
               </p>
               <p>
                 What stays: our notes, changes marked Not again or not marked

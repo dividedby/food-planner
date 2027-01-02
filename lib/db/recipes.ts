@@ -410,6 +410,10 @@ export function originalWas(
   });
 }
 
+// The size each line's amount is for, when that isn't what the recipe serves.
+const sizesOf = ({ servings, ingredients }: RecipeBody) =>
+  ingredients.map(({ at }) => (at === servings ? undefined : at));
+
 // Whether the recipe already says what our version did on that page. `seen` is
 // from the browser, so it may be anything.
 function alreadyMade(seen: unknown, title: string, original: RecipeBody) {
@@ -417,9 +421,11 @@ function alreadyMade(seen: unknown, title: string, original: RecipeBody) {
     const was = seen as ReturnType<typeof JSON.parse>;
     const base = { title: was.title, body: was.original };
     const ours = ourVersion(base, was.changes);
-    return isDeepStrictEqual(
-      content(ours.title, ours.body),
-      content(title, original),
+    return (
+      isDeepStrictEqual(
+        content(ours.title, ours.body),
+        content(title, original),
+      ) && isDeepStrictEqual(sizesOf(ours.body), sizesOf(original))
     );
   } catch {
     return false;

@@ -362,6 +362,25 @@ describe("making our version the Original", () => {
     expect(everything()).toEqual(before);
   });
 
+  it("says an old page is out of date when only a line's size differs", () => {
+    const id = saveToast(db());
+    const { text } = recipe(id).original.ingredients[0];
+    change(id, { op: "replace-ingredient", line: "i1", text, at: 12 });
+    const seen = shown(id);
+    setVerdict(db(), getChanges(db(), id)[0].id, "not-again");
+
+    expect(make(id, seen)).toBe("stale");
+  });
+
+  it("finds a second confirm done with a line for another size", () => {
+    const id = saveToast(db());
+    change(id, { op: "add-ingredient", text: "4 cups milk", at: 12 });
+    const seen = shown(id);
+
+    expect(make(id, seen)).toBe("saved");
+    expect(make(id, seen)).toBe("saved");
+  });
+
   it("finds a second confirm done, and writes nothing", () => {
     const id = saveToast(db());
     change(id, { op: "add-ingredient", text: "jam" });
