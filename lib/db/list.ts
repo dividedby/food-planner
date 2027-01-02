@@ -239,6 +239,8 @@ const MOST_KEPT = { drop: 50, check: 200, back: 50 };
 // restart forgets it. On globalThis so a page and an action are sure to share it.
 const cache = globalThis as typeof globalThis & {
   picnicUndo?: WeakMap<Db, Map<string, Remembered>>;
+  /** The last id given to a line a Drop holds */
+  picnicHeld?: number;
 };
 
 /** By token, the oldest first. */
@@ -266,6 +268,50 @@ export function remember(db: Db, one: Remembered) {
 export function getDropped(db: Db, token: string) {
   const one = undoStore(db).get(token);
   return one?.kind === "drop" ? one : undefined;
+}
+
+/** Tells every remembered check-off that a line goes by another id now. */
+function renumber(db: Db, from: number, to: number) {
+  for (const one of undoStore(db).values()) {
+    if (one.kind !== "check") continue;
+    for (const line of one.items.flatMap((item) => item.lines)) {
+      if (line.id === from) line.id = to;
+    }
+  }
+}
+
+/**
+ * Every dinner line that's checked off, on the List or held by a Drop that
+ * hasn't been undone. `takeOff` removes it, or puts it back to how it was
+ * `before`. The Drops are passed in, as a transaction has no store of its own.
+ */
+export function boughtLines(db: Db, store: Map<string, Remembered>) {
+  type Before = { amount: string | null; checkedAt: Date };
+  const onList = db
+    .select()
+    .from(listLines)
+    .where(and(isNotNull(listLines.nightDate), isNotNull(listLines.checkedAt)))
+    .all()
+    .map((line) => ({
+      line,
+      takeOff(before?: Before) {
+        const same = eq(listLines.id, line.id);
+        if (before) db.update(listLines).set(before).where(same).run();
+        else db.delete(listLines).where(same).run();
+      },
+    }));
+  const held = [...store.values()].flatMap((one) =>
+    one.kind === "drop" && !one.undone
+      ? one.lines.map((line) => ({
+          line,
+          takeOff(before?: Before) {
+            if (before) Object.assign(line, before);
+            else one.lines.splice(one.lines.indexOf(line), 1);
+          },
+        }))
+      : [],
+  );
+  return [...onList, ...held];
 }
 
 /**
@@ -316,6 +362,12 @@ export function dropFromList(
     );
     return { result, token: first?.[0] };
   }
+  // Held under ids no List line has, as the old ones can be given out again.
+  for (const line of dropped.lines) {
+    const held = (cache.picnicHeld = (cache.picnicHeld ?? 0) - 1);
+    renumber(db, line.id, held);
+    line.id = held;
+  }
   return { result, token: remember(db, dropped) };
 }
 
@@ -349,10 +401,13 @@ export function undoDrop(
     planNight(tx, date, { kind: "dinner", recipeId });
     for (const line of lines) {
       // As a new row: its old id may be another line's by now.
-      tx.insert(listLines)
+      const added = tx
+        .insert(listLines)
         .values({ ...line, id: undefined })
         .onConflictDoNothing()
-        .run();
+        .returning()
+        .get();
+      if (added) renumber(db, line.id, added.id);
     }
     return "saved";
   });

@@ -4,7 +4,7 @@
 // moment is checked off, so a double tap, an old page or a made-up id does
 // nothing.
 
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getFood } from "../ingredients";
 import type { FoodId } from "../ingredients/foods";
 import { identity, PLACES } from "../kitchen/items";
@@ -16,12 +16,14 @@ import { today } from "../today";
 import type { Db } from "./client";
 import { getItem, listItems, stockItem, type ShelfItem } from "./kitchen";
 import {
+  boughtLines,
   checkOff,
   checkOffExtra,
   getLines,
   getList,
   remember,
   undoStore,
+  type Remembered,
 } from "./list";
 import { kitchenItems, listLines } from "./schema";
 
@@ -46,8 +48,11 @@ export type CheckedItem = {
   freeze?: { dates: string[]; amount: string };
   /** Some has been frozen since, so it isn't offered again */
   froze?: boolean;
-  /** Set once taken back: whether the kitchen row was left as it is */
-  back?: { kept: boolean };
+  /**
+   * Set once taken back: whether the kitchen row was left as it is, and whether
+   * another check-off that day, or since, still has it in the basket
+   */
+  back?: { kept: boolean; stands: boolean };
 };
 export type Checked = {
   kind: "check";
@@ -241,22 +246,16 @@ const sameRow = (a: ShelfItem, b: ShelfItem) =>
 
 /**
  * Puts a kitchen row back, if it's just as the check-off left it. False when
- * it's left as it is and that has to be said. `superseded` is when the food has
- * been checked off again since.
+ * it's left as it is and that has to be said.
  */
-function restore(
-  db: Db,
-  key: string,
-  { before, after }: Row,
-  superseded: boolean,
-) {
+function restore(db: Db, key: string, { before, after }: Row) {
   let row = getItem(db, after.id);
   // The id of a removed row can go to another food.
   if (row && identity(row.name) !== key) row = undefined;
   // Already as it was.
   if (!before && !row) return true;
   if (before && row && sameRow(row, before)) return true;
-  if (!row || superseded || !sameRow(row, after)) return false;
+  if (!row || !sameRow(row, after)) return false;
 
   const own = eq(kitchenItems.id, row.id);
   if (!before) db.delete(kitchenItems).where(own).run();
@@ -270,30 +269,63 @@ function restore(
   return true;
 }
 
-/** Takes one item off the List and out of the kitchen. True when left. */
-function takeBack(db: Db, at: number, item: CheckedItem, superseded: boolean) {
-  const checkedAt = new Date(at);
-  for (const line of item.lines) {
-    const ours = db
-      .select()
-      .from(listLines)
-      .where(
-        and(
-          isNotNull(listLines.nightDate),
-          eq(listLines.name, line.name),
-          eq(listLines.checkedAt, checkedAt),
-        ),
-      )
-      .all();
-    // By id, which a move keeps, or by night, which an undone Drop keeps.
-    const found =
-      ours.find((one) => one.id === line.id) ??
-      ours.find((one) => one.nightDate === line.night);
-    if (!found) continue;
-    const same = eq(listLines.id, found.id);
-    if (line.before) db.update(listLines).set(line.before).where(same).run();
-    else db.delete(listLines).where(same).run();
+/**
+ * False when the kitchen row is left as it is and that has to be said. A later
+ * check-off that has the same row keeps it as had, and is handed what was there
+ * before this one if it was built on this one.
+ */
+function takeRow(db: Db, key: string, row: Row, later: CheckedItem[]) {
+  const { before, after } = row;
+  const next = later.find(
+    (one) =>
+      one.row?.after.id === after.id &&
+      one.row.after.place === after.place &&
+      one.row.after.name === after.name,
+  )?.row;
+  if (!next) return restore(db, key, row);
+  if (next.before && sameRow(next.before, after)) next.before = before;
+  return false;
+}
+
+/**
+ * Takes one food of a check-off back, out of the List and the kitchen. What a
+ * later check-off that still stands was built on isn't written: that one is
+ * handed what was there before, to put back in its turn. So any order of taking
+ * them back ends the same.
+ */
+function takeBack(
+  db: Db,
+  store: Map<string, Remembered>,
+  record: Checked,
+  item: CheckedItem,
+) {
+  const records = [...store.values()].filter((one) => one.kind === "check");
+  const later = records
+    .slice(records.indexOf(record) + 1)
+    .flatMap((one) => one.items)
+    .filter((one) => one.key === item.key && !one.back);
+  const checkedAt = new Date(record.at);
+
+  const bought = boughtLines(db, store);
+  for (const { id, name, before } of item.lines) {
+    const next = later
+      .flatMap((one) => one.lines)
+      .find(
+        (one) => one.id === id && one.before?.checkedAt.getTime() === record.at,
+      );
+    if (next) next.before = before;
+    else {
+      bought
+        .find(
+          ({ line }) =>
+            line.id === id &&
+            line.name === name &&
+            line.checkedAt!.getTime() === record.at,
+        )
+        ?.takeOff(before);
+    }
   }
+  // An Extra is checked once until it's taken back, so none builds on another.
   for (const { id, made } of item.extras) {
     db.update(listLines)
       .set({ checkedAt: null })
@@ -307,43 +339,27 @@ function takeBack(db: Db, at: number, item: CheckedItem, superseded: boolean) {
       )
       .run();
   }
-  return !!item.row && !restore(db, item.key, item.row, superseded);
+  const left = item.row && !takeRow(db, item.key, item.row, later);
+  const day = today(checkedAt);
+  const stands = records.some(
+    (one) =>
+      one !== record &&
+      today(new Date(one.at)) >= day &&
+      one.items.some((other) => other.key === item.key && !other.back),
+  );
+  item.back = { kept: Boolean(left), stands };
 }
-
-/** Takes these back, the newest first. Says of each whether its row was left. */
-function takeAllBack(
-  db: Db,
-  all: readonly Checked[],
-  newest: readonly { record: Checked; item: CheckedItem }[],
-) {
-  const done = new Map<CheckedItem, boolean>();
-  for (const { record, item } of newest) {
-    const superseded = all
-      .slice(all.indexOf(record) + 1)
-      .some((later) =>
-        later.items.some(
-          (one) => one.key === item.key && !one.back && !done.has(one),
-        ),
-      );
-    done.set(item, takeBack(db, record.at, item, superseded));
-  }
-  return done;
-}
-
-const markBack = (done: Map<CheckedItem, boolean>) => {
-  for (const [item, kept] of done) item.back = { kept };
-};
 
 /** "Undo". Twice is safe. "late" is when it's no longer remembered. */
 export function undoCheckOff(db: Db, token: string): "saved" | "late" {
   const record = getCheckOff(db, token);
   if (record?.kind !== "check") return "late";
-  const all = checks(db).map((one) => one.record);
-  const left = record.items
-    .filter((item) => !item.back)
-    .map((item) => ({ record, item }))
-    .reverse();
-  markBack(db.transaction((tx) => takeAllBack(tx, all, left)));
+  const store = undoStore(db);
+  db.transaction((tx) => {
+    for (const item of record.items) {
+      if (!item.back) takeBack(tx, store, record, item);
+    }
+  });
   return "saved";
 }
 
@@ -353,37 +369,38 @@ export function undoCheckOff(db: Db, token: string): "saved" | "late" {
  */
 export function putBack(db: Db, key: string, now: Date): string | undefined {
   const day = today(now);
-  const all = checks(db).map((one) => one.record);
-  const remembered = all
-    .filter((record) => today(new Date(record.at)) === day)
-    .flatMap((record) =>
+  const store = undoStore(db);
+  const newest = checks(db)
+    .filter(({ record }) => today(new Date(record.at)) === day)
+    .flatMap(({ record }) =>
       record.items
         .filter((item) => item.key === key && !item.back)
         .map((item) => ({ record, item })),
     )
     .reverse();
 
-  const { done, rest } = db.transaction((tx) => {
-    const done = takeAllBack(tx, all, remembered);
+  const forgotten = db.transaction((tx) => {
+    for (const { record, item } of newest) takeBack(tx, store, record, item);
     // What's no longer remembered only comes off the List.
-    const rest = getLines(tx).filter(
-      (line) =>
-        line.checkedAt &&
-        today(line.checkedAt) === day &&
-        lineKey(line.name) === key,
+    const isIt = (line: { name: string; checkedAt: Date | null }) =>
+      line.checkedAt &&
+      today(line.checkedAt) === day &&
+      lineKey(line.name) === key;
+    const dinners = boughtLines(tx, store).filter(({ line }) => isIt(line));
+    for (const dinner of dinners) dinner.takeOff();
+    const extras = getLines(tx).filter(
+      (line) => line.nightDate === null && isIt(line),
     );
-    for (const line of rest) {
-      const same = eq(listLines.id, line.id);
-      if (line.nightDate) tx.delete(listLines).where(same).run();
-      else {
-        tx.update(listLines).set({ checkedAt: null }).where(same).run();
-      }
+    for (const { id } of extras) {
+      tx.update(listLines)
+        .set({ checkedAt: null })
+        .where(eq(listLines.id, id))
+        .run();
     }
-    return { done, rest };
+    return dinners.length + extras.length;
   });
-  markBack(done);
 
-  if (!done.size && !rest.length) {
+  if (!newest.length && !forgotten) {
     // Sent twice.
     return [...undoStore(db)].findLast(
       ([, one]) =>
@@ -397,7 +414,7 @@ export function putBack(db: Db, key: string, now: Date): string | undefined {
     at: now.getTime(),
     key,
     name: nameOf(key),
-    kept: [...done.values()].some(Boolean),
-    stays: rest.length > 0 && Boolean(getFood(key)),
+    kept: newest.some(({ item }) => item.back!.kept),
+    stays: forgotten > 0 && Boolean(getFood(key)),
   });
 }

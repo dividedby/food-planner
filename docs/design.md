@@ -152,7 +152,7 @@ The dinners are those planned from today to the end of next week, so a weekend s
 - A food checked off stays off its dinner's plate when the kitchen later says it's low, and still counts against what's frozen, so no later dinner counts on that too. Out, or gone from the kitchen, it's needed again
 - After a check-off the page says "Limes are in the basket." or "4 things are in the basket." with **Undo**. For meat, fish, bread and the like it adds what's needed ("Tuesday needs 2 lb.") and **Freeze the extra**, a link to Freeze some that comes back to the List. Ignoring it is skipping it. No amount is guessed
 - The basket counts what was checked off today (US Central), each food once, and links to **In the basket**, closed at the end of the page: each food, its amount and **Put back**, which takes back everything of that food checked off today
-- Undo and Put back return the kitchen row to how it was. A row changed since is left as it is and named. Once the app restarts Undo is too late, and Put back only takes the food off and says the kitchen stays as it is
+- Undo and Put back return the kitchen row to how it was. A row changed since is left as it is and named. A food checked off more than once stays had while any of those check-offs stands, and Undo says it's still in the basket; once all are taken back, in any order, the kitchen and the List are as they were before the first. A dropped dinner's food is taken back too, so undoing the Drop doesn't bring it back as bought. Once the app restarts Undo is too late, and Put back only takes the food off and says the kitchen stays as it is
 
 Also on the List:
 

@@ -535,6 +535,27 @@ describe("checking off", () => {
     expect(await undo(said.undo)).toMatchObject({ did: "taken" });
   });
 
+  it.each([
+    ["older", "Milk is out of the basket. Limes were"],
+    ["newer", "List Limes were"],
+  ])(
+    "says what's still in the basket by another check-off, the %s undone",
+    async (which, start) => {
+      plan(TODAY, "Comet Stew", ["2 limes", "1 cup milk"]);
+      const first = await tap("Add all for Comet Stew");
+      mark("Limes", "out");
+      const second = await tap("Check off limes, 2");
+
+      const taken = await undo((which === "older" ? first : second).undo);
+
+      const said = text(await list(taken));
+      expect(said).toContain(
+        `${start} checked off more than once, so they’re still in the basket.`,
+      );
+      expect(said).not.toContain("changed since");
+    },
+  );
+
   it("puts back from the basket, and says when the kitchen stays", async () => {
     plan(TODAY, "Comet Stew", ["2 limes", "1 cup milk"]);
     await tap("Check off limes, 2");

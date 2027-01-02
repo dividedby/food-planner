@@ -245,6 +245,28 @@ describe("Undo", () => {
     });
   });
 
+  it.each(["older", "newer"])(
+    "ends the same once both are undone, the %s first",
+    (which) => {
+      plan(TODAY, ["2 limes"]);
+      const first = check("lime");
+      mark("Limes", "out");
+      const second = check("lime", LATER);
+      const order = which === "older" ? [first, second] : [second, first];
+
+      undo(order[0]);
+
+      // One still stands, so its line says bought.
+      expect(lines()).toEqual([`${TODAY} limes 2 checked`]);
+
+      undo(order[1]);
+
+      expect(lines()).toEqual([]);
+      // Out was said by hand, so that's what is left.
+      expect(shelf()).toEqual(["fridge Limes out"]);
+    },
+  );
+
   it("leaves the row to a later check-off of the same food", () => {
     plan(TODAY, ["2 limes"]);
     const first = check("lime");
@@ -256,6 +278,25 @@ describe("Undo", () => {
     expect(shelf()).toEqual(["fridge Limes have"]);
     expect(lines()).toEqual([`${TODAY} limes 2 checked`]);
   });
+
+  it.each(["older", "newer"])(
+    "takes out a row two check-offs share, the %s undone first",
+    (which) => {
+      plan(TODAY, ["2 limes"]);
+      const first = check("lime");
+      const id = addExtra(db(), { name: "limes" }, LATER);
+      const second = check({ extra: { id, made: LATER.getTime() } }, LATER);
+      const order = which === "older" ? [first, second] : [second, first];
+
+      undo(order[0]);
+      expect(shelf()).toEqual(["fridge Limes have"]);
+      undo(order[1]);
+
+      expect(shelf()).toEqual([]);
+      expect(lines()).toEqual(["extra limes - open"]);
+      expect(plates()).toEqual([["lime"]]);
+    },
+  );
 
   it("finds the lines after a move, and after a Drop that was undone", () => {
     plan(TODAY, ["2 limes"]);
@@ -270,6 +311,40 @@ describe("Undo", () => {
     undo(milk);
 
     expect(lines()).toEqual([]);
+    expect(shelf()).toEqual([]);
+  });
+
+  it.each(["Undo", "Put back", "Put back once forgotten"])(
+    "takes a dropped dinner's line with it too, by %s",
+    (how) => {
+      stockItem(db(), { place: "fridge", name: "Milk" }, TODAY);
+      mark("Milk", "low");
+      plan(TODAY, ["1 cup milk"]);
+      plan(NEXT, ["1 cup milk"]);
+      const token = check("milk");
+      const dropped = dropFromList(db(), TODAY, planWas(db(), TODAY), TODAY);
+      if (how === "Put back once forgotten") undoStore(db()).delete(token!);
+
+      if (how === "Undo") undo(token);
+      else back("milk");
+      undoDrop(db(), dropped.token!, TODAY);
+
+      expect(lines()).toEqual([]);
+    },
+  );
+
+  it("finds a line moved after its Drop was undone", () => {
+    plan(TODAY, ["2 limes"]);
+    const token = check("lime");
+    const dropped = dropFromList(db(), TODAY, planWas(db(), TODAY), TODAY);
+    // Takes the dropped line's old id.
+    addExtra(db(), { name: "foil" }, NOW);
+    undoDrop(db(), dropped.token!, TODAY);
+    swapNights(db(), TODAY, "2027-01-02");
+
+    undo(token);
+
+    expect(lines()).toEqual(["extra foil - open"]);
     expect(shelf()).toEqual([]);
   });
 

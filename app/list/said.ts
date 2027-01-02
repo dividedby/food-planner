@@ -93,6 +93,15 @@ function basketSays(items: readonly { name: string }[], where: string) {
   return `${subject} ${many || isPlural(first.name) ? "are" : "is"} ${where}.`;
 }
 
+/** What another check-off keeps in the basket after an Undo, or nothing. */
+function stillIn(items: readonly { name: string }[]) {
+  if (!items.length) return "";
+  const names = items.map((item) => item.name);
+  const many = names.length > 1 || isPlural(names[0]);
+  const [were, are] = many ? ["were", "they’re"] : ["was", "it’s"];
+  return `${capital(AND.format(names))} ${were} checked off more than once, so ${are} still in the basket.`;
+}
+
 /**
  * What the List says of a check-off, its Undo or a Put back, from its address.
  * `record` is what's remembered of it.
@@ -120,11 +129,15 @@ export function checkedWords(
     return items.length ? basketSays(items, "in the basket") : undefined;
   }
   if (did === "taken" && record.items.every((item) => item.back)) {
-    const kept = record.items.filter((item) => item.back!.kept);
-    const names = kept.map((item) => item.name);
+    const out = record.items.filter((item) => !item.back!.stands);
+    const kept = out.filter((item) => item.back!.kept);
     return [
-      basketSays(record.items, "out of the basket"),
-      leftAlone(names, "changed since"),
+      out.length && basketSays(out, "out of the basket"),
+      stillIn(record.items.filter((item) => item.back!.stands)),
+      leftAlone(
+        kept.map((item) => item.name),
+        "changed since",
+      ),
     ]
       .filter(Boolean)
       .join(" ");
