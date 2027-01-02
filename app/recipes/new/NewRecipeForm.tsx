@@ -437,7 +437,8 @@ function RetryButton() {
 
 function SaveButton({ looks }: { looks: boolean }) {
   const { pending, reading } = useSending();
-  const busy = looks ? "Checking…" : "Saving…";
+  // Only the server knows whether this save will look, so one wording for both.
+  const busy = looks ? "One moment…" : "Saving…";
   return (
     <PrimaryButton type="submit" disabled={pending}>
       {pending && !reading ? busy : "Save recipe"}

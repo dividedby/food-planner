@@ -19,11 +19,7 @@ export default async function Check({
 }: PageProps<"/recipes/[id]/check">) {
   const recipe = await findRecipe(params);
   const { on, paused, note } = claudeStatus(getDb());
-  const sendable = mayBeSent({
-    urls: [recipe.url],
-    source: recipe.source?.name,
-  });
-  const off = !sendable
+  const off = !mayBeSent(recipe)
     ? "This one is from Delish, so it isn’t sent to Claude."
     : !on
       ? "Claude isn’t set up."

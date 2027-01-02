@@ -137,7 +137,7 @@ export default async function RecipePage({
   const claude = claudeStatus(getDb());
   const checkable =
     claude.on &&
-    mayBeSent({ urls: [recipe.url], source: recipe.source?.name }) &&
+    mayBeSent(recipe) &&
     recipe.original.ingredients.some(({ text }) => !isHeading(text));
 
   const clarify = clarifyIngredient.bind(null, recipe.id);

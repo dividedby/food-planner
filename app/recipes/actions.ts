@@ -272,10 +272,7 @@ async function readLink(data: FormData): Promise<AddState> {
   const { view, notice } = found;
 
   // Looked over as it's read, so the words are there on the check screen.
-  const sendable = mayBeSent({
-    urls: [values.url],
-    source: values.sourceName,
-  });
+  const sendable = mayBeSent(data, values);
   const look =
     view === "check" && !Object.keys(errors).length && lines.length && sendable
       ? await lookFor(data, "read", {
@@ -374,12 +371,8 @@ async function createRecipe(
     const unseen = toCheck(lines).filter(
       (line) => line !== titleLine && !looked.includes(line),
     );
-    // The address counts even under an answer that doesn't save it.
-    const sendable = mayBeSent({
-      urls: [recipe.url, values.url, triedOf(data)],
-      source: recipe.source?.name,
-    });
-    if (unseen.length && sendable) {
+    // What was posted counts too, under an answer that doesn't save it.
+    if (unseen.length && mayBeSent(data, recipe)) {
       // The one wait.
       const look = await lookFor(data, "save", {
         title: recipe.title,
@@ -417,8 +410,11 @@ async function createRecipe(
       const text = answer && writeFor(answer)(line.text);
       return text ? { ...line, text } : line;
     });
+    // The title's line isn't sent, so a recipe that keeps it wasn't all seen.
     const seen =
-      checked.length > 0 && checked.every((line) => looked.includes(line));
+      titleAnswer !== "keep" &&
+      checked.length > 0 &&
+      checked.every((line) => looked.includes(line));
     id = saveRecipe(
       getDb(),
       {
@@ -434,6 +430,19 @@ async function createRecipe(
   revalidatePath("/recipes");
   redirect(`/recipes/${id}`);
 }
+
+/** What a look is sent of a saved recipe */
+const wordingOf = ({
+  title,
+  original,
+}: {
+  title: string;
+  original: RecipeBody;
+}) => ({
+  title,
+  lines: original.ingredients.map((line) => line.text),
+  steps: original.steps.map((step) => step.text),
+});
 
 /** What the "Check the wording" page answers */
 export type CheckState = {
@@ -460,22 +469,15 @@ export async function checkWording(
   const href = `/recipes/${recipe.id}`;
 
   if (data.get("step") === "look") {
-    const sendable = mayBeSent({
-      urls: [recipe.url],
-      source: recipe.source?.name,
-    });
-    if (!sendable) {
+    if (!mayBeSent(recipe)) {
       return {
         message: "This one is from Delish, so it isn’t sent to Claude.",
       };
     }
-    const lines = toCheck(recipe.original.ingredients.map((line) => line.text));
+    const was = wordingOf(recipe);
+    const lines = toCheck(was.lines);
     if (!lines.length) return { nothing: true };
-    const look = await lookFor(data, recipe.id, {
-      title: recipe.title,
-      lines,
-      steps: recipe.original.steps.map((step) => step.text),
-    });
+    const look = await lookFor(data, recipe.id, { ...was, lines });
     if (!look.ok) {
       const message = {
         off: "Claude isn’t set up, so nothing was checked.",
@@ -487,6 +489,11 @@ export async function checkWording(
     // It may have been changed or deleted while Claude looked.
     const now = formRecipe(recipeId, data);
     if (!now) return gone;
+    if (!isDeepStrictEqual(wordingOf(now), was)) {
+      const message =
+        "This recipe changed while Claude was looking, so nothing was saved. Check it again.";
+      return { message };
+    }
     setLookedAt(getDb(), now.id, new Date());
     revalidatePath(href);
     const asked = now.original.ingredients.flatMap(({ id, text }) => {

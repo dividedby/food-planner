@@ -86,6 +86,13 @@ function kindOf(error: unknown) {
   ) {
     return "timed out";
   }
+  // Cut off part way through the answer, the abort comes as it is.
+  if (
+    error instanceof DOMException &&
+    ["TimeoutError", "AbortError"].includes(error.name)
+  ) {
+    return "timed out";
+  }
   if (error instanceof Anthropic.APIConnectionError) return "no connection";
   if (error instanceof Anthropic.AuthenticationError) return "key refused";
   if (error instanceof Anthropic.RateLimitError) return "too many calls";

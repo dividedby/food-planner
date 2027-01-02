@@ -3,14 +3,15 @@
 // here writes a recipe. Server only.
 
 import { isDeepStrictEqual } from "node:util";
-import { checkRecipe, isHeading } from "../allergy/check";
+import { checkRecipe, isHeading, type Hit } from "../allergy/check";
 import { ALLERGENS, GROUPS } from "../allergy/tags";
 import { askClaude, type Why } from "../claude";
 import { LOOK_SCHEMA, LOOK_SYSTEM } from "../claude/look-prompt";
 import type { Db } from "../db/client";
 import { findLink, isDelish } from "../import";
-import { FOODS, parseIngredient } from "../ingredients";
+import { FOODS, matchFood, parseIngredient } from "../ingredients";
 import { normalise } from "../ingredients/match";
+import { readUnit } from "../ingredients/units";
 import { MAX } from "./categories";
 import { visible } from "./form";
 import { questionFor, worded, type Question } from "./unclear";
@@ -37,46 +38,184 @@ const LONGEST_WORDING = 60;
 const MOST_ASKED = MAX.ingredients.lines;
 const MOST_STEPS = 6000;
 
-/** Delish's recipes aren't sent to Claude, whoever typed them in (ADR 0007). */
-export function mayBeSent({
-  urls,
-  source,
-}: {
-  urls: (string | null | undefined)[];
-  source?: string;
-}) {
-  const fromDelish = urls.some((url) => {
-    const link = url && findLink(url);
-    return Boolean(link) && isDelish(new URL(link as string).hostname);
-  });
-  return !fromDelish && !/\bdelish\b/i.test(source ?? "");
+// Where a recipe says it's from, in the forms and on a saved one. The title
+// isn't: "delish" there is only a word.
+const ADDRESS_FIELDS = ["url", "link", "tried"];
+const NAME_FIELDS = ["sourceName", "bookName", "personName", "sourceDetail"];
+// Anywhere in an address, as in an archive's copy of a page.
+const DELISH_ADDRESS = /(?<![a-z0-9-])delish\.com(?![a-z0-9-]|\.[a-z0-9])/i;
+const DELISH_NAME = /\bdelish\b/i;
+
+/** An address may carry another one, spelled with %2F and the like. */
+function spelledOut(address: string) {
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
 }
 
-// Every rule there is, so no household's list is needed, or sent.
+function delishAddress(address: string) {
+  const link = findLink(address);
+  return (
+    DELISH_ADDRESS.test(spelledOut(spelledOut(address))) ||
+    (link !== undefined && isDelish(new URL(link).hostname))
+  );
+}
+
+/**
+ * Delish's recipes aren't sent to Claude, whoever typed them in (ADR 0007).
+ * Takes whole forms and recipes, and picks the fields itself: every one that
+ * says where it's from, whatever the form's answer was.
+ */
+export function mayBeSent(...from: (FormData | object)[]) {
+  return !from.some((one) => {
+    const { source } = one as { source?: { name?: string } | null };
+    const texts = (fields: string[]) =>
+      fields
+        .flatMap((field): unknown[] =>
+          one instanceof FormData
+            ? one.getAll(field)
+            : [(one as Record<string, unknown>)[field]],
+        )
+        .filter((value) => typeof value === "string");
+    return (
+      texts(ADDRESS_FIELDS).some(delishAddress) ||
+      [...texts(NAME_FIELDS), source?.name ?? ""].some((name) =>
+        DELISH_NAME.test(name),
+      )
+    );
+  });
+}
+
+// Every rule there is, so no household's list is needed, or sent. A single food
+// is checked as avoided too, which covers less than an allergy to it does.
+const EVERY_FOOD = FOODS.map(({ id }) => `food:${id}`);
 const EVERY_RULE = {
   allergies: [
     ...ALLERGENS.map((name) => `allergen:${name}`),
     ...GROUPS.map((name) => `group:${name}`),
-    ...FOODS.map(({ id }) => `food:${id}`),
+    ...EVERY_FOOD,
   ],
-  avoid: [],
+  avoid: EVERY_FOOD,
 };
 
-function warnings(line: string) {
-  const body = { ingredients: [{ id: "i1", text: line }], steps: [] };
-  const { hits } = checkRecipe({ title: "", body }, EVERY_RULE);
-  return new Map(hits.map((hit) => [hit.rule, hit.level === "has" ? 2 : 1]));
+type Recipe = Parameters<typeof checkRecipe>[0];
+const recipeOf = (lines: string[], title = "", steps: string[] = []) => ({
+  title,
+  body: {
+    ingredients: lines.map((text, i) => ({ id: `i${i + 1}`, text })),
+    steps: steps.map((text, i) => ({ id: `s${i + 1}`, text })),
+  },
+});
+const hitsOn = (recipe: Recipe) => checkRecipe(recipe, EVERY_RULE).hits;
+
+const RANK: Record<Hit["level"], number> = { maybe: 1, mention: 2, has: 3 };
+const PLACE = ["rule", "kind", "level", "where"];
+/** All else a hit carries, such as "optional", says it less strongly. */
+const softening = (hit: Hit) =>
+  Object.fromEntries(
+    Object.entries(hit).filter(([name]) => !PLACE.includes(name)),
+  );
+
+/** Whether the new warning says at least as much as the old one did. */
+function asStrong(now: Hit, was: Hit) {
+  const soft = softening(now);
+  return (
+    RANK[now.level] >= RANK[was.level] &&
+    (!Object.keys(soft).length || isDeepStrictEqual(soft, softening(was)))
+  );
 }
 
-// A "maybe" for one food, such as red onion on "onion", is what a clarification
-// settles. Every other warning has to stay as strong.
-function losesWarning(before: string, after: string) {
-  const now = warnings(after);
-  return [...warnings(before)].some(
-    ([rule, strength]) =>
-      strength > (now.get(rule) ?? 0) &&
-      (!rule.startsWith("food:") || strength === 2),
-  );
+/** Whether any of these warnings is weaker, or gone, on `after`. */
+function weakens(before: Hit[], after: Recipe) {
+  // Only what was there can get weaker, so only that is looked for.
+  const rules = (kind: Hit["kind"]) => [
+    ...new Set(
+      before.filter((hit) => hit.kind === kind).map((hit) => hit.rule),
+    ),
+  ];
+  const { hits } = checkRecipe(after, {
+    allergies: rules("allergy"),
+    avoid: rules("avoid"),
+  });
+  return before.some((was) => {
+    // A "maybe" for one food, such as red onion on "onion", is what a
+    // clarification settles.
+    if (was.rule.startsWith("food:") && was.level === "maybe") return false;
+    return !hits.some(
+      (now) =>
+        now.rule === was.rule &&
+        now.kind === was.kind &&
+        asStrong(now, was) &&
+        (isDeepStrictEqual(now.where, was.where) ||
+          // A step needn't say what a line now plainly has.
+          (was.where.type !== "ingredient" &&
+            now.where.type === "ingredient" &&
+            now.level === "has")),
+    );
+  });
+}
+
+/** The rest of a recipe, for what its title and steps say about a line. */
+export type Context = { title: string; steps: string[] };
+
+/** Whether writing `after` over a line would weaken a warning. */
+type Loses = (after: string) => boolean;
+
+function losesFrom(line: string, whole?: Context & { lines: string[] }): Loses {
+  const alone = hitsOn(recipeOf([line]));
+  const around =
+    whole && hitsOn(recipeOf(whole.lines, whole.title, whole.steps));
+  return (after) =>
+    weakens(alone, recipeOf([after])) ||
+    // A longer name can change what "milk" in a step is taken to mean.
+    (around !== undefined &&
+      weakens(
+        around,
+        recipeOf(
+          whole!.lines.map((one) => (one === line ? after : one)),
+          whole!.title,
+          whole!.steps,
+        ),
+      ));
+}
+
+// Words that say how much, besides the units.
+const AMOUNT_WORDS = new Set(
+  [
+    "zero one two three four five six seven eight nine ten eleven twelve",
+    "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty",
+    "thirty forty fifty sixty seventy eighty ninety hundred thousand dozen",
+    "dozens half halves halved quarter quarters third thirds fourth fourths",
+    "eighth eighths single double doubled doubles triple tripled triples",
+    "quadruple quadrupled twice thrice times pair pairs couple few several",
+    "another handful handfuls splash splashes spoonful spoonfuls cupful",
+    "cupfuls glug glugs tin tins carton cartons tub tubs container containers",
+    "piece pieces",
+  ]
+    .join(" ")
+    .split(" "),
+);
+
+const amountsIn = (text: string) =>
+  normalise(text)
+    .split(/[^\p{L}]+/u)
+    .flatMap((word) => {
+      const unit = readUnit([word], 0)?.unit;
+      return unit ?? (AMOUNT_WORDS.has(word) ? word : []);
+    });
+
+/** A food's own name, such as "five spice", brings no amount with it. */
+function addsAmount(line: string, after: string, wording: string) {
+  if (matchFood(wording)) return false;
+  const had = amountsIn(line);
+  return amountsIn(after).some((amount) => {
+    const at = had.indexOf(amount);
+    if (at < 0) return true;
+    had.splice(at, 1);
+    return false;
+  });
 }
 
 /** Amounts, units, how many foods and every number. */
@@ -105,7 +244,13 @@ const HIDDEN =
   /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
 /** Why this wording can't take the words' place, if it can't. */
-function refusal(line: string, at: number, word: string, wording: string) {
+function refusal(
+  line: string,
+  at: number,
+  word: string,
+  wording: string,
+  loses: Loses,
+) {
   if (HIDDEN.test(wording)) return "hidden characters or more than one line";
   if (!wording || visible(wording) !== wording) return "blank or padded";
   if (wording.length > LONGEST_WORDING) return "too long";
@@ -116,14 +261,20 @@ function refusal(line: string, at: number, word: string, wording: string) {
   if (!isDeepStrictEqual(shape(line), shape(after))) {
     return "changes the amounts, units or number of foods";
   }
-  if (!parseIngredient(after).recognised && !parseIngredient(line).recognised) {
-    return "Picnic doesn't know that food either";
+  if (addsAmount(line, after, wording)) return "brings in an amount";
+  if (!parseIngredient(after).recognised) {
+    return "Picnic wouldn't know the line";
   }
-  if (losesWarning(line, after)) return "loses an allergy warning";
+  if (loses(after)) return "weakens an allergy warning";
 }
 
 /** The question these wordings make about a line, and what was thrown away. */
-function wordingQuestion(line: string, word: unknown, better: unknown) {
+function wordingQuestion(
+  line: string,
+  word: unknown,
+  better: unknown,
+  whole?: Context & { lines: string[] },
+) {
   const dropped: Dropped[] = [];
   const drop = (why: string, wording?: string) => {
     dropped.push({ line, words: String(word), wording, why });
@@ -138,11 +289,12 @@ function wordingQuestion(line: string, word: unknown, better: unknown) {
       : undefined;
   if (at === undefined) return drop("those words aren't there exactly once");
   const words = word as string;
+  const loses = losesFrom(line, whole);
 
   const wordings = (Array.isArray(better) ? better : []).filter(
     (one): one is string => {
       if (typeof one !== "string") return false;
-      const why = refusal(line, at, words, one);
+      const why = refusal(line, at, words, one, loses);
       if (why) dropped.push({ line, words, wording: one, why });
       return !why;
     },
@@ -166,7 +318,7 @@ function wordingQuestion(line: string, word: unknown, better: unknown) {
  * Claude's answer, checked against the numbered lines it was sent. Undefined
  * when it isn't an answer at all.
  */
-export function sift(lines: string[], answer: unknown) {
+export function sift(lines: string[], answer: unknown, context?: Context) {
   const unclear = (answer as { unclear?: unknown } | null)?.unclear;
   if (!Array.isArray(unclear)) return;
   const questions = new Map<string, Question>();
@@ -185,7 +337,8 @@ export function sift(lines: string[], answer: unknown) {
     } else if (questions.has(line)) {
       dropped.push({ line, words: String(words), why: "one question a line" });
     } else {
-      const made = wordingQuestion(line, words, better);
+      const whole = context && { ...context, lines };
+      const made = wordingQuestion(line, words, better, whole);
       dropped.push(...made.dropped);
       if (made.question) questions.set(line, made.question);
     }
@@ -230,7 +383,7 @@ export async function lookOver(
     schema: LOOK_SCHEMA,
   });
   if (!result.ok) return result;
-  const sifted = sift(sent, result.answer);
+  const sifted = sift(sent, result.answer, { title, steps });
   if (!sifted) return { ok: false, why: "failed" };
 
   const questions = new Map(

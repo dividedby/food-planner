@@ -2,17 +2,19 @@
 // and a stand-in for the network.
 
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addRecipe, checkWording } from "@/app/recipes/actions";
 import {
   addChange,
+  correctOriginal,
   getChanges,
   getOurVersion,
   getRecipe,
   listRecipes,
   saveRecipe,
 } from "@/lib/db/recipes";
-import { claudeCalls } from "@/lib/db/schema";
+import { claudeCalls, recipes } from "@/lib/db/schema";
 import { fetchPage } from "@/lib/import/fetch";
 import { reserveClaudeCall } from "@/lib/db/spending";
 import type { AddState } from "@/lib/recipes/form";
@@ -192,6 +194,18 @@ describe("New recipe", () => {
     expect(api).toHaveBeenCalledTimes(1);
   });
 
+  it("isn't marked checked when the title's line is kept, as it wasn't sent", async () => {
+    await create({
+      ...STEW,
+      ingredients: "Moon stew\n2 cups moon milk",
+      looked: ["2 cups moon milk", "Moon stew"],
+      titleLine: "Moon stew",
+      titleAnswer: "keep",
+    });
+
+    expect(saved()[0].lookedAt).toBeNull();
+  });
+
   it("asks which pepper in the same list", async () => {
     const first = await create({ ...STEW, ingredients: "1 cup pepper" });
 
@@ -240,6 +254,10 @@ describe("New recipe", () => {
     // Typed in after the link couldn't be read
     { sourceKind: "", url: "https://www.delish.com/moon-stew" },
     { sourceKind: "book", bookName: "Delish" },
+    // Whatever the answer picked
+    { sourceKind: "", bookName: "Delish" },
+    { sourceKind: "person", personName: "Ann", bookName: "Delish" },
+    { sourceKind: "book", bookName: "Moon Mag", sourceDetail: "delish.com" },
   ])("never sends Delish: %j", async (source) => {
     await create({ ...STEW, ...source });
 
@@ -296,6 +314,52 @@ describe("Check the wording", () => {
       "3 cups whole milk",
     );
     expect(getChanges(db(), id)).toHaveLength(1);
+  });
+
+  it.each([
+    ["title", { title: "Sun tea" }],
+    ["lines", { ingredients: [{ text: "9 cups moon milk" }] }],
+    ["steps", { steps: [{ text: "Boil." }] }],
+  ])("says so when the %s change while Claude looks", async (_, change) => {
+    const { id, post } = moonTea();
+    const reply = api.getMockImplementation()!;
+    api.mockImplementation((...args) => {
+      const { title, original } = getRecipe(db(), id)!;
+      const next = {
+        ...original,
+        ingredients: original.ingredients,
+        steps: [],
+      };
+      correctOriginal(db(), id, {
+        title: "title" in change ? change.title : title,
+        original: {
+          ...next,
+          ...("ingredients" in change && {
+            ingredients: change.ingredients,
+          }),
+          ...("steps" in change && { steps: change.steps }),
+        },
+      });
+      return reply(...args);
+    });
+
+    const { state } = await post({ step: "look" });
+
+    expect(state!.message).toContain("changed");
+    expect(state!.nothing).toBeUndefined();
+    expect(getRecipe(db(), id)!.lookedAt).toBeNull();
+  });
+
+  it("never sends a saved recipe whose page says Delish", async () => {
+    const { id, post } = moonTea();
+    db()
+      .update(recipes)
+      .set({ sourceDetail: "from delish.com" })
+      .where(eq(recipes.id, id))
+      .run();
+
+    expect((await post({ step: "look" })).state!.message).toContain("Delish");
+    expect(api).not.toHaveBeenCalled();
   });
 
   it("saves nothing from an out-of-date page", async () => {

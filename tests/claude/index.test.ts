@@ -170,4 +170,20 @@ describe("askClaude", () => {
     expect(row.settled).toBe(false);
     expect(row.costMicros).toBeGreaterThan(4000);
   });
+
+  it("names a time-out in the middle of the answer, and keeps the most", async () => {
+    const body = new ReadableStream({
+      start: (stream) =>
+        stream.error(new DOMException("made up", "TimeoutError")),
+    });
+    api.mockResolvedValue(
+      new Response(body, { headers: { "content-type": "application/json" } }),
+    );
+
+    expect(await ask()).toEqual({ ok: false, why: "failed" });
+    expect(vi.mocked(console.error).mock.lastCall).toContain("timed out");
+    const [row] = calls();
+    expect(row.settled).toBe(false);
+    expect(row.costMicros).toBeGreaterThan(4000);
+  });
 });

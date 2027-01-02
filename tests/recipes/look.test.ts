@@ -65,6 +65,50 @@ describe("sift", () => {
     expect(choices(line, words, wording)).toEqual([]);
   });
 
+  // The food stays on the line, but its warning is said more weakly.
+  it.each([
+    ["1 cup whole milk or butter", "whole milk", "water"],
+    ["2 tbsp butter", "butter", "butter, optional"],
+    ["2 tbsp butter", "butter", "butter (optional)"],
+    ["2 tbsp butter", "butter", "butter, if desired"],
+    ["1 cup water or butter", "water", "whole milk or oil"],
+  ])("never weakens one: %s, %s to %s", (line, words, wording) => {
+    expect(choices(line, words, wording)).toEqual([]);
+  });
+
+  // Naming "oat milk" would make the step's "milk" read as that, and go quiet.
+  it("never quiets a warning the steps give", () => {
+    const answer = {
+      unclear: [{ line: 1, words: "moon drink", better: ["oat milk"] }],
+    };
+    const context = { title: "Moon pudding", steps: ["Pour in the milk."] };
+
+    expect(sift(["1 cup moon drink"], answer)!.questions.size).toBe(1);
+    expect(sift(["1 cup moon drink"], answer, context)!.questions.size).toBe(0);
+  });
+
+  it.each([
+    "milk, three cups",
+    "milk, doubled",
+    "milk twice",
+    "a dozen milk",
+    "milk, cups",
+    "milk by the handful",
+  ])("never brings in an amount: %s", (wording) => {
+    expect(choices("2 cups moon milk", "moon milk", wording)).toEqual([]);
+    expect(choices("2 cups milk", "milk", wording)).toEqual([]);
+  });
+
+  it("knows a food's name isn't an amount", () => {
+    expect(choices("1 tsp moon spice", "moon spice", "five spice")).toEqual([
+      "five spice",
+    ]);
+  });
+
+  it("never leaves a line less known than it was", () => {
+    expect(choices("1 cup milk", "milk", "milk, moonwise")).toEqual([]);
+  });
+
   it("lets check the label go, and keeps the wordings that pass", () => {
     expect(
       choices("1 cup moon flour", "moon flour", "sun flour", "flour"),
@@ -122,13 +166,41 @@ describe("writeFor", () => {
 });
 
 describe("mayBeSent", () => {
+  const form = (name: string, value: string) => {
+    const data = new FormData();
+    data.set(name, value);
+    return data;
+  };
+
   it.each([
-    [{ urls: ["https://www.delish.com/a"] }, false],
-    [{ urls: ["delish.com/a"] }, false],
-    [{ urls: [], source: "Delish" }, false],
-    [{ urls: ["https://example.com/delish"], source: "Moon Kitchen" }, true],
-    [{ urls: [undefined, ""] }, true],
-  ])("%j: %s", (recipe, sent) => {
-    expect(mayBeSent(recipe)).toBe(sent);
+    ["url", "https://www.delish.com/a"],
+    ["url", "delish.com/a"],
+    ["link", "https://DELISH.com./a"],
+    ["tried", "https://web.archive.org/web/2026/https://www.delish.com/a"],
+    ["url", "https://example.com/copy?of=https%3A%2F%2Fdelish.com%2Fa"],
+    ["sourceName", "Delish"],
+    ["bookName", "Delish"],
+    ["personName", "delish kitchen"],
+    ["sourceDetail", "from delish.com"],
+  ])("never sends a form with %s %s", (name, value) => {
+    expect(mayBeSent(form(name, value))).toBe(false);
+    expect(mayBeSent({ [name]: value })).toBe(false);
+  });
+
+  it.each([
+    ["url", "https://example.com/delish"],
+    ["url", "https://notdelish.com/a"],
+    ["sourceName", "Moon Kitchen"],
+    ["title", "Delish moon stew"],
+  ])("sends one with %s %s", (name, value) => {
+    expect(mayBeSent(form(name, value))).toBe(true);
+  });
+
+  it("reads a saved recipe's source, page and address", () => {
+    const saved = { url: null, source: null, sourceDetail: null };
+
+    expect(mayBeSent(saved)).toBe(true);
+    expect(mayBeSent({ ...saved, source: { name: "Delish" } })).toBe(false);
+    expect(mayBeSent({ ...saved, sourceDetail: "delish.com" })).toBe(false);
   });
 });
