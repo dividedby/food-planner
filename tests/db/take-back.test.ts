@@ -20,9 +20,10 @@ import { NOW, TODAY, testDb } from "./helpers";
 const db = testDb();
 const NIGHTS = [TODAY, "2027-01-01", "2027-01-02"];
 const FOODS = ["lime", "milk"];
-// A couple of seconds here. Raise both to look harder.
+// A couple of seconds here, more in CI. Raise all three to look harder.
 const SEQUENCES = 100;
 const STEPS = 14;
+const TIMEOUT = 30_000;
 
 /** mulberry32: a whole number below `n`. */
 function seeded(seed: number) {
@@ -118,7 +119,7 @@ function holds(before: Before, story: string) {
 }
 
 describe("taking check-offs back", () => {
-  it("ends as it began, whatever the order", () => {
+  it("ends as it began, whatever the order", { timeout: TIMEOUT }, () => {
     const recipeId = saveRecipe(
       db(),
       {
