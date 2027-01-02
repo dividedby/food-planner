@@ -120,7 +120,7 @@ export const linesOf = (value: string) =>
     .map(visible)
     .filter(Boolean);
 
-function short(
+export function short(
   errors: Errors,
   field: string,
   typed: string,
@@ -353,7 +353,7 @@ function readFacts(
   };
 }
 
-function checkSticker(errors: Errors, choice: string, also?: string) {
+export function checkSticker(errors: Errors, choice: string, also?: string) {
   if (
     choice &&
     choice !== NONE_FIT &&
@@ -364,7 +364,7 @@ function checkSticker(errors: Errors, choice: string, also?: string) {
   }
 }
 
-function chooseSticker(
+export function chooseSticker(
   choice: string,
   title: string,
   ingredients: string[],

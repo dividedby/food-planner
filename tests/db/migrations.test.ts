@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +15,7 @@ import {
   generateSQLiteDrizzleJson,
   generateSQLiteMigration,
 } from "drizzle-kit/api";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, openDb } from "@/lib/db/client";
 import * as schema from "@/lib/db/schema";
@@ -52,6 +60,37 @@ describe("database", () => {
 
     expect(state()).toEqual(first);
     expect(query(path, "SELECT * FROM recipes")).toEqual([]);
+  });
+
+  it("adds extra lines without touching what an older release wrote", () => {
+    const path = join(folder, "picnic.db");
+    // The migrations as they were before simple meals.
+    const before = join(folder, "before");
+    cpSync(join(root, "drizzle"), before, { recursive: true });
+    const journal = join(before, "meta", "_journal.json");
+    const { entries, ...rest } = JSON.parse(readFileSync(journal, "utf8"));
+    writeFileSync(
+      journal,
+      JSON.stringify({ ...rest, entries: entries.slice(0, 4) }),
+    );
+    const old = openDb(path);
+    migrate(old, { migrationsFolder: before });
+    // As the previous release writes a recipe, naming no new column.
+    const insert = `INSERT INTO recipes (title, original, last_line_id, created_at)
+      VALUES ('Moon Toast', '{"ingredients":[],"steps":[]}', 0, 0)`;
+    old.$client.exec(insert);
+    old.$client.close();
+
+    runMigrate(path);
+
+    const sqlite = new Database(path);
+    sqlite.exec(insert);
+    expect(
+      sqlite.prepare("SELECT title, kind, extra_lines FROM recipes").all(),
+    ).toEqual(
+      Array(2).fill({ title: "Moon Toast", kind: "full", extra_lines: null }),
+    );
+    sqlite.close();
   });
 
   it("opens with WAL and foreign keys on", () => {

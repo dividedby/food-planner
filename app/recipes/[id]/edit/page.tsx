@@ -7,7 +7,7 @@ import { detailsOf, getOurVersion, listSources } from "@/lib/db/recipes";
 import { SAME_STICKER } from "@/lib/recipes/categories";
 import { saveDetails } from "../../actions";
 import styles from "../../recipes.module.css";
-import { findRecipe } from "../find";
+import { findVersioned } from "../find";
 import { EditForm } from "./EditForm";
 
 export const metadata: Metadata = { title: "Edit source and sticker" };
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Edit source and sticker" };
 export default async function Edit({
   params,
 }: PageProps<"/recipes/[id]/edit">) {
-  const recipe = await findRecipe(params);
+  const recipe = await findVersioned(params);
   const sources = listSources(getDb()).map((source) => source.name);
   const { source, sourceDetail, url } = recipe;
   const href = `/recipes/${recipe.id}`;

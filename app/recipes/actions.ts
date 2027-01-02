@@ -6,9 +6,11 @@ import { redirect, RedirectType } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import {
   addChange,
+  addSteps,
   clarifyLine,
   correctOriginal,
   deleteRecipe,
+  editSimpleMeal,
   findRecipeByUrl,
   getChanges,
   getOurVersion,
@@ -16,6 +18,7 @@ import {
   listSources,
   makeOriginal,
   saveRecipe,
+  saveSimpleMeal,
   setLookedAt,
   setVerdict,
   updateRecipeDetails,
@@ -69,6 +72,11 @@ import {
   type FormState,
 } from "@/lib/recipes/form";
 import { readSize, sizeQuery } from "@/lib/recipes/size";
+import {
+  parseSimpleForm,
+  SIMPLE_FIELDS,
+  type SimpleState,
+} from "@/lib/recipes/simple";
 import { suggestSticker } from "@/lib/recipes/sticker";
 import { questionFor } from "@/lib/recipes/unclear";
 import { sendOnce } from "@/lib/send-once";
@@ -139,6 +147,8 @@ function formRecipe(recipeId: number, data: FormData) {
 const madeOf = (data: FormData) => String(data.get("made"));
 
 const GONE = "Someone deleted this recipe, so nothing was saved.";
+const ONE_VERSION =
+  "This is a simple meal, so change it with “Edit this meal”. Nothing was saved.";
 const NOT_THAT_NIGHT =
   "That night isn’t recorded with this recipe any more, so nothing was saved.";
 const STALE =
@@ -429,6 +439,158 @@ async function createRecipe(
   redirect(`/recipes/${id}`);
 }
 
+/** What "Pick for me" would draw for a simple meal's fields. */
+const suggestedMeal = (values: Record<string, string>) =>
+  suggestSticker(values.title ?? "", linesOf(values.need ?? "")).sticker;
+
+/**
+ * Saves a new simple meal, once its lines have been looked over, as
+ * `createRecipe` does a recipe. Only the title and the lines are sent.
+ */
+export async function addSimpleMeal(
+  _prev: SimpleState,
+  data: FormData,
+): Promise<SimpleState> {
+  const values = formValues(data, SIMPLE_FIELDS);
+  let asked = readAsked(data, householdRules(getDb()));
+  let looked = data.getAll("looked").map(String);
+  let note: string | undefined;
+  const refuse = (errors: Record<string, string>): SimpleState => ({
+    errors,
+    values,
+    words: asked,
+    looked,
+    note: note ?? noteAfter(),
+    suggested: suggestedMeal(values),
+  });
+  const picks = asked.map(({ line, picked }) => [line, picked]);
+  const key = once.key(data, ["simple", values, picks]);
+
+  let stop = false;
+  if (once.get(key) === undefined) {
+    const first = parseSimpleForm(data);
+    if (!first.ok) return refuse(first.errors);
+
+    const { title, need, extras } = first.meal;
+    const lines = [...need, ...extras];
+    const unseen = toCheck(lines).filter((line) => !looked.includes(line));
+    if (unseen.length && mayBeSent(data)) {
+      // The one wait.
+      const what = { title, lines: unseen, steps: [] };
+      const look = await lookFor(data, "simple", what);
+      note = noteAfter(look);
+      if (look.ok) {
+        looked = [...looked, ...unseen];
+        const found = newQuestions(look);
+        asked = [
+          // A question about a line that's been edited away goes with it.
+          ...asked.filter((one) => lines.includes(one.line)),
+          ...found.filter((one) => asked.every((was) => was.line !== one.line)),
+        ];
+        stop = found.length > 0;
+      }
+    }
+  }
+
+  // Nothing below waits, so no other request runs in between.
+  let id = once.get(key);
+  if (id === undefined) {
+    const parsed = parseSimpleForm(data);
+    if (!parsed.ok) return refuse(parsed.errors);
+    if (stop) return { ...refuse({}), unsaved: true };
+
+    const { need, extras } = parsed.meal;
+    const answered = (line: string) => {
+      const answer = asked.find((one) => one.line === line && one.picked);
+      return (answer && writeFor(answer)(line)) || line;
+    };
+    const checked = toCheck([...need, ...extras]);
+    const seen = checked.every((line) => looked.includes(line));
+    id = saveSimpleMeal(
+      getDb(),
+      {
+        ...parsed.meal,
+        need: need.map(answered),
+        extras: extras.map(answered),
+        ...(seen && { lookedAt: new Date() }),
+      },
+      new Date(),
+    );
+    once.remember(key, id);
+  }
+
+  revalidatePath("/recipes");
+  redirect(`/recipes/${id}`);
+}
+
+const HAS_STEPS =
+  "This one has steps now, so nothing was saved. It’s changed as a recipe.";
+const MEAL_STALE =
+  "Someone else saved this meal while you were typing, so nothing was saved. Your text is still here.";
+
+/** "Edit this meal", which changes the meal itself. */
+export async function changeSimpleMeal(
+  recipeId: number,
+  _prev: SimpleState,
+  data: FormData,
+): Promise<SimpleState> {
+  const values = formValues(data, SIMPLE_FIELDS);
+  const was = String(data.get("was"));
+  const refuse = (errors: Record<string, string>, message?: string) => ({
+    errors,
+    values,
+    was,
+    message,
+    suggested: suggestedMeal(values),
+  });
+  const recipe = formRecipe(recipeId, data);
+  if (!recipe) return { ...refuse({}, GONE), gone: madeOf(data) };
+  if (recipe.kind !== "simple") return refuse({}, HAS_STEPS);
+
+  const parsed = parseSimpleForm(data);
+  if (!parsed.ok) return refuse(parsed.errors);
+  const did = editSimpleMeal(getDb(), recipe.id, parsed.meal, was);
+  if (did !== "saved") {
+    return refuse({}, did === "stale" ? MEAL_STALE : HAS_STEPS);
+  }
+
+  revalidateRecipe();
+  redirect(`/recipes/${recipe.id}`);
+}
+
+/** "Add steps", which turns a simple meal into a recipe. */
+export async function addMealSteps(
+  recipeId: number,
+  _prev: SimpleState,
+  data: FormData,
+): Promise<SimpleState> {
+  const values = formValues(data, ["steps"]);
+  const was = String(data.get("was"));
+  const refuse = (errors: Record<string, string>, message?: string) => ({
+    errors,
+    values,
+    was,
+    message,
+  });
+  const recipe = formRecipe(recipeId, data);
+  if (!recipe) return { ...refuse({}, GONE), gone: madeOf(data) };
+
+  const errors: Record<string, string> = {};
+  const steps = readList(errors, "steps", values.steps);
+  if (!steps.length) errors.steps = "Write at least one step.";
+  if (Object.keys(errors).length) return refuse(errors);
+
+  const did = addSteps(getDb(), recipe.id, steps, was);
+  if (did === "full") {
+    return refuse({}, "This one already has steps, so nothing was saved.");
+  }
+  if (did === "stale") return refuse({}, MEAL_STALE);
+
+  revalidatePath(`/recipes/${recipe.id}`);
+  revalidateRecipe();
+  redirect(`/recipes/${recipe.id}`);
+}
+
 /** What a look is sent of a saved recipe */
 const wordingOf = ({
   title,
@@ -568,6 +730,9 @@ export async function addRecipeChange(
     const recipe = formRecipe(recipeId, data);
     if (!recipe)
       return { errors: {}, values, message: GONE, gone: madeOf(data) };
+    if (recipe.kind === "simple") {
+      return { errors: {}, values, message: ONE_VERSION };
+    }
 
     const cooked = night === null ? undefined : cookedOn(db, night, recipe.id);
     const what = String(data.get("what"));
@@ -737,6 +902,9 @@ export async function fixOriginal(
   const draft = { ...fixDraft(data), was };
   const recipe = formRecipe(recipeId, data);
   if (!recipe) return { errors: {}, draft, message: GONE, gone: madeOf(data) };
+  if (recipe.kind === "simple") {
+    return { errors: {}, draft, message: ONE_VERSION };
+  }
 
   const { title, original } = recipe;
   const expected = seen(was);
@@ -770,6 +938,7 @@ export async function makeThisOriginal(recipeId: number, data: FormData) {
     redirect(`/recipes/${recipeId}?did=gone&at=${Date.now()}`);
   }
   const href = `/recipes/${recipe.id}`;
+  if (recipe.kind === "simple") redirect(href);
   const was = seen(String(data.get("was")));
   const did = makeOriginal(getDb(), recipe.id, was);
 
@@ -804,6 +973,7 @@ export async function saveDetails(
   const db = getDb();
   const recipe = formRecipe(recipeId, data);
   if (!recipe) return { ...refuse({}, GONE), gone: madeOf(data) };
+  if (recipe.kind === "simple") return refuse({}, ONE_VERSION);
 
   const { title, body } = getOurVersion(db, recipe.id);
   const parsed = parseDetailsForm(data, listSources(db), {

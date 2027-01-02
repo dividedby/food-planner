@@ -18,6 +18,7 @@ export default async function Check({
   params,
 }: PageProps<"/recipes/[id]/check">) {
   const recipe = await findRecipe(params);
+  const simple = recipe.kind === "simple";
   const { on, paused, note } = claudeStatus(getDb());
   const off = !mayBeSent(recipe)
     ? "This one is from Delish, so it isn’t sent to Claude."
@@ -38,9 +39,10 @@ export default async function Check({
           token={randomUUID()}
           off={off}
           note={note}
+          reads={simple ? "the ingredients" : "the ingredients and steps"}
         />
         <Link href={`/recipes/${recipe.id}`} className={styles.link}>
-          Back to the recipe
+          {simple ? "Back to the meal" : "Back to the recipe"}
         </Link>
       </main>
       <BottomNav current="recipes" />

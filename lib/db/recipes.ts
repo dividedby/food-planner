@@ -20,6 +20,13 @@ import {
   typedByHand,
 } from "../recipes/make-original";
 import { shownSize, sizedLine } from "../recipes/size";
+import {
+  asOptional,
+  matchLines,
+  nightBody,
+  simpleLines,
+  type SimpleMeal,
+} from "../recipes/simple";
 import { clarified } from "../recipes/unclear";
 import { addressKey } from "../recipes/url";
 import { listCategories } from "./categories";
@@ -124,6 +131,133 @@ export function saveRecipe(db: Db, recipe: NewRecipe, now: Date): number {
   });
 }
 
+/**
+ * Adds a simple meal: its must-haves, then its extras, each line for one
+ * person.
+ */
+export function saveSimpleMeal(
+  db: Db,
+  { title, need, extras, look, lookedAt }: SimpleMeal & { lookedAt?: Date },
+  now: Date,
+): number {
+  return db.transaction((tx) => {
+    const ingredients = [...need, ...extras].map((text) => ({ text }));
+    const id = saveRecipe(
+      tx,
+      {
+        title,
+        kind: "simple",
+        ...look,
+        lookedAt,
+        original: { servings: 1, ingredients, steps: [] },
+      },
+      now,
+    );
+    const lines = requireRecipe(tx, id).original.ingredients;
+    markExtras(tx, id, lines.slice(need.length));
+    return id;
+  });
+}
+
+function markExtras(db: Db, recipeId: number, lines: { id: string }[]) {
+  db.update(recipes)
+    .set({ extraLines: lines.map((line) => line.id) })
+    .where(eq(recipes.id, recipeId))
+    .run();
+}
+
+/** What "Edit this meal" and "Add steps" showed. */
+export function simpleWas({
+  title,
+  original,
+  extraLines,
+  sticker,
+  stickerMissing,
+}: NonNullable<ReturnType<typeof getRecipe>>) {
+  return JSON.stringify({
+    title,
+    original,
+    extraLines,
+    sticker,
+    stickerMissing,
+  });
+}
+
+/**
+ * Changes a simple meal itself. `was` is `simpleWas` as the page had it: if
+ * someone saved something else since, nothing is written and this says "stale".
+ * "full" is one that has steps by now.
+ */
+export function editSimpleMeal(
+  db: Db,
+  recipeId: number,
+  { title, need, extras, look }: SimpleMeal,
+  was: string,
+): "saved" | "stale" | "full" {
+  return db.transaction((tx) => {
+    const recipe = requireRecipe(tx, recipeId);
+    if (recipe.kind !== "simple") return "full";
+    const { sticker, stickerMissing } = recipe;
+    const next = look ?? { sticker, stickerMissing };
+    // Already so, such as the same form sent twice.
+    const same = isDeepStrictEqual(
+      [title, { need, extras }, next.sticker, next.stickerMissing],
+      [recipe.title, simpleLines(recipe), sticker, stickerMissing],
+    );
+    if (same) return "saved";
+    if (was !== simpleWas(recipe)) return "stale";
+
+    const typed = [...need, ...extras];
+    const ingredients = matchLines(typed, recipe.original.ingredients);
+    const original = { ...recipe.original, ingredients };
+    correctOriginal(tx, recipeId, { title, original });
+    const lines = requireRecipe(tx, recipeId).original.ingredients;
+    markExtras(tx, recipeId, lines.slice(need.length));
+    tx.update(recipes).set(next).where(eq(recipes.id, recipeId)).run();
+    return "saved";
+  });
+}
+
+/**
+ * Turns a simple meal into a recipe, with its extras as optional lines and its
+ * amounts as written, for one. There's no way back. `was` is as for
+ * `editSimpleMeal`, and "full" is one that already has other steps.
+ */
+export function addSteps(
+  db: Db,
+  recipeId: number,
+  steps: string[],
+  was: string,
+): "saved" | "stale" | "full" {
+  return db.transaction((tx) => {
+    const recipe = requireRecipe(tx, recipeId);
+    const { title, original } = recipe;
+    if (recipe.kind !== "simple") {
+      const has = original.steps.map((step) => step.text);
+      return isDeepStrictEqual(has, steps) ? "saved" : "full";
+    }
+    if (was !== simpleWas(recipe)) return "stale";
+
+    const extras = new Set(recipe.extraLines);
+    const ingredients = original.ingredients.map((line) =>
+      extras.has(line.id) ? { ...line, text: asOptional(line.text) } : line,
+    );
+    correctOriginal(tx, recipeId, {
+      title,
+      original: {
+        ...original,
+        ingredients,
+        steps: steps.map((text) => ({ text })),
+      },
+    });
+    tx.update(recipes)
+      .set({ kind: "full", extraLines: null })
+      .where(eq(recipes.id, recipeId))
+      .run();
+    return "saved";
+  });
+}
+
 export function getRecipe(db: Db, id: number) {
   const row = db
     .select()
@@ -140,8 +274,13 @@ export function requireRecipe(db: Db, id: number) {
   return recipe;
 }
 
-/** The recipe's changes, without the ones since folded into its Original. */
+/**
+ * The recipe's changes, without the ones since folded into its Original. A
+ * simple meal has one version, so any an older release added to one are passed
+ * over.
+ */
 export function getChanges(db: Db, recipeId: number) {
+  if (getRecipe(db, recipeId)?.kind === "simple") return [];
   return db
     .select()
     .from(changes)
@@ -229,7 +368,8 @@ export function listRecipes(
     .where(ids && inArray(recipes.id, ids))
     .all()
     .map(({ recipes: recipe, sources: source }) => {
-      const own = changed.get(recipe.id) ?? [];
+      const simple = recipe.kind === "simple";
+      const own = simple ? [] : (changed.get(recipe.id) ?? []);
       const { title, body } = ourVersion(
         { title: recipe.title, body: recipe.original },
         own,
@@ -238,17 +378,21 @@ export function listRecipes(
         anyRules && checkRecipe({ title, body, notes: keptNotes(own) }, rules);
       // The lines as the recipe's page opens: at our own size.
       const size = shownSize(undefined, ourSize(own)?.servings, body);
+      // Warnings read every line. The kitchen is only asked for what's sure
+      // to be used, so not for a simple meal's extras.
+      const used = simple ? nightBody(body, recipe.extraLines) : body;
       const stock =
         kitchen &&
         recipeStock(
           kitchen,
-          body.ingredients.map(
+          used.ingredients.map(
             (line) => sizedLine(line, body.servings, size).text,
           ),
         );
       return {
         id: recipe.id,
         made: recipe.createdAt.getTime(),
+        kind: recipe.kind,
         title,
         totalMinutes: body.totalMinutes,
         categories: categoryIds(body),
@@ -353,8 +497,8 @@ function retitlePlanned(db: Db, recipeId: number) {
 /**
  * Fixes an import mistake, so the Original matches its source. This and
  * `makeOriginal` are the only code that updates a saved title or Original
- * (ADR 0009). Nights still to be recorded take the new title; recorded nights
- * stay as they were.
+ * (ADR 0009), and a simple meal's edits go through it. Nights still to be
+ * recorded take the new title; recorded nights stay as they were.
  *
  * `expected` is what the person was correcting: if someone saved something else
  * since, nothing is written and this returns false.

@@ -25,6 +25,7 @@ import { Podium } from "@/components/Podium";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { RuledRow } from "@/components/RuledRow";
 import { SettingsTile } from "@/components/SettingsTile";
+import { StickerBlock } from "@/components/StickerBlock";
 import { StickerPicker } from "@/components/StickerPicker";
 import { ShelfFood } from "@/components/ShelfFood";
 import { StateChip } from "@/components/StateChip";
@@ -241,6 +242,13 @@ export default function Components() {
       <Example name="StickerPicker">
         <form>
           <StickerPicker name="sticker" />
+        </form>
+      </Example>
+
+      <Example name="StickerBlock">
+        {/* A form each, so the two themes' radios stay apart. */}
+        <form>
+          <StickerBlock name="sticker" suggested="tacos" />
         </form>
       </Example>
 

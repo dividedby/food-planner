@@ -9,7 +9,7 @@ import { canMakeOriginal, typedByHand } from "@/lib/recipes/make-original";
 import { ourSize } from "@/lib/recipes/our-version";
 import { makeThisOriginal } from "../../actions";
 import styles from "../../recipes.module.css";
-import { findRecipe } from "../find";
+import { findVersioned } from "../find";
 
 export const metadata: Metadata = { title: "Make this the original?" };
 
@@ -18,7 +18,7 @@ export default async function MakeOriginal({
   params,
   searchParams,
 }: PageProps<"/recipes/[id]/make-original">) {
-  const recipe = await findRecipe(params);
+  const recipe = await findVersioned(params);
   const query = await searchParams;
   const saved = getChanges(getDb(), recipe.id);
   const can = canMakeOriginal(recipe, saved);

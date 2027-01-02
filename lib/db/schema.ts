@@ -116,7 +116,7 @@ export const recipes = sqliteTable(
   {
     id: integer().primaryKey(),
     title: text().notNull(),
-    kind: text({ enum: ["full", "linked"] })
+    kind: text({ enum: ["full", "linked", "simple"] })
       .notNull()
       .default("full"),
     sourceId: integer("source_id").references(() => sources.id, {
@@ -128,6 +128,9 @@ export const recipes = sqliteTable(
     stickerMissing: flag("sticker_missing"),
     photo: text(),
     original: text({ mode: "json" }).$type<RecipeBody>().notNull(),
+    // The ids of a simple meal's extras, taken only when wanted. A column, as a
+    // release from before drops what it doesn't know on a line but keeps ids.
+    extraLines: text("extra_lines", { mode: "json" }).$type<string[]>(),
     // The highest line number ever given out, so a correction never reuses one.
     lastLineId: integer("last_line_id").notNull(),
     createdAt: instant("created_at").notNull(),

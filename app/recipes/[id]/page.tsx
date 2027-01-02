@@ -71,6 +71,9 @@ export default async function RecipePage({
 }: PageProps<"/recipes/[id]">) {
   const recipe = await findRecipe(params);
   const query = await searchParams;
+  if (recipe.kind === "simple") {
+    return <SimpleMeal recipe={recipe} query={query} />;
+  }
   const original = query.tab === "original";
   const ours = getOurVersion(getDb(), recipe.id);
   const { title, body } = original
@@ -134,11 +137,6 @@ export default async function RecipePage({
   const was = cookable ? planWas(getDb(), now) : "";
   const change = `${href}/change${picked && `?${picked}`}`;
   const canMake = !original && canMakeOriginal(recipe, saved);
-  const claude = claudeStatus(getDb());
-  const checkable =
-    claude.on &&
-    mayBeSent(recipe) &&
-    recipe.original.ingredients.some(({ text }) => !isHeading(text));
 
   const clarify = clarifyIngredient.bind(null, recipe.id);
   // What a line's question sends along with the answer.
@@ -225,26 +223,7 @@ export default async function RecipePage({
             </a>
           )}
 
-          {summary.length > 0 && (
-            <section
-              className={warnings.summary}
-              aria-label="Allergies and foods to avoid"
-            >
-              {summary.map((note) => (
-                <p
-                  key={note.text}
-                  className={note.allergy ? warnings.allergy : undefined}
-                >
-                  {note.text}
-                </p>
-              ))}
-            </section>
-          )}
-          {rules.allergies === null && (
-            <Link href="/settings/food-rules" className={warnings.link}>
-              Tell Picnic about allergies
-            </Link>
-          )}
+          <Warnings summary={summary} unset={rules.allergies === null} />
 
           {body.ingredients.length > 0 && (
             <>
@@ -381,20 +360,7 @@ export default async function RecipePage({
             </Link>
           </div>
         )}
-        {checkable &&
-          (claude.paused ? (
-            <p>{claude.note}</p>
-          ) : (
-            <div>
-              {!recipe.lookedAt && <p>Claude hasn’t checked this one yet.</p>}
-              <Link href={`${href}/check`} className={styles.link}>
-                {recipe.lookedAt
-                  ? "Check the wording again"
-                  : "Have Claude check the wording"}
-              </Link>
-              {claude.note && <p>{claude.note}</p>}
-            </div>
-          ))}
+        <Wording recipe={recipe} />
         <div className={styles.quiet}>
           <Link href={`${href}/edit`} className={styles.link}>
             Edit source and sticker
@@ -406,6 +372,185 @@ export default async function RecipePage({
       </main>
       <BottomNav current="recipes" />
     </>
+  );
+}
+
+/**
+ * A simple meal's page. It has one version, its amounts are for one person, and
+ * every food is warned about, extras included. No night takes one yet.
+ */
+function SimpleMeal({
+  recipe,
+  query,
+}: {
+  recipe: Awaited<ReturnType<typeof findRecipe>>;
+  query: Record<string, string | string[] | undefined>;
+}) {
+  const { title, original: body } = recipe;
+  const href = `/recipes/${recipe.id}`;
+  const db = getDb();
+  const rules = {
+    allergies: getAllergies(db),
+    avoid: getFoodsToAvoid(db),
+  };
+  const result = checkRecipe({ title, body }, rules);
+  const notes = lineNotes(result, rules, body);
+  const kitchen = getKitchen(db);
+  const clarify = clarifyIngredient.bind(null, recipe.id);
+  const sent = { made: recipe.createdAt.getTime(), tab: "", picked: "" };
+  const done = body.ingredients.find(
+    ({ id, text }) => id === query.line && answered(text, query),
+  );
+  const refused =
+    query.did === "unclarified" &&
+    "This line has changed since the page was opened, so nothing was saved.";
+  const refusedAt =
+    refused && body.ingredients.find((l) => l.id === query.line);
+  const extras = new Set(recipe.extraLines);
+  const said = (words: ReactNode) => (
+    <Done of={`${query.did} ${query.at}`} className={kitchenStyles.done}>
+      {words}
+    </Done>
+  );
+  const list = (extra: boolean) => {
+    const lines = body.ingredients.filter(({ id }) => extras.has(id) === extra);
+    return (
+      lines.length > 0 && (
+        <>
+          <h2 className={styles.heading}>
+            {extra ? "Extras, if you want them" : "What you need"}
+          </h2>
+          <ul className={styles.lines}>
+            {lines.map((line) => (
+              <Ingredient
+                key={line.id}
+                id={line.id}
+                text={line.text}
+                notes={notes.get(line.id)}
+                kitchen={kitchen}
+              >
+                <Which line={line} action={clarify} fields={sent} />
+                {line === done &&
+                  said(
+                    <>
+                      {answered(line.text, query)} Not what you meant?{" "}
+                      <Link href={`${href}/edit-meal`} className={styles.link}>
+                        Fix it
+                      </Link>
+                    </>,
+                  )}
+                {line === refusedAt && said(refused)}
+              </Ingredient>
+            ))}
+          </ul>
+        </>
+      )
+    );
+  };
+
+  return (
+    <>
+      <FarmHeader scene="hills" />
+      <main className={styles.page}>
+        {said(
+          <>
+            {query.did === "gone" &&
+              "Someone deleted that recipe, so nothing was saved."}
+            {!refusedAt && refused}
+          </>,
+        )}
+        <div className={styles.block}>
+          <div className={styles.title}>
+            <MealSticker id={recipe.sticker ?? "something-else"} size="large" />
+            <div>
+              <h1>{title}</h1>
+              <small>Simple meal. Amounts are for one person.</small>
+            </div>
+          </div>
+          <Warnings
+            summary={summarise(result, rules, body)}
+            unset={rules.allergies === null}
+          />
+          {list(false)}
+          {list(true)}
+          <ul className={styles.either}>
+            <li>
+              <Link href={`${href}/edit-meal`}>
+                <b>Edit this meal</b>
+                <small>Its name, foods or sticker.</small>
+              </Link>
+            </li>
+            <li>
+              <Link href={`${href}/steps`}>
+                <b>Add steps</b>
+                <small>Turn it into a recipe.</small>
+              </Link>
+            </li>
+          </ul>
+        </div>
+        <Wording recipe={recipe} />
+        <div className={styles.quiet}>
+          <Link href={`${href}/delete`} className={styles.link}>
+            Delete meal
+          </Link>
+        </div>
+      </main>
+      <BottomNav current="recipes" />
+    </>
+  );
+}
+
+/** What the allergy check found, above the ingredients. */
+function Warnings({ summary, unset }: { summary: Note[]; unset: boolean }) {
+  return (
+    <>
+      {summary.length > 0 && (
+        <section
+          className={warnings.summary}
+          aria-label="Allergies and foods to avoid"
+        >
+          {summary.map((note) => (
+            <p
+              key={note.text}
+              className={note.allergy ? warnings.allergy : undefined}
+            >
+              {note.text}
+            </p>
+          ))}
+        </section>
+      )}
+      {unset && (
+        <Link href="/settings/food-rules" className={warnings.link}>
+          Tell Picnic about allergies
+        </Link>
+      )}
+    </>
+  );
+}
+
+/** "Have Claude check the wording", when it may and Claude is set up. */
+function Wording({
+  recipe,
+}: {
+  recipe: Awaited<ReturnType<typeof findRecipe>>;
+}) {
+  const claude = claudeStatus(getDb());
+  const checkable =
+    claude.on &&
+    mayBeSent(recipe) &&
+    recipe.original.ingredients.some(({ text }) => !isHeading(text));
+  if (!checkable) return null;
+  if (claude.paused) return <p>{claude.note}</p>;
+  return (
+    <div>
+      {!recipe.lookedAt && <p>Claude hasn’t checked this one yet.</p>}
+      <Link href={`/recipes/${recipe.id}/check`} className={styles.link}>
+        {recipe.lookedAt
+          ? "Check the wording again"
+          : "Have Claude check the wording"}
+      </Link>
+      {claude.note && <p>{claude.note}</p>}
+    </div>
   );
 }
 

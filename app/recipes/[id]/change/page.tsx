@@ -23,7 +23,7 @@ import { today } from "@/lib/today";
 import { isPlanDay, longDay } from "@/lib/week";
 import { addRecipeChange } from "../../actions";
 import styles from "../../recipes.module.css";
-import { findRecipe } from "../find";
+import { findVersioned } from "../find";
 import { ChangeForm } from "./ChangeForm";
 
 export const metadata: Metadata = { title: "Change our version" };
@@ -32,7 +32,7 @@ export default async function Change({
   params,
   searchParams,
 }: PageProps<"/recipes/[id]/change">) {
-  const recipe = await findRecipe(params);
+  const recipe = await findVersioned(params);
   const query = await searchParams;
   const href = `/recipes/${recipe.id}`;
   // A change for one night is made to that night's own meal.

@@ -36,6 +36,16 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
   const shown = filterRecipes(all, filters);
   const filtered = Object.keys(filters).length > 0;
   const rated = all.some((recipe) => recipe.rating);
+  const isSimple = (recipe: RecipeRow) => recipe.kind === "simple";
+  const recipes = shown.filter((recipe) => !isSimple(recipe));
+  const meals = shown.filter(isSimple);
+  // Their section comes with the first one. Until then there's only the link.
+  const hasMeals = all.some(isSimple);
+  const addMeal = (
+    <Link href="/recipes/simple/new" className={styles.link}>
+      Add a simple meal
+    </Link>
+  );
   // Said once here, not on every row.
   const { unknownRules } = checkRecipe(
     { title: "", body: { ingredients: [], steps: [] } },
@@ -120,34 +130,46 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
           </p>
         ))}
 
-        {shown.length === 0 ? (
-          <p className={styles.block}>
-            {all.length
-              ? "No recipes match."
-              : "No recipes yet. Add one you love."}
-          </p>
+        {recipes.length === 0 ? (
+          // Not said of a search that found a simple meal.
+          !(filtered && meals.length) && (
+            <p className={styles.block}>
+              {filtered && all.length
+                ? "No recipes match."
+                : "No recipes yet. Add one you love."}
+            </p>
+          )
         ) : kitchen ? (
-          groupRecipes(shown).map(({ group, heading, rows }) => (
+          groupRecipes(recipes).map(({ group, heading, rows }) => (
             <section
               key={group}
               className={styles.block}
               aria-labelledby={group}
             >
               <h2 id={group}>{heading}</h2>
-              <Rows
-                rows={rows}
-                categories={categories}
-                toGet={group === "few"}
-              />
+              <Rows rows={rows} categories={categories} />
             </section>
           ))
         ) : (
           <div className={styles.block}>
-            <Rows rows={shown} categories={categories} />
+            <Rows rows={recipes} categories={categories} />
           </div>
         )}
 
+        {hasMeals && (
+          <section className={styles.block} aria-labelledby="simple">
+            <h2 id="simple">Simple meals</h2>
+            {meals.length > 0 ? (
+              <Rows rows={meals} categories={categories} />
+            ) : (
+              <p>No simple meals match.</p>
+            )}
+            {addMeal}
+          </section>
+        )}
+
         <PrimaryButton href="/recipes/new">Add a recipe</PrimaryButton>
+        {!hasMeals && addMeal}
         {!kitchen && (
           <Link href="/kitchen/start" className={warnings.link}>
             Fill your kitchen to see what you have
@@ -162,15 +184,13 @@ export default async function Recipes({ searchParams }: PageProps<"/recipes">) {
   );
 }
 
-/** `toGet` adds what each is short of. */
+/** One that needs only a thing or two says what it's short of. */
 function Rows({
   rows,
   categories,
-  toGet,
 }: {
   rows: RecipeRow[];
   categories: Category[];
-  toGet?: boolean;
 }) {
   return (
     <ul className={styles.list}>
@@ -196,8 +216,7 @@ function Rows({
                   {recipe.warning.text}
                 </small>
               )}
-              {toGet &&
-                recipe.stock &&
+              {recipe.stock?.group === "few" &&
                 toGetNotes(recipe.stock).map((note) => (
                   <small key={note} className={styles.stock}>
                     {note}

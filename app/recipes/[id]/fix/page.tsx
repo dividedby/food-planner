@@ -7,13 +7,13 @@ import { getDb } from "@/lib/db/client";
 import { categoryIds, pickerValues } from "@/lib/recipes/categories";
 import { fixOriginal } from "../../actions";
 import styles from "../../recipes.module.css";
-import { findRecipe } from "../find";
+import { findVersioned } from "../find";
 import { FixForm } from "./FixForm";
 
 export const metadata: Metadata = { title: "Fix the Original" };
 
 export default async function Fix({ params }: PageProps<"/recipes/[id]/fix">) {
-  const recipe = await findRecipe(params);
+  const recipe = await findVersioned(params);
   const { title, original } = recipe;
   const text = (value?: string | number) => String(value ?? "");
   const href = `/recipes/${recipe.id}`;

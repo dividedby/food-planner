@@ -1,0 +1,380 @@
+// The simple meal forms, and every action that could reach one, as a form posts
+// them, on a temporary database. Claude's module answers what each case needs.
+
+import { randomUUID } from "node:crypto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cookTonight, planDinner, recordMeal } from "@/app/plan/actions";
+import {
+  addMealSteps,
+  addRecipeChange,
+  addSimpleMeal,
+  changeSimpleMeal,
+  checkWording,
+  clarifyIngredient,
+  fixOriginal,
+  makeThisOriginal,
+  saveDetails,
+} from "@/app/recipes/actions";
+import { askClaude, claudeStatus } from "@/lib/claude";
+import { addFoodRule } from "@/lib/db/household";
+import { getNight } from "@/lib/db/nights";
+import {
+  detailsOf,
+  getChanges,
+  getRecipe,
+  listRecipes,
+  saveSimpleMeal,
+  simpleWas,
+} from "@/lib/db/recipes";
+import type { SimpleState } from "@/lib/recipes/simple";
+import { today } from "@/lib/today";
+import { NOW, testDb } from "../db/helpers";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/claude", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/claude")>()),
+  askClaude: vi.fn(),
+  claudeStatus: vi.fn(),
+}));
+
+const db = testDb();
+
+const answers = (
+  ...unclear: { line: number; words: string; better: string[] }[]
+) => vi.mocked(askClaude).mockResolvedValue({ ok: true, answer: { unclear } });
+const sent = () => JSON.parse(vi.mocked(askClaude).mock.lastCall![1].content);
+
+beforeEach(() => {
+  Object.assign(globalThis, { picnicDb: db() });
+  vi.mocked(askClaude).mockReset();
+  answers();
+  vi.mocked(claudeStatus).mockReturnValue({
+    on: true,
+    paused: false,
+    note: undefined,
+  });
+});
+
+function form(fields: Record<string, string | string[]>) {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    for (const item of [value].flat()) data.append(name, item);
+  }
+  return data;
+}
+
+async function run<T>(action: Promise<T>) {
+  try {
+    return { state: await action, to: undefined };
+  } catch (error) {
+    const digest = (error as { digest?: string }).digest;
+    if (!digest?.startsWith("NEXT_REDIRECT")) throw error;
+    return { state: undefined, to: digest.split(";")[2] };
+  }
+}
+
+const EMPTY: SimpleState = { errors: {}, values: {} };
+const TYPED = {
+  title: "Toast supper",
+  need: "2 slices bread\n1 tbsp butter",
+  extras: "cheese",
+  sticker: "",
+};
+const create = (fields: Record<string, string | string[]> = {}) =>
+  run(addSimpleMeal(EMPTY, form({ token: randomUUID(), ...TYPED, ...fields })));
+
+const save = () =>
+  saveSimpleMeal(
+    db(),
+    {
+      title: "Toast supper",
+      need: ["2 slices bread", "1 tbsp butter"],
+      extras: ["cheese"],
+    },
+    NOW,
+  );
+const recipe = (id: number) => getRecipe(db(), id)!;
+const made = (id: number) => String(recipe(id).createdAt.getTime());
+const lines = (id: number) =>
+  recipe(id).original.ingredients.map((line) => line.text);
+const savedId = (to?: string) => Number(to!.split("/").at(-1));
+
+describe("making a simple meal", () => {
+  it("saves once however often it's sent, then shows it", async () => {
+    const token = randomUUID();
+
+    const first = await create({ token });
+    const again = await create({ token });
+
+    expect(first.to).toMatch(/^\/recipes\/\d+$/);
+    expect(again.to).toBe(first.to);
+    expect(listRecipes(db())).toHaveLength(1);
+  });
+
+  it("keeps what was typed when something's wrong", async () => {
+    const { state } = await create({ title: "", extras: "Sauces:" });
+
+    expect(state!.errors).toEqual({
+      title: expect.any(String),
+      extras: expect.any(String),
+    });
+    expect(state!.values).toMatchObject({
+      need: TYPED.need,
+      extras: "Sauces:",
+    });
+    expect(listRecipes(db())).toHaveLength(0);
+    expect(askClaude).not.toHaveBeenCalled();
+  });
+
+  it("asks Claude about both boxes, sending only the name and lines", async () => {
+    addFoodRule(db(), "allergy", "allergen:peanut", NOW);
+    answers({ line: 3, words: "cheese", better: ["cheddar cheese"] });
+
+    const first = await create({ token: "one" });
+
+    expect(first.state).toMatchObject({ unsaved: true });
+    expect(listRecipes(db())).toHaveLength(0);
+    expect(sent()).toEqual({
+      title: "Toast supper",
+      ingredients: [
+        { line: 1, text: "2 slices bread" },
+        { line: 2, text: "1 tbsp butter" },
+        { line: 3, text: "cheese" },
+      ],
+      steps: "",
+      unknown: [],
+      broad: [],
+    });
+
+    const { words, looked } = first.state!;
+    const { to } = await create({
+      token: "one",
+      looked: looked!,
+      ask0line: words![0].line,
+      ask0word: words![0].question.word,
+      ask0option: words![0].question.choices.map((one) => one.words),
+      ask0pick: "cheddar cheese",
+    });
+
+    const id = savedId(to);
+    expect(lines(id)).toEqual([
+      "2 slices bread",
+      "1 tbsp butter",
+      "cheddar cheese",
+    ]);
+    expect(recipe(id).extraLines).toEqual([
+      recipe(id).original.ingredients[2].id,
+    ]);
+    expect(recipe(id).lookedAt).toBeTruthy();
+    expect(askClaude).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["off", "paused", "failed"] as const)(
+    "saves at once when the look is %s",
+    async (why) => {
+      vi.mocked(askClaude).mockResolvedValue({ ok: false, why });
+
+      const { to } = await create();
+
+      expect(recipe(savedId(to)).lookedAt).toBeNull();
+    },
+  );
+
+  it("checks a saved one's wording, and keeps its extras", async () => {
+    const id = save();
+    answers({ line: 3, words: "cheese", better: ["cheddar cheese"] });
+    const fields = { made: made(id), token: randomUUID() };
+
+    const { state } = await run(
+      checkWording(id, {}, form({ ...fields, step: "look" })),
+    );
+    const [asked] = state!.asked!;
+    await run(
+      checkWording(
+        id,
+        {},
+        form({
+          ...fields,
+          ask0id: asked.id!,
+          ask0line: asked.line,
+          ask0word: asked.question.word,
+          ask0option: asked.question.choices.map((one) => one.words),
+          ask0pick: "cheddar cheese",
+        }),
+      ),
+    );
+
+    expect(lines(id)[2]).toBe("cheddar cheese");
+    expect(recipe(id).extraLines).toEqual([asked.id]);
+  });
+});
+
+const edit = (id: number, typed: Record<string, string> = {}) =>
+  form({
+    made: made(id),
+    was: simpleWas(recipe(id)),
+    ...TYPED,
+    sticker: "keep",
+    ...typed,
+  });
+
+describe("editing and adding steps", () => {
+  it("keeps the text on a stale save", async () => {
+    const id = save();
+    const stale = edit(id, { title: "Sun supper" });
+    await run(changeSimpleMeal(id, EMPTY, edit(id, { title: "Moon supper" })));
+
+    const { state } = await run(changeSimpleMeal(id, EMPTY, stale));
+
+    expect(state).toMatchObject({
+      message: expect.stringContaining("nothing was saved"),
+      values: { title: "Sun supper" },
+    });
+    expect(recipe(id).title).toBe("Moon supper");
+  });
+
+  it("adds steps once, and asks for at least one", async () => {
+    const id = save();
+    const steps = (text: string) =>
+      form({ made: made(id), was: simpleWas(recipe(id)), steps: text });
+
+    const empty = await run(addMealSteps(id, EMPTY, steps(" ")));
+    const first = steps("Toast the bread.");
+    const saved = await run(addMealSteps(id, EMPTY, first));
+    const again = await run(addMealSteps(id, EMPTY, first));
+
+    expect(empty.state!.errors.steps).toBeTruthy();
+    expect(saved.to).toBe(`/recipes/${id}`);
+    expect(again.to).toBe(`/recipes/${id}`);
+    expect(recipe(id).original.steps).toHaveLength(1);
+
+    const late = await run(changeSimpleMeal(id, EMPTY, edit(id)));
+    expect(late.state!.message).toContain("steps");
+    expect(lines(id)[2]).toBe("cheese, optional");
+  });
+
+  it("answers “Which pepper?” on the meal itself", async () => {
+    const id = saveSimpleMeal(
+      db(),
+      { title: "Toast", need: ["pepper"], extras: [] },
+      NOW,
+    );
+
+    await run(
+      clarifyIngredient(
+        id,
+        form({
+          made: made(id),
+          line: recipe(id).original.ingredients[0].id,
+          was: "pepper",
+          choice: "black-pepper",
+        }),
+      ),
+    );
+
+    expect(lines(id)).toEqual(["black pepper"]);
+  });
+});
+
+describe("a simple meal has one version", () => {
+  it.each([
+    [
+      "Change our version",
+      (id: number) =>
+        addRecipeChange(
+          id,
+          EMPTY,
+          form({
+            made: made(id),
+            what: "add-ingredient",
+            text: "jam",
+            verdict: "keep",
+          }),
+        ),
+    ],
+    [
+      "Fix the Original",
+      (id: number) =>
+        fixOriginal(
+          id,
+          { errors: {} },
+          form({
+            made: made(id),
+            was: JSON.stringify({
+              title: recipe(id).title,
+              original: recipe(id).original,
+            }),
+            title: "Moon",
+            category: "",
+            servings: "4",
+            handsOnMinutes: "",
+            totalMinutes: "",
+          }),
+        ),
+    ],
+    [
+      "Make this the original",
+      (id: number) => makeThisOriginal(id, form({ made: made(id), was: "{}" })),
+    ],
+    [
+      "Edit source and sticker",
+      (id: number) =>
+        saveDetails(
+          id,
+          EMPTY,
+          form({
+            made: made(id),
+            was: JSON.stringify(detailsOf(recipe(id))),
+            sourceKind: "person",
+            sourceName: "Moon",
+            sourceDetail: "",
+            url: "",
+            sticker: "keep",
+          }),
+        ),
+    ],
+  ])("so “%s” writes nothing", async (_, action) => {
+    const id = save();
+    const before = recipe(id);
+
+    await run<unknown>(action(id));
+
+    expect(recipe(id)).toEqual(before);
+    expect(getChanges(db(), id)).toEqual([]);
+    expect(listRecipes(db())).toHaveLength(1);
+  });
+});
+
+describe("no night takes a simple meal", () => {
+  const button = (id: number) => `${id} ${made(id)}`;
+
+  it.each([
+    [
+      "picking it",
+      (id: number) =>
+        planDinner(today(), form({ was: "open", recipe: button(id) })),
+    ],
+    [
+      "Made it",
+      (id: number) =>
+        recordMeal(today(), form({ was: "open", made: button(id) })),
+    ],
+    [
+      "Made something else",
+      (id: number) =>
+        recordMeal(today(), form({ was: "open", recipe: button(id) })),
+    ],
+    [
+      "Cooked it",
+      (id: number) =>
+        cookTonight(form({ date: today(), was: "open", recipe: button(id) })),
+    ],
+  ])("refuses %s, sent straight to the action", async (_, action) => {
+    const id = save();
+
+    const { to } = await run<unknown>(action(id));
+
+    expect(to).toContain("did=gone");
+    expect(getNight(db(), today())).toBeUndefined();
+  });
+});

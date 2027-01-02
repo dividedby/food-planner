@@ -15,6 +15,7 @@ export function CheckForm({
   token,
   off,
   note,
+  reads,
 }: {
   check: (prev: CheckState, data: FormData) => Promise<CheckState>;
   made: number;
@@ -24,6 +25,8 @@ export function CheckForm({
   off?: string;
   /** What to say about Claude's spending */
   note?: string;
+  /** What's sent of it, in words */
+  reads: string;
 }) {
   const [state, action] = useActionState(check, {});
   const attempt = useAttempt(state);
@@ -58,8 +61,8 @@ export function CheckForm({
           !gone && (
             <>
               <p>
-                Claude reads the ingredients and steps, and asks about any words
-                that could be clearer. Nothing changes until you save.
+                Claude reads {reads}, and asks about any words that could be
+                clearer. Nothing changes until you save.
               </p>
               {note && <p>{note}</p>}
               <Button step="look" busy="Checking…">
