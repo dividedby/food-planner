@@ -1,23 +1,35 @@
 .plate {
+  min-width: 0;
   padding: 7px 9px;
   border-radius: 16px;
   background: var(--color-block);
+  overflow-wrap: anywhere;
 }
 
+/* Drop goes under the title once the text is too big for one row */
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-bottom: 4px;
 }
 
 .dinner {
-  flex: 1;
+  flex: 1 1 8em;
   min-width: 0;
 }
 
 .name {
   font-size: 16px;
+}
+
+/* The whole of a 44px row is the link */
+.name a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
 }
 
 .quiet {
@@ -26,46 +38,57 @@
   line-height: 1.2;
 }
 
-.drop,
-.addAll {
-  position: relative;
-  flex: none;
-  padding: 4px 9px;
-  border: 0;
-  border-radius: 8px;
+.said {
   font-size: 13px;
+  line-height: 1.25;
+}
+
+.warning {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.allergy {
   font-weight: 700;
 }
 
 .drop {
+  position: relative;
+  min-width: 44px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 8px;
   background: none;
   box-shadow: inset 0 0 0 1.5px var(--color-button);
-}
-
-.addAll {
-  background: var(--color-button);
-  color: var(--color-button-text);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 /* 44px to tap, 26px to look at */
-.drop::before,
-.addAll::before {
+.drop::before {
   content: "";
   position: absolute;
   inset: -10px 0;
 }
 
+/* Four to a row, and fewer once the text is bigger */
 .foods {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(4.5em, calc(25% - 3px))), 1fr)
+  );
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: 13px;
 }
 
 .foods li {
   display: flex;
+  min-width: 0;
 }
 
 .food {
@@ -74,13 +97,12 @@
   align-items: center;
   width: 100%;
   padding: 4px 2px;
-  border: 0;
   border-radius: 14px;
   background: var(--color-page);
-  font-size: 13px;
   line-height: 1.15;
+  text-align: center;
 }
 
-.plate > p {
+.plate > p:not(.warning) {
   margin-top: 5px;
 }

@@ -36,6 +36,12 @@ import { addDays, isPlanDay } from "@/lib/week";
 import { readWas, readWasFrozen } from "../kitchen/was";
 import { asks, EASE } from "./said";
 
+// A night's plan is on these pages.
+function revalidatePlan() {
+  revalidatePath("/plan", "layout");
+  revalidatePath("/list");
+}
+
 // The shapes `planWas` and a recipe's button send.
 const WAS = /^(open|leftovers|eating-out|dinner( \d{1,9} \d{1,15})?)$/;
 const RECIPE = /^(\d{1,9}) (\d{1,15})$/;
@@ -67,7 +73,7 @@ export async function planDinner(date: string, data: FormData) {
   if (!WAS.test(was) || !choice) redirect("/plan", RedirectType.replace);
 
   const result = changePlan(getDb(), date, was, choice, today());
-  revalidatePath("/plan", "layout");
+  revalidatePlan();
   if (result === "saved") {
     redirect(`/plan?week=${date}&saved=${date}`, RedirectType.replace);
   }
@@ -97,7 +103,7 @@ export async function movePlan(from: string, data: FormData) {
     { date: to, was: toWas },
     today(),
   );
-  revalidatePath("/plan", "layout");
+  revalidatePlan();
   // `at` makes each one a new address, so its message takes focus again.
   const at = Date.now();
   if (result === "saved") {
@@ -118,7 +124,7 @@ function canMark(date: string) {
 
 /** Back to the night, saying what was done. */
 function marked(date: string, did: "lock" | "special"): never {
-  revalidatePath("/plan", "layout");
+  revalidatePlan();
   redirect(`/plan/${date}?did=${did}&at=${Date.now()}`, RedirectType.replace);
 }
 
@@ -155,7 +161,7 @@ export async function markNight(date: string, data: FormData) {
 
 // What shows nights and their ratings.
 function revalidateNights() {
-  revalidatePath("/plan", "layout");
+  revalidatePlan();
   revalidatePath("/recipes", "layout");
 }
 

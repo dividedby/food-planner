@@ -525,18 +525,45 @@ export default function Components() {
       </Example>
 
       <Example name="DinnerPlate">
-        <DinnerPlate
-          stickerId="soup"
-          day="Thursday"
-          name="Tortilla soup"
-          foods={[
-            { stickerId: "broth", name: "Broth", amount: "2 cups" },
-            { stickerId: "avocado", name: "Avocado", amount: "1" },
-            { stickerId: "lemon-lime", name: "Limes", amount: "2" },
-            { stickerId: "corn", name: "Corn", amount: "1 can" },
-          ]}
-          have={["chicken", "onion", "cumin"]}
-        />
+        <div className={styles.stack}>
+          <DinnerPlate
+            stickerId="soup"
+            day="Thursday"
+            name="Tortilla soup"
+            href="#DinnerPlate"
+            drop={{ action: "#DinnerPlate", was: "dinner 1 0" }}
+            foods={[
+              { stickerId: "broth", name: "Broth", amount: "2 cups" },
+              { stickerId: "avocado", name: "Avocado", amount: "1" },
+              { stickerId: "lemon-lime", name: "Limes", amount: "2" },
+              { stickerId: "corn", name: "Corn", amount: "1 can + some" },
+            ]}
+            totals={["Limes: 4 in all, for Tortilla soup and Extras."]}
+            freezer={["In the freezer: 1 lb chicken thighs. This needs 4."]}
+            optional={["cilantro"]}
+            have={["onions", "cumin"]}
+            warning={{ text: "Has dairy", allergy: true }}
+          />
+          <DinnerPlate
+            stickerId="tacos"
+            day="Friday"
+            name="Fish tacos"
+            locked
+            foods={[{ stickerId: "fish", name: "Fish", amount: "1 lb" }]}
+          />
+          <DinnerPlate
+            stickerId="bread"
+            day="Saturday"
+            name="Toast"
+            drop={{ action: "#DinnerPlate", was: "dinner 2 0" }}
+            note="No ingredients are listed for this one."
+            foods={[]}
+          />
+          <DinnerPlate
+            name="Extras"
+            foods={[{ stickerId: "lemon-lime", name: "Limes", amount: "2" }]}
+          />
+        </div>
       </Example>
 
       <Example name="BasketCount">

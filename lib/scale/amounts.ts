@@ -63,7 +63,7 @@ const near = (written: Rat, wanted: Rat) =>
   Math.abs(num(written) - num(wanted)) <= num(wanted) / 4;
 
 // US volume is worked in teaspoons.
-const TSP: Partial<Record<Unit, number>> = {
+export const TSP: Partial<Record<Unit, number>> = {
   tsp: 1,
   tbsp: 3,
   cup: 48,

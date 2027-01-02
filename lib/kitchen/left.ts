@@ -46,16 +46,35 @@ const soonest = (a: Shelved, b: Shelved) =>
   (a.useBy ?? "9999").localeCompare(b.useBy ?? "9999") ||
   a.place.localeCompare(b.place);
 
-const oldest = (a: FrozenItem, b: FrozenItem) =>
+export const oldest = (a: FrozenItem, b: FrozenItem) =>
   a.frozenOn.localeCompare(b.frozenOn) || a.id - b.id;
 
 // Fractions a cook writes are kept, and anything else goes to two places.
-function tidy(amount: number) {
+export function tidy(amount: number) {
   const exact = Number(amount.toFixed(10));
   const neat = [1, 2, 3, 4, 8].some(
     (parts) => Math.abs(exact * parts - Math.round(exact * parts)) < 1e-9,
   );
   return neat ? exact : Math.round(exact * 100) / 100;
+}
+
+/**
+ * Takes an amount off these freezings in the order given, so pass them oldest
+ * first, each one comparable with it. Returns what they didn't cover.
+ */
+export function takeOldest(
+  freezings: readonly { unit: string | null; left: number }[],
+  need: { quantity: number; unit: string | null },
+) {
+  let wanted = need.quantity;
+  for (const one of freezings) {
+    const has = inUnit({ quantity: one.left, unit: one.unit }, need.unit)!;
+    if (wanted <= 0 || has <= 0) continue;
+    const taken = Math.min(has, wanted);
+    one.left *= 1 - taken / has;
+    wanted -= taken;
+  }
+  return wanted;
 }
 
 function frozenGuess(had: number, left: number): FrozenGuess {
@@ -74,9 +93,16 @@ export function whatsLeft(
   if (!kitchen) return [];
   const levels = new Map<Shelved, Level>();
   /** What's left of each freezing, and whether that can be worked out */
-  const iced = new Map<FrozenItem, { left: number; unsure: boolean }>();
+  const iced = new Map<
+    FrozenItem,
+    { unit: string | null; left: number; unsure: boolean }
+  >();
   const cube = (item: FrozenItem) => {
-    const known = iced.get(item) ?? { left: item.quantity, unsure: false };
+    const known = iced.get(item) ?? {
+      unit: item.unit,
+      left: item.quantity,
+      unsure: false,
+    };
     iced.set(item, known);
     return known;
   };
@@ -109,15 +135,7 @@ export function whatsLeft(
         for (const one of cubes) one.unsure = true;
         continue;
       }
-      let wanted = need.quantity;
-      rows.forEach((row, n) => {
-        const one = cubes[n];
-        const has = inUnit({ quantity: one.left, unit: row.unit }, need.unit)!;
-        if (wanted <= 0 || has <= 0) return;
-        const taken = Math.min(has, wanted);
-        one.left *= 1 - taken / has;
-        wanted -= taken;
-      });
+      takeOldest(cubes, need);
     }
   }
 

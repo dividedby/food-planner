@@ -21,17 +21,16 @@ import {
 import { matchFood } from "@/lib/ingredients";
 import { frozenDayProblem, isUnit, readQuantity } from "@/lib/kitchen/freezer";
 import {
-  cleanName,
   identity,
   isPlace,
   LEVELS,
-  LONGEST_NAME,
   PLACES,
+  readFood,
   type Place,
 } from "@/lib/kitchen/items";
 import { START, startName } from "@/lib/kitchen/start";
 import { isDay } from "@/lib/kitchen/use-soon";
-import { formValues, linesOf, type FormState } from "@/lib/recipes/form";
+import { formValues, type FormState } from "@/lib/recipes/form";
 import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
 import { ALREADY_FROZEN, frozeWords, whatHappened } from "./said";
@@ -49,9 +48,15 @@ function stillThere({ id, name }: Made) {
   return row?.name === name ? row : undefined;
 }
 
+// The List goes by what's in the kitchen.
+function changed() {
+  revalidatePath("/kitchen", "layout");
+  revalidatePath("/list");
+}
+
 /** To a page that says what happened, in place of this one in the history. */
 function go(path: string, query: Record<string, string | number> = {}): never {
-  revalidatePath("/kitchen", "layout");
+  changed();
   const said = new URLSearchParams(
     Object.entries(query).map(([name, value]) => [name, String(value)]),
   );
@@ -59,19 +64,6 @@ function go(path: string, query: Record<string, string | number> = {}): never {
 }
 
 const UNKNOWN = " Picnic doesn’t know this one yet, so recipes won’t count it.";
-
-/** The food typed in a "What food?" box, or what's wrong with it. */
-function readFood(typed: string) {
-  const text = typed.replace(/\s+/g, " ").trim();
-  const name = cleanName(text);
-  if (name) return { name };
-  const long = linesOf(text).length && text.length > LONGEST_NAME;
-  return {
-    problem: long
-      ? `Keep it to ${LONGEST_NAME} characters.`
-      : "Type a food first.",
-  };
-}
 
 // A bound argument comes back from the browser, so it's checked like any field.
 function sent(id: number, data: FormData) {
@@ -153,7 +145,7 @@ export async function addFood(
     : whatHappened("have", item, place, day)!;
   if (!matchFood(item.name)) message += UNKNOWN;
 
-  revalidatePath("/kitchen", "layout");
+  changed();
   return { errors: {}, values: { place }, message };
 }
 
@@ -265,7 +257,7 @@ export async function freezeSomething(
   let message = row ? frozeWords(row) : ALREADY_FROZEN;
   if (row && !matchFood(row.name)) message += UNKNOWN;
 
-  revalidatePath("/kitchen", "layout");
+  changed();
   // The form stays open, and the same food again is another freezing.
   return { errors: {}, values: {}, message, token: randomUUID() };
 }

@@ -22,6 +22,19 @@ export function cleanName(text: string) {
   return name && name.length <= LONGEST_NAME ? name : null;
 }
 
+/** The food typed in a "What food?" box, or what's wrong with it. */
+export function readFood(typed: string) {
+  const text = typed.replace(/\s+/g, " ").trim();
+  const name = cleanName(text);
+  if (name) return { name };
+  const long = linesOf(text).length && text.length > LONGEST_NAME;
+  return {
+    problem: long
+      ? `Keep it to ${LONGEST_NAME} characters.`
+      : "Type a food first.",
+  };
+}
+
 /** The same for every way of writing one food. */
 export function identity(name: string): string {
   // The prefix keeps a name Picnic doesn't know apart from every food id.

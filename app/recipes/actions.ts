@@ -59,6 +59,12 @@ import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
 import { isPlanDay } from "@/lib/week";
 
+// A saved recipe's title, lines and warning show on the List too.
+function revalidateRecipe() {
+  revalidatePath("/recipes");
+  revalidatePath("/list");
+}
+
 // The recipe each form already saved to. No save below waits.
 const once = sendOnce<number>();
 
@@ -380,7 +386,7 @@ export async function addRecipeChange(
     once.remember(key, id);
   }
 
-  revalidatePath("/recipes");
+  revalidateRecipe();
   // A night that saved, or was remembered, is a real day.
   if (typeof night === "string" && isPlanDay(night)) {
     revalidatePath("/plan", "layout");
@@ -404,7 +410,7 @@ export async function setChangeVerdict(
   ) {
     setVerdict(getDb(), changeId, verdict);
   }
-  revalidatePath("/recipes");
+  revalidateRecipe();
   // A night's page has these buttons too.
   revalidatePath("/plan", "layout");
 }
@@ -454,7 +460,7 @@ export async function fixOriginal(
     return { errors: {}, draft, message: STALE };
   }
 
-  revalidatePath("/recipes");
+  revalidateRecipe();
   redirect(`/recipes/${recipe.id}?tab=original`);
 }
 
@@ -496,7 +502,7 @@ export async function saveDetails(
     return refuse({}, STALE);
   }
 
-  revalidatePath("/recipes");
+  revalidateRecipe();
   redirect(`/recipes/${recipe.id}`);
 }
 
@@ -507,6 +513,6 @@ export async function removeRecipe(recipeId: number, data: FormData) {
     // A form that saved it mustn't lead to it, or to whatever gets its id.
     once.forget(recipe.id);
   }
-  revalidatePath("/recipes");
+  revalidateRecipe();
   redirect("/recipes");
 }
