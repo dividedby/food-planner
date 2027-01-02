@@ -532,12 +532,24 @@ export default function Components() {
             name="Tortilla soup"
             href="#DinnerPlate"
             drop={{ action: "#DinnerPlate", was: "dinner 1 0" }}
-            foods={[
-              { stickerId: "broth", name: "Broth", amount: "2 cups" },
-              { stickerId: "avocado", name: "Avocado", amount: "1" },
-              { stickerId: "lemon-lime", name: "Limes", amount: "2" },
-              { stickerId: "corn", name: "Corn", amount: "1 can + some" },
-            ]}
+            checkOff="#DinnerPlate"
+            addAll
+            foods={(
+              [
+                ["broth", "broth", "Broth", "2 cups"],
+                ["avocado", "avocado", "Avocado", "1"],
+                ["lemon-lime", "lime", "Limes", "2"],
+                ["corn", "corn", "Corn", "1 can + some"],
+              ] as const
+            ).map(([stickerId, food, name, amount]) => ({
+              stickerId,
+              name,
+              amount,
+              tap: {
+                label: `Check off ${name.toLowerCase()}, ${amount}`,
+                fields: { food },
+              },
+            }))}
             totals={["Limes: 4 in all, for Tortilla soup and Extras."]}
             freezer={["In the freezer: 1 lb chicken thighs. This needs 4."]}
             optional={["cilantro"]}
@@ -568,7 +580,7 @@ export default function Components() {
 
       <Example name="BasketCount">
         <div className={styles.row}>
-          <BasketCount count={3} />
+          <BasketCount count={3} href="#BasketCount" />
           <div className={styles.grow}>
             <PrimaryButton>Add something</PrimaryButton>
           </div>

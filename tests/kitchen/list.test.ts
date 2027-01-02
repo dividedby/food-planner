@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Level } from "@/lib/kitchen/items";
 import {
+  addWritten,
   shoppingList,
   writeAmount,
   writeAmounts,
@@ -31,22 +32,36 @@ const freezer = (rows: Frozen[]) =>
     unit,
     frozenOn,
   }));
-const dinner = (title: string, lines: Lines, day: number) => ({
+const dinner = (
+  title: string,
+  lines: Lines,
+  day: number,
+  checked?: string[],
+) => ({
   date: `2027-01-0${day}`,
   title,
   lines: lines.map((line) =>
     typeof line === "string" ? { text: line } : line,
   ),
+  checked,
 });
 
-type World = { shelves?: Shelf[]; freezer?: Frozen[]; extras?: Extra[] };
+type World = {
+  shelves?: Shelf[];
+  freezer?: Frozen[];
+  extras?: Extra[];
+  /** What's been checked off, for each dinner */
+  checked?: string[][];
+};
 
 /** Each dinner's plate, in words short enough to read. */
 function list(dinners: Lines[], world: World = {}) {
   const { dinners: plates, totals } = shoppingList(
     shelves(world.shelves ?? []),
     freezer(world.freezer ?? []),
-    dinners.map((lines, i) => dinner(`Dinner ${i + 1}`, lines, i + 1)),
+    dinners.map((lines, i) =>
+      dinner(`Dinner ${i + 1}`, lines, i + 1, world.checked?.[i]),
+    ),
     world.extras ?? [],
   );
   return {
@@ -476,5 +491,134 @@ describe("totals", () => {
 
     expect(plates[0].buy).toEqual([]);
     expect(totals).toEqual([]);
+  });
+});
+
+describe("food checked off", () => {
+  const checked = [["milk"]];
+
+  it.each<[string, Shelf[], string[], string[]]>([
+    ["have", [["Milk", "have"]], [], ["milk"]],
+    ["low", [["Milk", "low"]], [], ["milk"]],
+    ["out", [["Milk", "out"]], ["milk: 1 cup"], []],
+    ["gone", [], ["milk: 1 cup"], []],
+    // Only its own row says it's still what was bought.
+    [
+      "out, with a stand-in low",
+      [
+        ["Milk", "out"],
+        ["Whole milk", "low"],
+      ],
+      ["milk: 1 cup"],
+      [],
+    ],
+  ])("goes by its row when that's %s", (_, rows, buy, have) => {
+    const result = plate(["1 cup milk"], { shelves: rows, checked });
+
+    expect(result).toMatchObject({ buy, have });
+  });
+
+  it("counts only for its own night, and the total follows", () => {
+    const { plates, totals } = list(
+      [["1 cup milk"], ["1 cup milk"], ["1 cup milk"]],
+      { shelves: [["Milk", "low"]], checked },
+    );
+
+    expect(plates.map((one) => one.buy)).toEqual([
+      [],
+      ["milk: 1 cup"],
+      ["milk: 1 cup"],
+    ]);
+    expect(totals).toEqual(["milk: 2 cups for Dinner 2, Dinner 3"]);
+  });
+
+  it("isn't named as an optional food we don't have", () => {
+    const result = plate(["1 cup milk, optional"], {
+      shelves: [["Milk", "low"]],
+      checked,
+    });
+
+    expect(result).toMatchObject({ buy: [], optional: [] });
+  });
+
+  it("takes a line Picnic can't read off the plate", () => {
+    const { plates } = list([["2 moon pears"], ["2 moon pears"]], {
+      checked: [["moon pears"]],
+    });
+
+    expect(plates.map((one) => one.buy)).toEqual([[], ["check moon pears"]]);
+  });
+
+  const thighs: Shelf[] = [["Chicken thighs", "low"]];
+  const bought = [["chicken thighs"]];
+
+  // It may well use what's frozen, so a later dinner mustn't count on that.
+  it("still draws on the freezer, and never asks for the rest", () => {
+    const { plates } = list([["6 chicken thighs"], ["2 chicken thighs"]], {
+      shelves: thighs,
+      freezer: [["Chicken thighs", 4]],
+      checked: bought,
+    });
+
+    expect(plates.map((one) => one.buy)).toEqual([[], ["chicken thighs: 2"]]);
+  });
+
+  it("has no freezer sentence of its own, but leaves one in doubt", () => {
+    const { plates } = list([["4 chicken thighs"], ["1 lb chicken thighs"]], {
+      shelves: thighs,
+      freezer: [["Chicken thighs", 1, "lb"]],
+      checked: bought,
+    });
+
+    expect(plates).toMatchObject([
+      { buy: [], have: ["chicken thighs"], freezer: [] },
+      { buy: [], freezer: ["1 lb chicken thighs, needs 1 lb"] },
+    ]);
+  });
+});
+
+describe("what's said to be frozen", () => {
+  const said = (lines: string[], ...pounds: number[]) =>
+    plate(lines, {
+      freezer: pounds.map((quantity) => ["Chicken thighs", quantity, "lb"]),
+    }).freezer.at(-1);
+
+  it.each<[string, number[], string]>([
+    // As the Freezer writes it, typed as a fraction or not.
+    ["untouched", [5 / 6], "5/6 lb"],
+    ["untouched", [0.6875], "0.6875 lb"],
+    ["added up untouched", [5 / 6, 5 / 6], "1 2/3 lb"],
+  ])("is written as typed when %s: %j", (_, pounds, written) => {
+    expect(said(["4 chicken thighs"], ...pounds)).toBe(
+      `${written} chicken thighs, needs 4`,
+    );
+  });
+
+  it.each<[string, number, string]>([
+    ["5 oz chicken thighs", 1, "0.69 lb"],
+    ["1/2 lb chicken thighs", 5 / 6, "1/3 lb"],
+    ["14 oz chicken thighs", 1, "1/8 lb"],
+  ])("is to the hundredth after %s of %d lb", (line, pounds, written) => {
+    expect(said([line, "4 chicken thighs"], pounds)).toBe(
+      `${written} chicken thighs, needs 4`,
+    );
+  });
+});
+
+describe("amounts kept on List lines", () => {
+  it.each<[(string | null)[], string]>([
+    [["2", "2"], "4"],
+    [["1 cup + 1 tbsp", "1 cup + 1 tbsp"], "2 cups + 2 tbsp"],
+    [["1 1/2 lb", "8 oz"], "2 lb"],
+    [["2", null], "2 + some"],
+    [["2 + some", "1"], "3 + some"],
+    // Read as the totals read it.
+    [["a bag", "2"], "1 bag + 2"],
+    [["a few", "2"], "a few + 2"],
+    // One alone is just as it was typed.
+    [["2-3"], "2-3"],
+    [[null, null], ""],
+  ])("add up %j as %j", (written, sum) => {
+    expect(addWritten(written)).toBe(sum);
   });
 });

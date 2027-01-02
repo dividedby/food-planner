@@ -53,20 +53,30 @@
   font-weight: 700;
 }
 
-.drop {
+.drop,
+.addAll {
   position: relative;
   min-width: 44px;
   padding: 4px 9px;
   border: 0;
   border-radius: 8px;
-  background: none;
-  box-shadow: inset 0 0 0 1.5px var(--color-button);
   font-size: 13px;
   font-weight: 700;
 }
 
+.drop {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-button);
+}
+
+.addAll {
+  background: var(--color-button);
+  color: var(--color-button-text);
+}
+
 /* 44px to tap, 26px to look at */
-.drop::before {
+.drop::before,
+.addAll::before {
   content: "";
   position: absolute;
   inset: -10px 0;
@@ -101,6 +111,17 @@
   background: var(--color-page);
   line-height: 1.15;
   text-align: center;
+}
+
+.foods form {
+  display: flex;
+  width: 100%;
+}
+
+/* The whole tile is the button, and looks like the tile */
+.tap {
+  min-height: 44px;
+  border: 0;
 }
 
 .plate > p:not(.warning) {

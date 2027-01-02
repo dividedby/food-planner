@@ -1,0 +1,206 @@
+// Where a food that's been bought goes, and which foods are worth freezing.
+// Pure. None of this is about allergies.
+
+import type { FoodId } from "../ingredients/foods";
+import type { Place } from "./items";
+import { SHELF_LIFE } from "./shelf-life";
+import { START } from "./start";
+
+// Cans, jars and cartons. Their shelf-life figure is for once they're opened, so
+// it doesn't say where they're bought to.
+const UNOPENED: ReadonlySet<FoodId> = new Set<FoodId>([
+  "beef-broth",
+  "beef-stock",
+  "black-olive",
+  "broth",
+  "canned-corn",
+  "canned-green-chiles",
+  "canned-pumpkin",
+  "canned-tuna",
+  "chicken-stock",
+  "creamed-corn",
+  "crushed-tomatoes",
+  "diced-tomatoes",
+  "fish-stock",
+  "low-sodium-chicken-broth",
+  "marinara",
+  "olive",
+  "pickle",
+  "stock",
+  "tomato-sauce",
+  "tomatoes-and-green-chiles",
+  "vegetable-broth",
+  "vegetable-stock",
+  "whole-tomatoes",
+]);
+
+// What goes in the fridge that neither the checklist nor the shelf-life table
+// has. Frozen food is here too, as the Freezer needs an amount.
+const FRIDGE: ReadonlySet<FoodId> = new Set<FoodId>([
+  // Produce and herbs
+  "asparagus",
+  "baby-carrot",
+  "basil",
+  "bean-sprout",
+  "bok-choy",
+  "chives",
+  "cilantro",
+  "dill",
+  "fresh-oregano",
+  "ginger",
+  "grape",
+  "leek",
+  "lemon-zest",
+  "lemongrass",
+  "lime-zest",
+  "mint",
+  "napa-cabbage",
+  "romaine-lettuce",
+  "rosemary",
+  "sage",
+  "scallion",
+  "snap-pea",
+  "snow-pea",
+  "thyme",
+  // Meat and seafood
+  "anchovy",
+  "beef",
+  "brisket",
+  "chorizo",
+  "imitation-crab",
+  "kielbasa",
+  "lamb",
+  "mussel",
+  "pancetta",
+  "pork",
+  "pork-shoulder",
+  "pork-tenderloin",
+  "prosciutto",
+  "salami",
+  "sardine",
+  "sausage",
+  "tilapia",
+  "tuna",
+  "turkey-bacon",
+  // Dairy and the like
+  "american-cheese",
+  "blue-cheese",
+  "cheese",
+  "cotija",
+  "creme-fraiche",
+  "feta",
+  "fresh-mozzarella",
+  "ghee",
+  "goat-cheese",
+  "gruyere",
+  "ice-cream",
+  "margarine",
+  "monterey-jack",
+  "mozzarella",
+  "pepper-jack",
+  "provolone",
+  "queso-fresco",
+  "whipped-cream",
+  // Chilled
+  "fresh-pasta",
+  "guacamole",
+  "hummus",
+  "kimchi",
+  "pie-crust",
+  "pizza-dough",
+  "ravioli",
+  "tempeh",
+  "wonton-wrapper",
+  // Frozen
+  "chicken-nugget",
+  "fish-stick",
+  "french-fries",
+  "frozen-blueberries",
+  "frozen-broccoli",
+  "frozen-corn",
+  "frozen-peas",
+  "frozen-pizza",
+  "frozen-shrimp",
+  "frozen-spinach",
+  "frozen-strawberries",
+  "frozen-vegetables",
+  "hash-browns",
+  "tater-tots",
+]);
+
+/**
+ * The checklist's place, else what the shelf-life table says, else the lists
+ * above, else the pantry.
+ */
+export function placeFor(food: FoodId): Place {
+  if (START.fridge.includes(food)) return "fridge";
+  if (START.pantry.includes(food) || UNOPENED.has(food)) return "pantry";
+  const days = SHELF_LIFE[food];
+  if (days) return days.fridge ? "fridge" : "pantry";
+  return FRIDGE.has(food) ? "fridge" : "pantry";
+}
+
+// Raw meat, poultry and fish, bread and the like.
+const FREEZABLE: ReadonlySet<FoodId> = new Set<FoodId>([
+  "bacon",
+  "beef",
+  "breakfast-sausage",
+  "brisket",
+  "chicken",
+  "chicken-breast",
+  "chicken-drumstick",
+  "chicken-thigh",
+  "chicken-wing",
+  "chorizo",
+  "chuck-roast",
+  "duck",
+  "flank-steak",
+  "ground-beef",
+  "ground-chicken",
+  "ground-lamb",
+  "ground-pork",
+  "ground-turkey",
+  "ham",
+  "hot-dog",
+  "italian-sausage",
+  "kielbasa",
+  "lamb",
+  "pork",
+  "pork-chop",
+  "pork-sausage",
+  "pork-shoulder",
+  "pork-tenderloin",
+  "sausage",
+  "steak",
+  "stew-meat",
+  "turkey",
+  "turkey-bacon",
+  "whole-chicken",
+  "cod",
+  "fish",
+  "prawn",
+  "salmon",
+  "scallop",
+  "shrimp",
+  "tilapia",
+  "tuna",
+  "bagel",
+  "baguette",
+  "bread",
+  "corn-tortilla",
+  "dinner-roll",
+  "english-muffin",
+  "flour-tortilla",
+  "hamburger-bun",
+  "hot-dog-bun",
+  "naan",
+  "pita",
+  "pizza-dough",
+  "sandwich-bread",
+  "tortilla",
+  "white-bread",
+  "whole-wheat-bread",
+  "whole-wheat-tortilla",
+]);
+
+export const worthFreezing = (food: FoodId) => FREEZABLE.has(food);

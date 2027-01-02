@@ -1,14 +1,32 @@
 // The List: what's been checked off and added by hand, and what its page is made
-// of. Also Drop and its Undo.
+// of. Also Drop and its Undo, and what every Undo on the List remembers.
+// Checking off itself is in check-off.ts.
 
 import { randomUUID } from "node:crypto";
-import { and, eq, getTableColumns, isNull, not, or } from "drizzle-orm";
-import { matchFood } from "../ingredients";
-import { shoppingList, type Wanted } from "../kitchen/list";
+import {
+  and,
+  eq,
+  getTableColumns,
+  isNotNull,
+  isNull,
+  not,
+  or,
+} from "drizzle-orm";
+import { getFood } from "../ingredients";
+import type { FoodId } from "../ingredients/foods";
+import {
+  addWritten,
+  lineKey,
+  shoppingList,
+  type Wanted,
+} from "../kitchen/list";
 import { PLACES } from "../kitchen/items";
 import { ourSize } from "../recipes/our-version";
 import { shownSize, sizedLine } from "../recipes/size";
+import { foodName } from "../kitchen/stock";
+import { today as dayOf } from "../today";
 import { addDays, moveDays } from "../week";
+import type { Checked, PutBack } from "./check-off";
 import type { Db } from "./client";
 import { listFrozen, listItems } from "./kitchen";
 import { changePlan, getNight, listNights, planNight, planWas } from "./nights";
@@ -17,7 +35,10 @@ import { listLines, nights } from "./schema";
 
 type Food = { name: string; amount?: string };
 
-/** Checks off a dinner's food. A second time changes nothing. */
+/**
+ * Checks off a dinner's food. Again, for food that came back, it's the same
+ * line, moved to now.
+ */
 export function checkOff(
   db: Db,
   line: Food & { nightDate: string },
@@ -25,7 +46,11 @@ export function checkOff(
 ) {
   db.insert(listLines)
     .values({ ...line, checkedAt: now, createdAt: now })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: [listLines.nightDate, listLines.name],
+      targetWhere: isNotNull(listLines.nightDate),
+      set: { checkedAt: now, amount: line.amount ?? null },
+    })
     .run();
 }
 
@@ -91,12 +116,24 @@ function dinnerLines(db: Db, recipeId: number) {
 // How long a passed dinner stays on the List.
 const PASSED_DAYS = 7;
 
-/** The food a line or a name is for, to match one with the other. */
-const sameFood = (name: string) => matchFood(name)?.id ?? name;
+/** What was checked off on `day` (US Central), each food once. */
+function basketOf(lines: ReturnType<typeof getLines>, day: string) {
+  const bought = lines
+    .filter((line) => line.checkedAt && dayOf(line.checkedAt) === day)
+    .sort((a, b) => a.checkedAt!.getTime() - b.checkedAt!.getTime());
+  return [...Map.groupBy(bought, (line) => lineKey(line.name))].map(
+    ([key, own]) => ({
+      key,
+      name: getFood(key) ? foodName(key as FoodId) : own[0].name,
+      amount: addWritten(own.map((line) => line.amount)),
+    }),
+  );
+}
 
 /**
  * Everything on the List: each planned dinner to the end of next week with what
- * it needs, the totals, the Extras, and the dinners that have passed.
+ * it needs, the totals, the Extras, the dinners that have passed, and what's in
+ * the basket.
  */
 export function getList(db: Db, today: string) {
   const ahead = moveDays(today).filter((date) => date >= today);
@@ -115,6 +152,7 @@ export function getList(db: Db, today: string) {
   const shelves = PLACES.flatMap((place) => listItems(db, place));
   const freezer = listFrozen(db);
   const extras = listExtras(db);
+  const lines = getLines(db);
 
   const planned = week.flatMap((night) => {
     const recipe = recipes.get(night.plannedRecipeId ?? 0);
@@ -128,10 +166,12 @@ export function getList(db: Db, today: string) {
       locked: night.locked,
       was: planWas(db, night.date),
       lines: dinnerLines(db, recipe.id),
+      checked: lines
+        .filter((line) => line.nightDate === night.date)
+        .map((line) => line.name),
     };
   });
 
-  const lines = getLines(db);
   const passed = week.flatMap((night) => {
     // One moved or dropped after something else was made isn't waiting here.
     const waiting =
@@ -158,7 +198,7 @@ export function getList(db: Db, today: string) {
         ).dinners[0].foods
       : [];
     if (!needs.length && !own.length) return [];
-    const bought = new Set(own.map((line) => sameFood(line.name)));
+    const bought = new Set(own.map((line) => lineKey(line.name)));
     return {
       date: night.date,
       title: recipe?.title ?? night.plannedTitle!,
@@ -172,11 +212,13 @@ export function getList(db: Db, today: string) {
     ...shoppingList(shelves, freezer, planned, extras),
     extras,
     passed,
+    basket: basketOf(lines, today),
   };
 }
 
 /** What's needed to undo a Drop. */
 type Dropped = {
+  kind: "drop";
   date: string;
   /** The night's plan as it was, as `planWas` gives it */
   was: string;
@@ -187,23 +229,44 @@ type Dropped = {
   /** Set once it's been put back */
   undone: boolean;
 };
+/** What the List keeps to undo a Drop or a check-off, or to say it again. */
+export type Remembered = Dropped | Checked | PutBack;
 
-const REMEMBERED = 50;
+// How many of each. One shop is a lot of taps.
+const MOST_KEPT = { drop: 50, check: 200, back: 50 };
 
 // Memory is enough, as there is only ever one app container (ADR 0004). A
 // restart forgets it. On globalThis so a page and an action are sure to share it.
 const cache = globalThis as typeof globalThis & {
-  picnicDropped?: WeakMap<Db, Map<string, Dropped>>;
+  picnicUndo?: WeakMap<Db, Map<string, Remembered>>;
 };
 
-function droppedFor(db: Db) {
-  const all = (cache.picnicDropped ??= new WeakMap());
-  const mine = all.get(db) ?? new Map<string, Dropped>();
+/** By token, the oldest first. */
+export function undoStore(db: Db) {
+  const all = (cache.picnicUndo ??= new WeakMap());
+  const mine = all.get(db) ?? new Map<string, Remembered>();
   all.set(db, mine);
   return mine;
 }
 
-export const getDropped = (db: Db, token: string) => droppedFor(db).get(token);
+/** Whether something from the browser could be a token. */
+export const isToken = (value: unknown): value is string =>
+  typeof value === "string" && /^[0-9a-f-]{36}$/.test(value);
+
+/** The token that finds it again. The oldest of its kind goes when full. */
+export function remember(db: Db, one: Remembered) {
+  const store = undoStore(db);
+  const token = randomUUID();
+  store.set(token, one);
+  const same = [...store].filter(([, other]) => other.kind === one.kind);
+  if (same.length > MOST_KEPT[one.kind]) store.delete(same[0][0]);
+  return token;
+}
+
+export function getDropped(db: Db, token: string) {
+  const one = undoStore(db).get(token);
+  return one?.kind === "drop" ? one : undefined;
+}
 
 /**
  * Drops a dinner for a List that showed `was` planned, as `changePlan` does.
@@ -228,6 +291,7 @@ export function dropFromList(
     const dropped: Dropped | undefined =
       result === "saved" && recipe
         ? {
+            kind: "drop",
             date,
             was,
             recipeId: recipe.id,
@@ -241,18 +305,18 @@ export function dropFromList(
   });
   if (result !== "saved") return { result };
 
-  const store = droppedFor(db);
   if (!dropped) {
     // Sent twice: the first one kept what's needed.
-    const first = [...store].findLast(
-      ([, one]) => one.date === date && one.was === was && !one.undone,
+    const first = [...undoStore(db)].findLast(
+      ([, one]) =>
+        one.kind === "drop" &&
+        one.date === date &&
+        one.was === was &&
+        !one.undone,
     );
     return { result, token: first?.[0] };
   }
-  const token = randomUUID();
-  store.set(token, dropped);
-  if (store.size > REMEMBERED) store.delete(store.keys().next().value!);
-  return { result, token };
+  return { result, token: remember(db, dropped) };
 }
 
 /**

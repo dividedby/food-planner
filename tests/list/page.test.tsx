@@ -4,22 +4,35 @@
 import { randomUUID } from "node:crypto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { freezeFromShelf } from "@/app/kitchen/actions";
+import FreezeSome from "@/app/kitchen/item/[id]/freeze/page";
 import {
   addSomething,
+  checkOffFromList,
   clearPassed,
   dropFromPlate,
+  putBackFood,
   removeFromExtras,
+  undoChecked,
   undoDropped,
 } from "@/app/list/actions";
 import Add from "@/app/list/add/page";
 import List from "@/app/list/page";
 import { CHOICES } from "@/lib/allergy/choices";
 import { addFoodRule } from "@/lib/db/household";
-import { freezeNew, stockItem } from "@/lib/db/kitchen";
-import { addExtra, listExtras } from "@/lib/db/list";
+import {
+  changeItem,
+  freezeNew,
+  listFrozen,
+  listItems,
+  removeItem,
+  stockItem,
+} from "@/lib/db/kitchen";
+import { addExtra, listExtras, undoStore } from "@/lib/db/list";
 import { getNight, planNight, planWas, setLocked } from "@/lib/db/nights";
 import { saveRecipe } from "@/lib/db/recipes";
-import { listLines, nights } from "@/lib/db/schema";
+import { kitchenItems, listLines, nights } from "@/lib/db/schema";
+import type { Level } from "@/lib/kitchen/items";
 import { NOW, testDb } from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -379,5 +392,337 @@ describe("Add something", () => {
     await sentTo(removeFromExtras(extra.id, form({ made })));
 
     expect(names()).toEqual([]);
+  });
+});
+
+const unescape = (value: string) =>
+  value.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+/** What the form holding this button posts, as the page was drawn. */
+function formWith(html: string, button: string) {
+  const own = html
+    .split("<form")
+    .map((part) => part.split("</form>")[0])
+    .find((part) => part.includes(button))!;
+  const data = new FormData();
+  for (const [, name, value] of own.matchAll(
+    /<input type="hidden" name="([^"$]+)" value="([^"]*)"/g,
+  )) {
+    data.append(name, unescape(value));
+  }
+  return data;
+}
+
+const labelled = (label: string) => `aria-label="${label}"`;
+
+/** Taps a button on the List, and says where that leads. */
+const tap = async (label: string, action = checkOffFromList, html?: string) =>
+  queryOf(
+    await sentTo(action(formWith(html ?? (await list()), labelled(label)))),
+  );
+
+const undo = async (token: string) =>
+  queryOf(await sentTo(undoChecked(form({ token }))));
+
+const rows = () =>
+  [...listItems(db(), "fridge"), ...listItems(db(), "pantry")].map(
+    (row) => `${row.name} ${row.level}`,
+  );
+
+function mark(name: string, level: Level) {
+  const row = [...listItems(db(), "fridge"), ...listItems(db(), "pantry")].find(
+    (item) => item.name === name,
+  )!;
+  changeItem(db(), row.id, row, { level }, TODAY);
+}
+
+describe("checking off", () => {
+  it("makes each food a button, with Add all on a dinner's plate", async () => {
+    plan(TODAY, "Comet Stew", ["2 limes", "2 moon pears"]);
+    addExtra(db(), { name: "foil", amount: "1 roll" }, NOW);
+
+    const html = await list();
+
+    for (const label of [
+      "Check off limes, 2",
+      "Check off moon pears",
+      "Check off foil, 1 roll",
+      "Add all for Comet Stew",
+    ]) {
+      expect(html).toContain(labelled(label));
+    }
+    expect(html).not.toContain(labelled("Add all for Extras"));
+    expect(html).not.toContain("in the basket");
+    // With nothing to say, nothing takes focus.
+    expect(html).not.toMatch(/autofocus/i);
+  });
+
+  it("checks off a tapped food, and counts it in the basket", async () => {
+    plan(TODAY, "Comet Stew", ["2 limes", "1 cup milk"]);
+
+    const said = await tap("Check off limes, 2");
+    const html = await list(said);
+
+    expect(text(html)).toContain("Limes are in the basket.");
+    expect(html).toContain(">Undo<");
+    expect(html).toContain('href="?basket=open#basket"');
+    expect(html).toContain(labelled("1 in the basket"));
+    expect(html).toContain(labelled("Put back limes"));
+    expect(text(html)).toContain("In the basket Limes 2 Put back");
+    expect(html).not.toContain(labelled("Check off limes, 2"));
+    expect(html).not.toMatch(/<details[^>]* open/);
+    expect(await list({ basket: "open" })).toMatch(
+      /<details id="basket"[^>]* open/,
+    );
+  });
+
+  it("answers a double tap from the same page as the first one", async () => {
+    plan(TODAY, "Comet Stew", ["2 limes"]);
+    const html = await list();
+
+    const first = await tap("Check off limes, 2", checkOffFromList, html);
+    const second = await tap("Check off limes, 2", checkOffFromList, html);
+
+    expect(second.undo).toBe(first.undo);
+    expect(db().select().from(listLines).all()).toHaveLength(1);
+  });
+
+  it("adds all, and offers to freeze what's worth it", async () => {
+    plan(TODAY, "Comet Stew", ["2 lb chicken thighs", "2 limes"]);
+    plan(FRIDAY, "Moon fajitas", ["1 lb ground beef"]);
+
+    const said = await tap("Add all for Comet Stew");
+    const html = await list(said);
+    const thighs = listItems(db(), "fridge").find((row) =>
+      row.name.startsWith("Chicken"),
+    )!;
+
+    expect(text(html)).toContain(
+      "2 things are in the basket. Chicken thighs: Tonight needs 2 lb.",
+    );
+    expect(html).toContain(
+      `href="/kitchen/item/${thighs.id}/freeze?from=list&amp;undo=${said.undo}"`,
+    );
+    expect(html).toContain(labelled("Freeze the extra chicken thighs"));
+    expect(html).not.toContain(labelled("Freeze the extra limes"));
+    expect(html).toContain(labelled("Check off ground beef, 1 lb"));
+  });
+
+  it("says what all the dinners need of a food to freeze", async () => {
+    plan(TODAY, "Comet Stew", ["1 lb ground beef"]);
+    plan(FRIDAY, "Moon fajitas", ["1 lb ground beef"]);
+
+    const said = await tap("Check off ground beef, 1 lb");
+
+    expect(text(await list(said))).toContain(
+      "Ground beef is in the basket. Tonight and Friday need 2 lb. Freeze the extra",
+    );
+  });
+
+  it("takes it back with Undo, and names a row changed since", async () => {
+    plan(TODAY, "Comet Stew", ["2 limes", "1 cup milk"]);
+    const said = await tap("Add all for Comet Stew");
+    mark("Milk", "low");
+
+    const taken = await undo(said.undo);
+    const html = await list(taken);
+
+    expect(text(html)).toContain(
+      "2 things are out of the basket. Milk changed since, so it was left as it is.",
+    );
+    expect(html).not.toContain(">Undo<");
+    expect(rows()).toEqual(["Milk low"]);
+    expect(await undo(said.undo)).toMatchObject({ did: "taken" });
+  });
+
+  it("puts back from the basket, and says when the kitchen stays", async () => {
+    plan(TODAY, "Comet Stew", ["2 limes", "1 cup milk"]);
+    await tap("Check off limes, 2");
+
+    const back = await tap("Put back limes", putBackFood);
+    expect(text(await list(back))).toContain("Limes are out of the basket.");
+    expect(rows()).toEqual([]);
+
+    await tap("Check off milk, 1 cup");
+    // As after a restart.
+    undoStore(db()).clear();
+    const forgotten = await tap("Put back milk", putBackFood);
+
+    expect(text(await list(forgotten))).toContain(
+      "Milk is out of the basket. The kitchen stays as it is.",
+    );
+    expect(rows()).toEqual(["Milk have"]);
+  });
+
+  it("says it's too late to undo once forgotten", async () => {
+    plan(TODAY, "Comet Stew", ["2 limes"]);
+    const said = await tap("Check off limes, 2");
+    undoStore(db()).clear();
+
+    const html = await list(said);
+
+    expect(text(html)).toContain("It’s too late to undo that.");
+    expect(html).not.toContain(">Undo<");
+    expect(await undo(said.undo)).toMatchObject({ did: "late" });
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["nothing", () => checkOffFromList(form({}))],
+    ["a made-up food", () => checkOffFromList(form({ food: "moon" }))],
+    ["a food no dinner needs", () => checkOffFromList(form({ food: "egg" }))],
+    [
+      "a very long line",
+      () => checkOffFromList(form({ line: "x".repeat(81) })),
+    ],
+    [
+      "a made-up Extra",
+      () => checkOffFromList(form({ extra: "9", made: "1" })),
+    ],
+    ["an Undo with no token", () => undoChecked(form({}))],
+    ["an Undo never given", () => undoChecked(form({ token: randomUUID() }))],
+    ["a Put back of nothing", () => putBackFood(form({}))],
+    ["a made-up Put back", () => putBackFood(form({ key: "egg" }))],
+  ])("changes nothing for %s", async (_, send) => {
+    plan(TODAY, "Comet Stew", ["2 limes"]);
+    addExtra(db(), { name: "foil" }, NOW);
+    const saved = () => [
+      db().select().from(listLines).all(),
+      db().select().from(kitchenItems).all(),
+    ];
+    const before = saved();
+
+    await sentTo(send());
+
+    expect(saved()).toEqual(before);
+  });
+});
+
+describe("Freeze the extra", () => {
+  const freezePage = async (id: number, query: Query) =>
+    renderToStaticMarkup(
+      await FreezeSome({
+        params: Promise.resolve({ id: String(id) }),
+        searchParams: Promise.resolve(query),
+      }),
+    );
+
+  /** Two foods to freeze checked off, and the page for the first. */
+  async function offered() {
+    plan(TODAY, "Comet Stew", ["2 lb chicken thighs", "1 lb ground beef"]);
+    const { undo } = await tap("Add all for Comet Stew");
+    const item = listItems(db(), "fridge").find((row) =>
+      row.name.startsWith("Chicken"),
+    )!;
+    return { item, undo, query: { from: "list", undo } };
+  }
+
+  /** The page's own form, filled in and sent. */
+  async function freeze(id: number, html: string, typed: Query = {}) {
+    const data = formWith(html, "Freeze it");
+    const fields = { amount: "1", unit: "lb", day: TODAY, left: "have" };
+    for (const [name, value] of Object.entries({ ...fields, ...typed })) {
+      data.set(name, value);
+    }
+    return freezeFromShelf(id, { errors: {}, values: {} }, data);
+  }
+
+  it("goes back to the List, with the other offers and Undo", async () => {
+    const { item, undo, query } = await offered();
+    const page = await freezePage(item.id, query);
+
+    expect(page).toContain(
+      `href="/list?did=checked&amp;undo=${undo}">Back without freezing`,
+    );
+
+    const path = await sentTo(freeze(item.id, page));
+    const [frozen] = listFrozen(db());
+
+    expect(queryOf(path)).toMatchObject({
+      did: "froze",
+      id: String(frozen.id),
+      undo,
+    });
+    const html = await list(queryOf(path));
+    expect(text(html)).toContain("Chicken thighs is in the freezer, 1 lb.");
+    expect(html).toContain(labelled("Freeze the extra ground beef"));
+    expect(html).not.toContain(labelled("Freeze the extra chicken thighs"));
+    expect(html).toContain(">Undo<");
+  });
+
+  it("leaves a row the freezing changed when undone", async () => {
+    const { item, undo: token, query } = await offered();
+    const page = await freezePage(item.id, query);
+    await sentTo(freeze(item.id, page, { left: "low" }));
+
+    const html = await list(await undo(token));
+
+    expect(text(html)).toContain(
+      "Chicken thighs changed since, so they were left as they are.",
+    );
+    expect(rows()).toEqual(["Chicken thighs low"]);
+  });
+
+  it("keeps the way back when the form is wrong", async () => {
+    const { item, query } = await offered();
+    const page = await freezePage(item.id, query);
+
+    const answer = await freeze(item.id, page, { amount: "" });
+
+    expect(answer.errors).toHaveProperty("amount");
+    expect(formWith(page, "Freeze it").get("from")).toBe("list");
+    expect(formWith(page, "Freeze it").get("undo")).toBe(query.undo);
+  });
+
+  it.each<[string, string, (item: ReturnType<typeof listItems>[0]) => void]>([
+    [
+      "changed",
+      "/kitchen/item/",
+      (item) => changeItem(db(), item.id, item, { level: "low" }, TODAY),
+    ],
+    [
+      "out",
+      "did=freeze-out",
+      (item) => changeItem(db(), item.id, item, { level: "out" }, TODAY),
+    ],
+    ["gone", "did=freeze-gone", (item) => removeItem(db(), item.id, item)],
+  ])("keeps the way back when the food has %s", async (_, to, happen) => {
+    const { item, undo, query } = await offered();
+    const page = await freezePage(item.id, query);
+    happen(item);
+
+    const path = await sentTo(freeze(item.id, page));
+
+    expect(path).toContain(to);
+    expect(queryOf(path).undo).toBe(undo);
+    expect(listFrozen(db())).toEqual([]);
+  });
+
+  it.each<[Level | "gone", string]>([
+    ["out", "Chicken thighs is out, so there’s nothing to freeze."],
+    ["gone", "Someone removed this, so nothing was saved."],
+  ])(
+    "sends the page for food that's %s back, and says so",
+    async (what, said) => {
+      const { item, undo, query } = await offered();
+      if (what === "gone") removeItem(db(), item.id, item);
+      else changeItem(db(), item.id, item, { level: what }, TODAY);
+
+      const path = await sentTo(freezePage(item.id, query));
+
+      expect(queryOf(path).undo).toBe(undo);
+      expect(text(await list(queryOf(path)))).toContain(said);
+    },
+  );
+
+  it("is as it was for any other `from`", async () => {
+    const { item, undo } = await offered();
+
+    const page = await freezePage(item.id, { from: "moon", undo });
+
+    expect(page).toContain(
+      `href="/kitchen/item/${item.id}">Back without freezing`,
+    );
+    expect(formWith(page, "Freeze it").has("from")).toBe(false);
+    expect(formWith(page, "Freeze it").has("undo")).toBe(false);
   });
 });

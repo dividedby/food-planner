@@ -1,6 +1,8 @@
-/* A row of the Extras under Add something */
+/* A row of the Extras under Add something, or of the basket. Its button goes
+   under the name once the text is too big for both. */
 .extra {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-height: 48px;
@@ -9,7 +11,7 @@
 /* The name wraps; "Remove" keeps its shape */
 .what {
   display: grid;
-  flex: 1;
+  flex: 1 1 6em;
   min-width: 0;
 }
 
@@ -46,4 +48,23 @@ div.passed p {
 
 .undo {
   justify-self: start;
+}
+
+/* "Freeze the extra", under what was said */
+.offer {
+  display: block;
+  font-weight: 400;
+}
+
+/* The basket beside "Add something", or above it once the text is big */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.add {
+  flex: 1 1 10em;
+  min-width: 0;
 }

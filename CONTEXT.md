@@ -61,10 +61,10 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 
 ## Shopping
 
-- **Buy**: an ingredient a planned recipe needs that is low or out, isn't in the kitchen, or is short in the freezer. On a recipe's lines, Low marks one that's low and Buy the rest; "Buy:" in the Recipes list names both.
+- **Buy**: an ingredient a planned recipe needs that is low or out, isn't in the kitchen, or is short in the freezer. On a recipe's lines, Low marks one that's low and Buy the rest; "Buy:" in the Recipes list names both. On the List, a food checked off for a dinner isn't a Buy for it again while it's only low.
 - **List**: the in-app shopping list: every Buy of the dinners planned from today to the end of next week, with its total and the dinners it's for, plus anything added by hand.
-- **Check off**: mark a food on the List bought, by tapping it or with Add all for a whole dinner. It goes in the basket and the kitchen, and offers to freeze what the week won't use.
-- **Basket**: what's been checked off on this shop. The Basket that holds loose pantry food is a component, not this.
+- **Check off**: mark a food on the List bought, by tapping it or with Add all for a whole dinner. It goes in the basket and the kitchen, and for food worth freezing offers to freeze the extra.
+- **Basket**: what's been checked off today (US Central), each food once. **Put back** takes a food out of it. The Basket that holds loose pantry food is a component, not this.
 - **Extras**: what's been added to the List by hand, not for a dinner.
 - **Drop**: take a dinner off its night, and its food off the List. Can be undone.
 - **Passed dinner**: a dinner on the List whose night is over. It shrinks to one line until it's cleared, for up to seven days.

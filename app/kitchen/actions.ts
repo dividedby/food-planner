@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { capital } from "@/lib/allergy/choices";
+import { noteFroze } from "@/lib/db/check-off";
 import { getDb } from "@/lib/db/client";
 import {
   changeFrozen,
@@ -18,6 +19,7 @@ import {
   // Not a hook, whatever its name says.
   useAllFrozen as takeOut,
 } from "@/lib/db/kitchen";
+import { isToken } from "@/lib/db/list";
 import { matchFood } from "@/lib/ingredients";
 import { frozenDayProblem, isUnit, readQuantity } from "@/lib/kitchen/freezer";
 import {
@@ -200,6 +202,18 @@ export async function freezeFromShelf(
   data: FormData,
 ): Promise<FormState> {
   const was = sent(id, data);
+  // Opened from the List, what comes of it is said there, beside the check-off.
+  const fromList = data.get("from") === "list";
+  const undo = data.get("undo");
+  const token = fromList && isToken(undo) ? undo : "";
+  const query = { from: "list", ...(token && { undo: token }) };
+  const toList: (said: Record<string, string | number>) => never = (said) =>
+    go("/list", { ...said, ...(token && { undo: token }) });
+  const gone: () => never = () =>
+    fromList
+      ? toList({ did: "freeze-gone" })
+      : go(placePage(was.place), { did: "gone" });
+
   const values = formValues(data, [...FROZEN, "left"]);
   // Checked first: sent again, the item no longer looks as the form showed it.
   const key = froze.key(data, [id, data.get("was"), values]);
@@ -207,10 +221,9 @@ export async function freezeFromShelf(
   if (!made) {
     const db = getDb();
     const item = getItem(db, id);
-    if (item?.place !== was.place || item.name !== was.name) {
-      go(placePage(was.place), { did: "gone" });
-    }
+    if (item?.place !== was.place || item.name !== was.name) gone();
     if (item.level === "out") {
+      if (fromList) toList({ did: "freeze-out", id });
       go(placePage(was.place), { did: "nofreeze", id });
     }
     const { errors, frozen } = readFrozen(values);
@@ -220,14 +233,21 @@ export async function freezeFromShelf(
 
     const result = freezeSome(db, id, was, { ...frozen, left }, today());
     if (result.saved !== "saved") {
-      if (result.saved === "stale") go(freezePage(id), { did: "stale" });
-      go(placePage(was.place), { did: "gone" });
+      if (result.saved === "stale") {
+        go(freezePage(id), { did: "stale", ...(fromList && query) });
+      }
+      gone();
     }
     made = { id: result.id, name: was.name };
     froze.remember(key, made);
+    if (token) noteFroze(db, token, was.name);
   }
   // Remembered even once it's gone, so it isn't frozen a second time.
-  if (!stillThere(made)) go("/kitchen/freezer", { did: "already" });
+  if (!stillThere(made)) {
+    if (fromList) toList({ did: "froze-before" });
+    go("/kitchen/freezer", { did: "already" });
+  }
+  if (fromList) toList({ did: "froze", id: made.id });
   go("/kitchen/freezer", { did: "froze", id: made.id });
 }
 
