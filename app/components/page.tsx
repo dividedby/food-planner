@@ -8,6 +8,7 @@ import { ChoiceTile } from "@/components/ChoiceTile";
 import { DayTile } from "@/components/DayTile";
 import { DinnerPlate } from "@/components/DinnerPlate";
 import { DropSlot } from "@/components/DropSlot";
+import { EatingPicker } from "@/components/EatingPicker";
 import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
 import { FolderTabs } from "@/components/FolderTabs";
@@ -31,6 +32,7 @@ import { ShelfFood } from "@/components/ShelfFood";
 import { StateChip } from "@/components/StateChip";
 import { StickyNote } from "@/components/StickyNote";
 import { TapeLabel } from "@/components/TapeLabel";
+import { TickRow } from "@/components/TickRow";
 import { Tub } from "@/components/Tub";
 import { WhichOne } from "@/components/WhichOne";
 import { WordsToCheck } from "@/components/WordsToCheck";
@@ -349,6 +351,34 @@ export default function Components() {
             { id: "jalapeno", label: "Jalapeño" },
           ]}
         />
+      </Example>
+
+      <Example name="EatingPicker">
+        {/* A form each, so the two themes' buttons stay apart. */}
+        <form>
+          <EatingPicker ask="How many are eating?" picked={4} />
+        </form>
+      </Example>
+
+      <Example name="TickRow">
+        <form>
+          <ul>
+            <TickRow sticker="bread" state="have">
+              8 slices moon bread
+            </TickRow>
+            <TickRow
+              sticker="bread"
+              state="buy"
+              tick={{ name: "extra", value: "i1", checked: true }}
+            >
+              2 moon buns
+            </TickRow>
+            <TickRow state="low" tick={{ name: "extra", value: "i2" }}>
+              <span>moonroot paste</span>
+              <small>Check the label</small>
+            </TickRow>
+          </ul>
+        </form>
       </Example>
 
       <Example name="WordsToCheck">

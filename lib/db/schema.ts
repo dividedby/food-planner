@@ -12,7 +12,15 @@ import type { StickerId } from "../stickers";
 
 /** `at` is the number of servings a line's amounts were typed for */
 type IngredientLine = { id: string; text: string; at?: number };
+/** How many are eating a simple meal, null when skipped, and the extras ticked */
+export type Picks = { eating: number | null; extras: string[] };
+/** A night's picks, and the meal they were made for by id and createdAt */
+export type NightPicks = Picks & { recipe: number; made: number };
 export type RecipeBody = {
+  /** On a recorded night's copy of a simple meal: what was chosen, no more */
+  simple?: boolean;
+  /** On one whose number was skipped: the amounts are for one person */
+  each?: boolean;
   /** The main one */
   category?: string;
   /** Every one, `category` first, when there are two or more */
@@ -131,6 +139,8 @@ export const recipes = sqliteTable(
     // The ids of a simple meal's extras, taken only when wanted. A column, as a
     // release from before drops what it doesn't know on a line but keeps ids.
     extraLines: text("extra_lines", { mode: "json" }).$type<string[]>(),
+    // What a simple meal's number-and-extras screen opens with next time.
+    lastPicks: text("last_picks", { mode: "json" }).$type<Picks>(),
     // The highest line number ever given out, so a correction never reuses one.
     lastLineId: integer("last_line_id").notNull(),
     createdAt: instant("created_at").notNull(),
@@ -173,6 +183,9 @@ export const nights = sqliteTable(
     listCleared: flag("list_cleared"),
     // A sticker for a special night, such as date night. It stays with the date.
     badge: text().$type<StickerId>(),
+    // A simple meal's number and ticks for this night. They count only while the
+    // night has that meal: a release from before leaves them when it moves one.
+    plannedPicks: text("planned_picks", { mode: "json" }).$type<NightPicks>(),
   },
   (t) => [
     check("nights_date", sql`${t.date} IS date(${t.date})`),

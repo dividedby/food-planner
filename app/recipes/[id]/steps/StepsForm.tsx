@@ -12,6 +12,7 @@ export function StepsForm({
   save,
   made,
   was,
+  size,
   closed,
 }: {
   /** The action, bound to the meal by the page (see fields.tsx) */
@@ -19,6 +20,8 @@ export function StepsForm({
   made: number;
   /** The meal as the page shows it */
   was: string;
+  /** The number last eating, which our version will be for */
+  size?: number;
   /** Why steps can't be added. What was typed still shows. */
   closed?: string;
 }) {
@@ -34,6 +37,7 @@ export function StepsForm({
   return (
     <form action={action} className={styles.form}>
       <input type="hidden" name="made" value={state.gone ?? made} />
+      <input type="hidden" name="size" value={size ?? ""} />
       <div key={attempt} className={styles.form}>
         <input type="hidden" name="was" value={state.was ?? was} />
         {message && (

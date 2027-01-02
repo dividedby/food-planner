@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from "node:util";
 import { asc, between, eq, inArray } from "drizzle-orm";
 import { applyChanges, staleChanges } from "../recipes/our-version";
+import { cleanPicks, eatenMeal, nightPicks, picksFor } from "../recipes/simple";
 import { STICKERS, type StickerId } from "../stickers";
 import { addDays, isPlanDay } from "../week";
 import type { Db } from "./client";
@@ -10,11 +12,12 @@ import {
   OPENED,
   requireRecipe,
 } from "./recipes";
-import { listLines, nights } from "./schema";
+import { listLines, nights, recipes, type Picks } from "./schema";
 
 type Night = typeof nights.$inferSelect;
 type Plan =
-  { kind: "dinner"; recipeId: number } | { kind: "leftovers" | "eating-out" };
+  | { kind: "dinner"; recipeId: number; picks?: Picks }
+  | { kind: "leftovers" | "eating-out" };
 
 export function getNight(db: Db, date: string) {
   return db.select().from(nights).where(eq(nights.date, date)).get();
@@ -49,20 +52,16 @@ function refuseFixed(night: Night) {
   refuseRecorded(night);
 }
 
-// A night can't take a simple meal yet: nothing asks how many are eating, or
-// which extras.
 type Recipe = ReturnType<typeof getRecipe>;
-const isSimple = (recipe: Recipe) => recipe?.kind === "simple";
-
-function refuseSimple(recipe: Recipe) {
-  if (isSimple(recipe)) {
-    throw new Error(`${recipe!.id} is a simple meal, which no night takes yet`);
-  }
-}
 
 /** Whether the recipe a button named is still there for a night to take. */
 const canHold = (recipe: Recipe, made: number) =>
-  recipe?.createdAt.getTime() === made && !isSimple(recipe);
+  recipe?.createdAt.getTime() === made;
+
+/** Whether picks from a page still fit: a simple meal with those extras. */
+export const picksFit = (recipe: Recipe, picks: Picks) =>
+  recipe?.kind === "simple" &&
+  picks.extras.every((id) => recipe.extraLines?.includes(id));
 
 // A night's plan as another night takes it on, under the recipe's title now.
 function planOf(db: Db, night: Night) {
@@ -74,13 +73,21 @@ function planOf(db: Db, night: Night) {
     }
     plannedTitle = getOurVersion(db, plannedRecipeId).title;
   }
-  return { plannedKind, plannedRecipeId, plannedTitle, listCleared: false };
+  const plannedPicks = plannedKind === "dinner" ? night.plannedPicks : null;
+  return {
+    plannedKind,
+    plannedRecipeId,
+    plannedTitle,
+    plannedPicks,
+    listCleared: false,
+  };
 }
 
 const NO_PLAN = {
   plannedKind: null,
   plannedRecipeId: null,
   plannedTitle: null,
+  plannedPicks: null,
   listCleared: false,
 };
 
@@ -104,6 +111,29 @@ function moveLines(db: Db, ids: number[], date: string | null) {
     .run();
 }
 
+// The picks a plan writes on its night. A simple meal's new ones are also kept
+// for the next time. The same meal again without any keeps the night's.
+function picksPlanned(db: Db, night: Night, plan: Plan) {
+  if (plan.kind !== "dinner") return null;
+  const recipe = getRecipe(db, plan.recipeId);
+  if (recipe?.kind !== "simple") return null;
+  if (!plan.picks) {
+    return picksFor(night.plannedPicks, recipe) &&
+      night.plannedRecipeId === recipe.id
+      ? night.plannedPicks
+      : null;
+  }
+  const picks = keepPicks(db, recipe, plan.picks);
+  return { recipe: recipe.id, made: recipe.createdAt.getTime(), ...picks };
+}
+
+/** Keeps a meal's picks for the next time, and returns them as kept. */
+function keepPicks(db: Db, recipe: NonNullable<Recipe>, picks: Picks) {
+  const lastPicks = cleanPicks(picks, recipe.extraLines);
+  db.update(recipes).set({ lastPicks }).where(eq(recipes.id, recipe.id)).run();
+  return lastPicks;
+}
+
 /**
  * A dinner replaced by a different plan takes its List lines with it: that food
  * is already in the kitchen.
@@ -112,7 +142,7 @@ export function planNight(db: Db, date: string, plan: Plan) {
   db.transaction((tx) => {
     const night = ensureNight(tx, date);
     refuseFixed(night);
-    if (plan.kind === "dinner") refuseSimple(getRecipe(tx, plan.recipeId));
+    const plannedPicks = picksPlanned(tx, night, plan);
     const sameDinner =
       plan.kind === "dinner" && plan.recipeId === night.plannedRecipeId;
     if (night.plannedKind === "dinner" && !sameDinner) deleteLines(tx, date);
@@ -122,6 +152,7 @@ export function planNight(db: Db, date: string, plan: Plan) {
       plannedRecipeId: plan.kind === "dinner" ? plan.recipeId : null,
       plannedTitle:
         plan.kind === "dinner" ? getOurVersion(tx, plan.recipeId).title : null,
+      plannedPicks,
       // The same dinner again stays cleared.
       ...(!sameDinner && { listCleared: false }),
     });
@@ -175,18 +206,31 @@ export function dropDinner(db: Db, date: string) {
 
 /**
  * A night's plan as a form on its page showed it. A recipe's createdAt goes
- * with its id, since a deleted recipe's id can be given out again.
+ * with its id, since a deleted recipe's id can be given out again, and a simple
+ * meal's number and ticks, so one meal on two nights isn't the same plan.
  */
 export function planWas(db: Db, date: string) {
   const night = getNight(db, date);
   const id = night?.plannedRecipeId;
   if (!id) return night?.plannedKind ?? "open";
-  return `dinner ${id} ${requireRecipe(db, id).createdAt.getTime()}`;
+  const recipe = requireRecipe(db, id);
+  const was = `dinner ${id} ${recipe.createdAt.getTime()}`;
+  if (recipe.kind !== "simple") return was;
+  const { eating, extras } = nightPicks(night.plannedPicks, recipe);
+  return [was, eating ?? "each", extras.join()].filter(Boolean).join(" ");
 }
+
+const DINNER = String.raw`dinner \d{1,9} \d{1,15}(?: (?:\d{1,2}|each)(?: i\d{1,9}(?:,i\d{1,9}){0,199})?)?`;
+/** What a form can send back of `planWas` for a planned recipe */
+export const DINNER_WAS = new RegExp(`^${DINNER}$`);
+/** The same for any night. A dinner whose recipe is gone is just "dinner". */
+export const PLAN_WAS = new RegExp(
+  `^(?:open|leftovers|eating-out|dinner|${DINNER})$`,
+);
 
 /** What a night's page asks for. `made` is the recipe's createdAt, in ms. */
 export type PlanChoice =
-  | { kind: "dinner"; recipeId: number; made: number }
+  | { kind: "dinner"; recipeId: number; made: number; picks?: Picks }
   | { kind: "leftovers" | "eating-out" }
   | { kind: null };
 
@@ -203,13 +247,22 @@ export function changePlan(
 ): "saved" | "stale" | "gone" | "fixed" {
   return db.transaction((tx) => {
     const night = getNight(tx, date);
-    const there =
-      choice.kind !== "dinner" ||
-      canHold(getRecipe(tx, choice.recipeId), choice.made);
+    const recipe =
+      choice.kind === "dinner" ? getRecipe(tx, choice.recipeId) : undefined;
+    const there = choice.kind !== "dinner" || canHold(recipe, choice.made);
+    const picks = choice.kind === "dinner" ? choice.picks : undefined;
+    // The meal was edited, or has steps now.
+    if (there && picks && !picksFit(recipe, picks)) return "stale";
     const already =
       (night?.plannedKind ?? null) === choice.kind &&
       (choice.kind !== "dinner" ||
-        (there && night?.plannedRecipeId === choice.recipeId));
+        (there && night?.plannedRecipeId === choice.recipeId)) &&
+      // The same meal with other picks is a change.
+      (!picks ||
+        isDeepStrictEqual(
+          nightPicks(night!.plannedPicks, recipe!),
+          cleanPicks(picks, recipe!.extraLines),
+        ));
     if (already) return "saved";
     if (was !== planWas(tx, date)) return "stale";
     if (!there) return "gone";
@@ -272,17 +325,36 @@ export function leftOut(db: Db, date: string): number[] {
     .map((one) => one.id);
 }
 
-/** "Cooked it": keeps this night's own copy of the meal. The plan stays. */
-export function cookedIt(db: Db, date: string, recipeId: number) {
+/**
+ * "Cooked it": keeps this night's own copy of the meal. The plan stays. A simple
+ * meal goes by `picks`, else by the night's own when it's the one planned.
+ */
+export function cookedIt(
+  db: Db,
+  date: string,
+  recipeId: number,
+  picks?: Picks,
+) {
   db.transaction((tx) => {
     const night = ensureNight(tx, date);
     refuseRecorded(night);
     const recipe = requireRecipe(tx, recipeId);
-    refuseSimple(recipe);
-    const eaten = applyChanges(
-      { title: recipe.title, body: recipe.original },
-      eatenChanges(tx, recipeId, date),
-    );
+    let eaten;
+    if (recipe.kind === "simple") {
+      const chosen = picks
+        ? keepPicks(tx, recipe, picks)
+        : nightPicks(
+            night.plannedRecipeId === recipeId ? night.plannedPicks : null,
+            recipe,
+          );
+      const { title, original, extraLines } = recipe;
+      eaten = { title, body: eatenMeal(original, extraLines, chosen) };
+    } else {
+      eaten = applyChanges(
+        { title: recipe.title, body: recipe.original },
+        eatenChanges(tx, recipeId, date),
+      );
+    }
     const asPlanned =
       night.plannedKind === null || night.plannedRecipeId === recipeId;
     update(tx, date, {
@@ -357,7 +429,7 @@ export function dropDisplaced(db: Db, date: string) {
 
 /** What a night's page can say happened. `made` is as for `PlanChoice`. */
 export type RecordChoice =
-  | { kind: "recipe"; recipeId: number; made: number }
+  | { kind: "recipe"; recipeId: number; made: number; picks?: Picks }
   | { kind: "something-else"; title?: string }
   | { kind: "ate-out" | "leftovers" };
 
@@ -374,13 +446,27 @@ export function recordNight(
 ): "saved" | "stale" | "gone" | "fixed" {
   return db.transaction((tx) => {
     const night = getNight(tx, date);
-    const there =
-      choice.kind !== "recipe" ||
-      canHold(getRecipe(tx, choice.recipeId), choice.made);
+    const recipe =
+      choice.kind === "recipe" ? getRecipe(tx, choice.recipeId) : undefined;
+    const there = choice.kind !== "recipe" || canHold(recipe, choice.made);
+    const picks = choice.kind === "recipe" ? choice.picks : undefined;
+    if (there && picks && !picksFit(recipe, picks)) return "stale";
+    // Whether the meal kept is the one these picks make.
+    const asPicked = () =>
+      isDeepStrictEqual(
+        night!.actualMeal,
+        eatenMeal(
+          recipe!.original,
+          recipe!.extraLines,
+          cleanPicks(picks, recipe!.extraLines),
+        ),
+      );
     if (night?.actualKind) {
       const same =
         choice.kind === "recipe"
-          ? there && night.actualRecipeId === choice.recipeId
+          ? there &&
+            night.actualRecipeId === choice.recipeId &&
+            (!picks || asPicked())
           : night.actualKind === choice.kind &&
             // A cooked recipe isn't the same as its name typed in.
             night.actualMeal === null &&
@@ -390,7 +476,7 @@ export function recordNight(
     if (was !== planWas(tx, date)) return "stale";
     if (!there) return "gone";
     if (date > today) return "fixed";
-    if (choice.kind === "recipe") cookedIt(tx, date, choice.recipeId);
+    if (choice.kind === "recipe") cookedIt(tx, date, choice.recipeId, picks);
     else recordActual(tx, date, choice);
     return "saved";
   });

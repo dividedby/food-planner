@@ -1,0 +1,36 @@
+.item {
+  border-bottom: 1.5px dotted var(--color-line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 3px 0;
+}
+
+.ticked {
+  min-height: 52px;
+  cursor: pointer;
+}
+
+.box {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0 4px;
+  accent-color: var(--color-button);
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.noSticker {
+  flex: none;
+  width: 28px;
+}

@@ -10,7 +10,7 @@ import { badgeName } from "@/lib/badges";
 import { getDb } from "@/lib/db/client";
 import { getHousehold } from "@/lib/db/household";
 import { listNights } from "@/lib/db/nights";
-import { listRecipes } from "@/lib/db/recipes";
+import { plannedRows } from "@/lib/db/recipes";
 import {
   monthGrid,
   monthHref,
@@ -46,19 +46,11 @@ export default async function Month({
   const nights = new Map(
     listNights(db, days[0], days.at(-1)!).map((night) => [night.date, night]),
   );
-  const recipes = new Map(
-    listRecipes(
-      db,
-      undefined,
-      [...nights.values()].flatMap((night) => night.plannedRecipeId ?? []),
-    ).map((recipe) => [recipe.id, recipe]),
-  );
+  const recipes = plannedRows(db, [...nights.values()]);
 
   function shown(date: string) {
     const night = nights.get(date);
-    const recipe = night?.plannedRecipeId
-      ? recipes.get(night.plannedRecipeId)
-      : undefined;
+    const recipe = recipes.get(date);
     return { night, recipe, ...shownMeal(night, recipe) };
   }
 

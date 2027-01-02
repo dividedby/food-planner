@@ -15,7 +15,7 @@ import { getDb } from "@/lib/db/client";
 import { getGear, getHousehold } from "@/lib/db/household";
 import { getKitchen } from "@/lib/db/kitchen";
 import { getNight, listNights, planWas } from "@/lib/db/nights";
-import { listRecipes } from "@/lib/db/recipes";
+import { listRecipes, plannedRows } from "@/lib/db/recipes";
 import { gearNotes } from "@/lib/gear";
 import { toGetNotes } from "@/lib/kitchen/stock";
 import { monthHref, monthOf } from "@/lib/month";
@@ -73,7 +73,8 @@ export default async function Night({
     kitchen,
     fixed ? (plannedId ? [plannedId] : []) : undefined,
   );
-  const planned = all.find((recipe) => recipe.id === plannedId);
+  // As this night has it, which for a simple meal is what's ticked.
+  const planned = plannedRows(db, [night], kitchen).get(date);
   const meal = plannedMeal(night, planned);
   const { dinnerTime } = getHousehold(db);
   const total = longDinner(night, planned, now);
@@ -179,8 +180,18 @@ export default async function Night({
                     ))}
                   {date >= now && <Needs recipe={planned} />}
                   <Notes notes={gearNotes(gear, planned.categories)} />
+                  {planned.kind === "simple" && !fixed && (
+                    <Link
+                      href={`/plan/${date}/simple/${planned.id}`}
+                      className={list.link}
+                    >
+                      Change number and extras
+                    </Link>
+                  )}
                   <Link href={`/recipes/${planned.id}`} className={list.link}>
-                    See the recipe
+                    {planned.kind === "simple"
+                      ? "See the meal"
+                      : "See the recipe"}
                   </Link>
                 </>
               )}
@@ -193,12 +204,7 @@ export default async function Night({
             heading={howDidHeading(date, now)}
             action={recordMeal.bind(null, date)}
             was={was}
-            // Only an older release could have planned a simple meal.
-            made={
-              planned && planned.kind !== "simple"
-                ? `${planned.id} ${planned.made}`
-                : undefined
-            }
+            made={planned && `${planned.id} ${planned.made}`}
             elseHref={`/plan/${date}/else`}
           />
         )}
@@ -219,7 +225,7 @@ export default async function Night({
               className={list.form}
             >
               {wasField}
-              <div className={list.two}>
+              <div className={list.three}>
                 <ChoiceTile
                   stickerId="leftovers"
                   label="Leftovers"
@@ -233,6 +239,11 @@ export default async function Night({
                   name="kind"
                   value="eating-out"
                   selected={night?.plannedKind === "eating-out"}
+                />
+                <ChoiceTile
+                  stickerId="something-else"
+                  label="Something simple"
+                  href={`/plan/${date}/simple`}
                 />
               </div>
               {meal && (
@@ -295,6 +306,7 @@ export default async function Night({
                 plannedId={plannedId}
                 action={action}
                 was={was}
+                simple={(id) => `/plan/${date}/simple/${id}`}
               />
             </section>
           </>

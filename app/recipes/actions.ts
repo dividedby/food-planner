@@ -37,6 +37,7 @@ import {
   type ToLookAt,
 } from "@/lib/recipes/look";
 import { listCategories } from "@/lib/db/categories";
+import { keepDroppedTicks } from "@/lib/db/list";
 import { cookedOn } from "@/lib/db/nights";
 import type { RecipeBody } from "@/lib/db/schema";
 import {
@@ -76,6 +77,7 @@ import {
   parseSimpleForm,
   SIMPLE_FIELDS,
   type SimpleState,
+  isEating,
 } from "@/lib/recipes/simple";
 import { suggestSticker } from "@/lib/recipes/sticker";
 import { questionFor } from "@/lib/recipes/unclear";
@@ -520,6 +522,11 @@ export async function addSimpleMeal(
   }
 
   revalidatePath("/recipes");
+  // Made from a night, it goes on to planning that night.
+  const night = data.get("night");
+  if (typeof night === "string" && isPlanDay(night)) {
+    redirect(`/plan/${night}/simple/${id}`);
+  }
   redirect(`/recipes/${id}`);
 }
 
@@ -553,6 +560,7 @@ export async function changeSimpleMeal(
   if (did !== "saved") {
     return refuse({}, did === "stale" ? MEAL_STALE : HAS_STEPS);
   }
+  keepDroppedTicks(getDb(), recipe.id);
 
   revalidateRecipe();
   redirect(`/recipes/${recipe.id}`);
@@ -580,7 +588,16 @@ export async function addMealSteps(
   if (!steps.length) errors.steps = "Write at least one step.";
   if (Object.keys(errors).length) return refuse(errors);
 
-  const did = addSteps(getDb(), recipe.id, steps, was);
+  // The size the page said our version would be.
+  const said = data.get("size");
+  const size = said === null ? undefined : Number(said);
+  const did = addSteps(
+    getDb(),
+    recipe.id,
+    steps,
+    was,
+    size === undefined ? undefined : isEating(size) ? size : null,
+  );
   if (did === "full") {
     return refuse({}, "This one already has steps, so nothing was saved.");
   }
@@ -588,6 +605,8 @@ export async function addMealSteps(
 
   revalidatePath(`/recipes/${recipe.id}`);
   revalidateRecipe();
+  // A night planned with it buys differently now.
+  revalidatePath("/plan", "layout");
   redirect(`/recipes/${recipe.id}`);
 }
 

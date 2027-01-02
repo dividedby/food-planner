@@ -22,6 +22,7 @@ import {
 } from "../kitchen/list";
 import { PLACES } from "../kitchen/items";
 import { ourSize } from "../recipes/our-version";
+import { cleanPicks, nightBody, nightPicks } from "../recipes/simple";
 import { shownSize, sizedLine } from "../recipes/size";
 import { foodName } from "../kitchen/stock";
 import { today as dayOf } from "../today";
@@ -30,8 +31,14 @@ import type { Checked, PutBack } from "./check-off";
 import type { Db } from "./client";
 import { listFrozen, listItems } from "./kitchen";
 import { changePlan, getNight, listNights, planNight, planWas } from "./nights";
-import { getChanges, getOurVersion, getRecipe, listRecipes } from "./recipes";
-import { listLines, nights } from "./schema";
+import {
+  getChanges,
+  getOurVersion,
+  getRecipe,
+  plannedRows,
+  requireRecipe,
+} from "./recipes";
+import { listLines, nights, type NightPicks } from "./schema";
 
 type Food = { name: string; amount?: string };
 
@@ -102,8 +109,25 @@ export function removeExtra(db: Db, id: number, made: number) {
   });
 }
 
-/** Our version's lines at our own size, as a recipe's page opens. */
-function dinnerLines(db: Db, recipeId: number) {
+type Night = typeof nights.$inferSelect;
+
+/**
+ * A night's lines. A recipe's are our version's at our own size, as its page
+ * opens. A simple meal's are the must-haves and the extras ticked that night, at
+ * the number eating, or for each person when that was skipped.
+ */
+function dinnerLines(db: Db, recipeId: number, night: Night) {
+  const recipe = requireRecipe(db, recipeId);
+  if (recipe.kind === "simple") {
+    const { eating, extras } = nightPicks(night.plannedPicks, recipe);
+    const size = eating ? { for: eating } : undefined;
+    const taken = nightBody(recipe.original, recipe.extraLines, extras);
+    return taken.ingredients.map((line) => {
+      const { text, status } = sizedLine(line, 1, size);
+      const exact = status !== "not-changed";
+      return { text, exact, ...(!eating && { each: true }) };
+    });
+  }
   const { body } = getOurVersion(db, recipeId);
   const ours = ourSize(getChanges(db, recipeId))?.servings;
   const size = shownSize(undefined, ours, body);
@@ -130,34 +154,30 @@ function basketOf(lines: ReturnType<typeof getLines>, day: string) {
   );
 }
 
-/** The nights with a dinner planned, and those of their recipes still saved. */
+/**
+ * The nights with a dinner planned, and by date the rows of those whose recipe
+ * is still saved.
+ */
 function plannedDinners(db: Db, from: string, to: string) {
   const planned = listNights(db, from, to).filter(
     (night) => night.plannedKind === "dinner",
   );
-  const recipes = new Map(
-    listRecipes(
-      db,
-      undefined,
-      planned.flatMap((night) => night.plannedRecipeId ?? []),
-    ).map((recipe) => [recipe.id, recipe]),
-  );
-  return { planned, recipes };
+  return { planned, rows: plannedRows(db, planned) };
 }
 
 /** A night's dinner still to be cooked, as `shoppingList` takes it. */
 function toCook(
   db: Db,
-  date: string,
+  night: Night,
   recipe: { id: number; title: string },
   lines: ReturnType<typeof getLines>,
 ) {
   return {
-    date,
+    date: night.date,
     title: recipe.title,
-    lines: dinnerLines(db, recipe.id),
+    lines: dinnerLines(db, recipe.id, night),
     checked: lines
-      .filter((line) => line.nightDate === date)
+      .filter((line) => line.nightDate === night.date)
       .map(({ name, amount }) => ({ name, amount })),
   };
 }
@@ -172,12 +192,12 @@ export function getThaw(db: Db, today: string) {
   const tomorrow = addDays(today, 1);
   // The later ones too, as food may have been bought for them.
   const last = moveDays(today).at(-1) ?? tomorrow;
-  const { planned, recipes } = plannedDinners(db, today, last);
+  const { planned, rows } = plannedDinners(db, today, last);
   const lines = getLines(db);
   const dinners = planned.flatMap((night) => {
-    const recipe = recipes.get(night.plannedRecipeId ?? 0);
+    const recipe = rows.get(night.date);
     if (night.actualKind || !recipe) return [];
-    return toCook(db, night.date, recipe, lines);
+    return toCook(db, night, recipe, lines);
   });
   const next = shoppingList(
     shelfRows(db),
@@ -196,7 +216,7 @@ export function getThaw(db: Db, today: string) {
  */
 export function getList(db: Db, today: string) {
   const ahead = moveDays(today).filter((date) => date >= today);
-  const { planned: week, recipes } = plannedDinners(
+  const { planned: week, rows } = plannedDinners(
     db,
     addDays(today, -PASSED_DAYS),
     ahead.at(-1) ?? today,
@@ -207,11 +227,11 @@ export function getList(db: Db, today: string) {
   const lines = getLines(db);
 
   const planned = week.flatMap((night) => {
-    const recipe = recipes.get(night.plannedRecipeId ?? 0);
+    const recipe = rows.get(night.date);
     if (night.date < today || night.actualKind || !recipe) return [];
     const { sticker, warning } = recipe;
     return {
-      ...toCook(db, night.date, recipe, lines),
+      ...toCook(db, night, recipe, lines),
       sticker,
       warning,
       locked: night.locked,
@@ -227,7 +247,7 @@ export function getList(db: Db, today: string) {
       !night.displaced &&
       !night.listCleared;
     if (!waiting) return [];
-    const recipe = recipes.get(night.plannedRecipeId ?? 0);
+    const recipe = rows.get(night.date);
     const own = lines.filter((line) => line.nightDate === night.date);
     // Alone, so it takes nothing from the freezer for the dinners to come.
     const needs: Wanted[] = recipe
@@ -238,7 +258,7 @@ export function getList(db: Db, today: string) {
             {
               date: night.date,
               title: recipe.title,
-              lines: dinnerLines(db, recipe.id),
+              lines: dinnerLines(db, recipe.id, night),
             },
           ],
           [],
@@ -272,6 +292,8 @@ type Dropped = {
   recipeId: number;
   made: number;
   title: string;
+  /** A simple meal's number and ticks */
+  picks: NightPicks | null;
   lines: (typeof listLines.$inferSelect)[];
   /** Set once it's been put back */
   undone: boolean;
@@ -372,7 +394,8 @@ export function dropFromList(
   today: string,
 ): { result: "saved" | "stale" | "gone" | "fixed"; token?: string } {
   const { result, dropped } = db.transaction((tx) => {
-    const id = getNight(tx, date)?.plannedRecipeId;
+    const night = getNight(tx, date);
+    const id = night?.plannedRecipeId;
     const recipe = id ? getRecipe(tx, id) : undefined;
     const lines = tx
       .select()
@@ -390,6 +413,7 @@ export function dropFromList(
             recipeId: recipe.id,
             made: recipe.createdAt.getTime(),
             title: title!,
+            picks: night!.plannedPicks,
             lines,
             undone: false,
           }
@@ -418,6 +442,25 @@ export function dropFromList(
   return { result, token: remember(db, dropped) };
 }
 
+// A night's picks with only the ticks that still point at an extra.
+const stillTicked = (picks: NightPicks, extraLines: string[] | null) => ({
+  ...picks,
+  ...cleanPicks(picks, extraLines),
+});
+
+/**
+ * After a simple meal is edited, drops from what Undo holds any tick that no
+ * longer points at an extra, as the edit does on the nights themselves.
+ */
+export function keepDroppedTicks(db: Db, recipeId: number) {
+  const recipe = requireRecipe(db, recipeId);
+  for (const one of undoStore(db).values()) {
+    if (one.kind !== "drop" || !one.picks) continue;
+    if (one.picks.recipe !== recipeId) continue;
+    one.picks = stillTicked(one.picks, recipe.extraLines);
+  }
+}
+
 /**
  * Plans a dropped dinner again and puts its List lines back, unless something
  * has happened to the night since. `late` is when it's no longer remembered.
@@ -441,15 +484,18 @@ export function undoDrop(
       return "saved";
     }
     const recipe = getRecipe(tx, recipeId);
-    // No night takes a simple meal yet.
-    if (recipe?.createdAt.getTime() !== made || recipe.kind === "simple") {
-      return "gone";
-    }
+    if (recipe?.createdAt.getTime() !== made) return "gone";
     if (dropped.undone || night?.plannedKind || night?.actualKind) {
       return "taken";
     }
     if (date < today || night?.locked) return "fixed";
     planNight(tx, date, { kind: "dinner", recipeId });
+    // As it was, and not what's kept for the next time.
+    const { picks } = dropped;
+    tx.update(nights)
+      .set({ plannedPicks: picks && stillTicked(picks, recipe.extraLines) })
+      .where(eq(nights.date, date))
+      .run();
     for (const line of lines) {
       // As a new row: its old id may be another line's by now.
       const added = tx

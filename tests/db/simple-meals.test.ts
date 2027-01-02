@@ -1,15 +1,6 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { addFoodRule } from "@/lib/db/household";
 import { stockItem } from "@/lib/db/kitchen";
-import { undoDrop, dropFromList } from "@/lib/db/list";
-import {
-  changePlan,
-  cookedIt,
-  getNight,
-  planNight,
-  recordNight,
-} from "@/lib/db/nights";
 import {
   addChange,
   addSteps,
@@ -21,8 +12,7 @@ import {
   saveSimpleMeal,
   simpleWas,
 } from "@/lib/db/recipes";
-import { recipes } from "@/lib/db/schema";
-import { NOW, saveToast, testDb, TODAY } from "./helpers";
+import { NOW, testDb, TODAY } from "./helpers";
 
 const db = testDb();
 
@@ -168,41 +158,5 @@ describe("adding steps", () => {
     expect(add(id, ["Fry."], now)).toBe("full");
     expect(editSimpleMeal(db(), id, MEAL, now)).toBe("full");
     expect(lines(id)).toHaveLength(4);
-  });
-});
-
-describe("no night takes a simple meal", () => {
-  const made = (id: number) => recipe(id).createdAt.getTime();
-  const dinner = (id: number) => ({
-    kind: "dinner" as const,
-    recipeId: id,
-    made: made(id),
-  });
-
-  it("refuses it wherever a dinner is planned or recorded", () => {
-    const id = save();
-    const cooked = { kind: "recipe" as const, recipeId: id, made: made(id) };
-
-    expect(() => planNight(db(), TODAY, dinner(id))).toThrow(/simple meal/);
-    expect(() => cookedIt(db(), TODAY, id)).toThrow(/simple meal/);
-    expect(changePlan(db(), TODAY, "open", dinner(id), TODAY)).toBe("gone");
-    expect(recordNight(db(), TODAY, "open", cooked, TODAY)).toBe("gone");
-    expect(getNight(db(), TODAY)).toBeUndefined();
-  });
-
-  it("refuses to bring one back with a Drop's Undo", () => {
-    const id = saveToast(db());
-    planNight(db(), TODAY, dinner(id));
-    const was = `dinner ${id} ${made(id)}`;
-    const { token } = dropFromList(db(), TODAY, was, TODAY);
-    // Only a database an older release wrote to could hold this.
-    db()
-      .update(recipes)
-      .set({ kind: "simple" })
-      .where(eq(recipes.id, id))
-      .run();
-
-    expect(undoDrop(db(), token!, TODAY)).toBe("gone");
-    expect(getNight(db(), TODAY)!.plannedKind).toBeNull();
   });
 });

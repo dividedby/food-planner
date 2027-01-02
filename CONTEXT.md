@@ -14,6 +14,7 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Recipe**: one dinner we can cook, with its original and, once we keep a change, our version. A simple meal is a recipe too, with one version only.
 - **Simple meal**: a dinner that needs no recipe: a name, what you need, its extras and a sticker, with amounts for one person. No steps, times, source or category. "Edit this meal" changes it directly, and **Add steps** turns it into a recipe, with no way back.
 - **Extra, of a simple meal**: a food it can go without, picked when wanted. Not the List's Extras.
+- **Picks**: how many are eating a simple meal on a night, which can be skipped, and the extras ticked for it. With the number skipped, amounts are **each**: for one person, and never added to other amounts.
 - **Original**: the recipe as its source has it. Only a Correction changes it, or Make this the original.
 - **Correction**: a fix to an import mistake, or a clarification of what a line means, such as which pepper, made in the Original. It isn't a Change.
 - **Check the wording**: Claude looks at a recipe's ingredient lines and suggests clearer words for the vague ones. Code checks each suggestion, and nothing is written until we pick it. What's picked is a Correction. One run is a **look**. A **broad name**, such as "oil" or "broth", covers kinds with different things in them, so naming the kind can clear a "may have".
@@ -54,7 +55,7 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Special night**: a night marked with one badge, such as date night or birthday. The badge stays with the date and changes nothing else.
 - **Ask Claude**: the button on every page for adding a recipe from memory, finding one, updating the kitchen, or making a request.
 - **Request**: a feature or sticker someone asked for, kept on a private list in the app until the owner decides.
-- **Cooked it**: records tonight with a recipe, then asks What's left and opens Rate a meal. "Made it" is the same action, worded as an answer to "How did tonight go?".
+- **Cooked it**: records tonight with a recipe or a simple meal, then asks What's left and opens Rate a meal. "Made it" is the same action, worded as an answer to "How did tonight go?".
 - **What's left**: the page after cooking that guesses the new levels and frozen amounts of the food a meal used. Nothing changes until it's saved.
 - **Displaced dinner**: a planned dinner we didn't make because we made something else. We're offered the next open night for it, or to drop it.
 - **Rating**: one shared score per meal: Not again, Okay, Good or Loved it.

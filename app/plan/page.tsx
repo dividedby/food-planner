@@ -12,7 +12,7 @@ import { getDb } from "@/lib/db/client";
 import { getHousehold } from "@/lib/db/household";
 import { getThaw } from "@/lib/db/list";
 import { getNight, listNights, planWas } from "@/lib/db/nights";
-import { listRecipes } from "@/lib/db/recipes";
+import { plannedRows } from "@/lib/db/recipes";
 import { monthHref, monthOfWeek } from "@/lib/month";
 import { startBy, timeWords } from "@/lib/start-by";
 import { today } from "@/lib/today";
@@ -65,18 +65,9 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
     told && typeof from === "string" && isPlanDay(from) && from !== told
       ? getNight(db, from)
       : undefined;
-  const recipes = new Map(
-    listRecipes(
-      db,
-      undefined,
-      [...nights.values(), ...(left ? [left] : [])].flatMap(
-        (night) => night.plannedRecipeId ?? [],
-      ),
-    ).map((recipe) => [recipe.id, recipe]),
-  );
-  const recipeFor = (night: ReturnType<typeof getNight>) =>
-    night?.plannedRecipeId ? recipes.get(night.plannedRecipeId) : undefined;
-  const recipeOn = (date: string) => recipeFor(nights.get(date));
+  // By date, as one simple meal can differ from night to night.
+  const recipes = plannedRows(db, [...nights.values(), left]);
+  const recipeOn = (date: string) => recipes.get(date);
   const holdsToday = days.includes(now);
   // Said above this week's cards, and for tomorrow even when that's next week.
   const thaw = holdsToday ? getThaw(db, now) : undefined;
@@ -92,7 +83,7 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
       left &&
         savedWords(
           left,
-          recipeFor(left),
+          recipeOn(left.date),
           days.includes(left.date)
             ? weekdayName(left.date)
             : longDay(left.date, now),
@@ -188,11 +179,7 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
             heading={howDidHeading(now, now)}
             action={recordMeal.bind(null, now)}
             was={planWas(db, now)}
-            made={
-              tonight && tonight.kind !== "simple"
-                ? `${tonight.id} ${tonight.made}`
-                : undefined
-            }
+            made={tonight && `${tonight.id} ${tonight.made}`}
             elseHref={`/plan/${now}/else`}
           />
         )}

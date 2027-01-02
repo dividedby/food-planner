@@ -16,6 +16,8 @@ export type Used = {
   text: string;
   /** False when its amount couldn't be worked out at that size */
   exact?: boolean;
+  /** The amount is for one person, and how many are eating isn't known */
+  each?: boolean;
 };
 
 /** A Fridge or Pantry row, as much of it as a page shows. */

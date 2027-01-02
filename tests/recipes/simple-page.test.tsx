@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import List from "@/app/list/page";
 import Night from "@/app/plan/[date]/page";
 import SomethingElse from "@/app/plan/[date]/else/page";
+import SomethingSimple from "@/app/plan/[date]/simple/page";
+import SimplePicks from "@/app/plan/[date]/simple/[id]/page";
+import { planSimple } from "@/app/plan/actions";
 import Month from "@/app/plan/month/page";
 import Week from "@/app/plan/page";
 import Change from "@/app/recipes/[id]/change/page";
@@ -21,13 +24,13 @@ import NewSimpleMeal from "@/app/recipes/simple/new/page";
 import { claudeStatus } from "@/lib/claude";
 import { addFoodRule } from "@/lib/db/household";
 import { stockItem } from "@/lib/db/kitchen";
+import { cookedIt, planNight, recordActual, setLocked } from "@/lib/db/nights";
 import {
   addSteps,
   getRecipe,
   saveSimpleMeal,
   simpleWas,
 } from "@/lib/db/recipes";
-import { nights } from "@/lib/db/schema";
 import { today } from "@/lib/today";
 import { NOW, saveToast, testDb, TODAY } from "../db/helpers";
 
@@ -87,7 +90,7 @@ describe("a simple meal's page", () => {
     expect(html).toContain("moonroot paste");
   });
 
-  it("has one version, and no way to cook it yet", async () => {
+  it("has one version, and asks before recording it unplanned", async () => {
     const id = save();
     const html = await open(RecipePage, of(id));
 
@@ -96,9 +99,9 @@ describe("a simple meal's page", () => {
     expect(html).toContain(`href="/recipes/${id}/edit-meal"`);
     expect(html).toContain(`href="/recipes/${id}/steps"`);
     expect(html).toContain("Delete meal");
+    expect(html).toContain(`href="/plan/${today()}/simple/${id}?made=1"`);
     for (const gone of [
       "Our version",
-      "Cooked it",
       "Cooking for",
       `href="/recipes/${id}/fix`,
       `href="/recipes/${id}/change`,
@@ -118,6 +121,16 @@ describe("a simple meal's page", () => {
     expect(check).toContain("Claude reads the ingredients, and asks");
     claude(true, true, "Claude is paused.");
     expect(await open(RecipePage, of(id))).toContain("Claude is paused.");
+  });
+
+  it("records tonight's own picks at once when it's planned", async () => {
+    const id = save();
+    planNight(db(), today(), { kind: "dinner", recipeId: id });
+
+    const html = await open(RecipePage, of(id));
+
+    expect(html).toContain('name="recipe"');
+    expect(html).not.toContain("?made=1");
   });
 
   it.each([
@@ -211,39 +224,170 @@ describe("Recipes", () => {
   });
 });
 
-describe("a night", () => {
-  it("isn't offered a simple meal", async () => {
-    saveToast(db());
-    save();
-    const date = today();
+const DATE = today();
+const at = (id: number) => ({ date: DATE, id: String(id) });
+const extraIds = (id: number) => getRecipe(db(), id)!.extraLines!;
+const ticks = (html: string) =>
+  [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map((box) =>
+    box[0].includes("checked"),
+  );
+const pressed = (html: string) =>
+  /aria-pressed="true"[^>]*>([^<]*)</.exec(html)?.[1];
+const planned = (id: number, eating: number | null, ...extras: string[]) =>
+  planNight(db(), DATE, {
+    kind: "dinner",
+    recipeId: id,
+    picks: { eating, extras },
+  });
 
-    for (const page of [Night, SomethingElse]) {
-      const html = await open(page as Page, { date });
-      expect(html).toContain("Moon Toast");
-      expect(html).not.toContain("Toast supper");
+describe("the number-and-extras screen", () => {
+  it("starts with nothing picked, and warns of every food", async () => {
+    addAllergy();
+    const id = save();
+
+    const html = await open(SimplePicks, at(id));
+
+    expect(html).toContain("How many are eating?");
+    expect(html).toContain("Which extras this time?");
+    expect(pressed(html)).toBeUndefined();
+    expect(ticks(html)).toEqual([false, false]);
+    expect(html).toContain("Has peanuts");
+    expect(html).toContain("Check the label");
+    expect(html).toContain("Plan it for ");
+    expect(html).toContain("Extras you don’t tick stay off the List.");
+  });
+
+  it("sends what it takes to be saved", async () => {
+    const id = save();
+    const html = await open(SimplePicks, at(id));
+    const data = new FormData();
+    for (const [, name, value] of html.matchAll(
+      /<input type="hidden" name="(\w+)" value="([^"]*)"/g,
+    )) {
+      data.set(name, value.replaceAll("&quot;", '"'));
+    }
+
+    await expect(planSimple(DATE, "plan", data)).rejects.toMatchObject({
+      digest: expect.stringContaining(`saved=${DATE}`),
+    });
+  });
+
+  it("opens with the night's picks, else the last ones", async () => {
+    const id = save();
+    const [butter] = extraIds(id);
+    planned(id, 4, butter);
+
+    const html = await open(SimplePicks, at(id));
+    expect(pressed(html)).toBe("4");
+    expect(ticks(html)).toEqual([true, false]);
+    expect(html).toContain("8 slices bread");
+
+    planNight(db(), DATE, { kind: "leftovers" });
+    expect(ticks(await open(SimplePicks, at(id)))).toEqual([true, false]);
+  });
+
+  it("goes by the address once a number was tapped", async () => {
+    const id = save();
+    planned(id, 4, extraIds(id)[0]);
+
+    const html = await open(SimplePicks, at(id), { for: "skip" });
+
+    expect(pressed(html)).toBe("Skip");
+    expect(ticks(html)).toEqual([false, false]);
+    expect(html).toContain("<small> each</small>");
+  });
+
+  it("records instead, with “?made=1”", async () => {
+    const html = await open(SimplePicks, at(save()), { made: "1" });
+
+    expect(html).toContain("We made this");
+    expect(html).toContain("How many ate?");
+  });
+
+  it.each([
+    ["locked", () => setLocked(db(), DATE, true)],
+    ["recorded", () => recordActual(db(), DATE, { kind: "ate-out" })],
+  ])("sends a %s night back", async (_, fix) => {
+    const id = save();
+    fix();
+
+    await expect(open(SimplePicks, at(id))).rejects.toMatchObject({
+      digest: expect.stringContaining(`;/plan/${DATE};`),
+    });
+  });
+});
+
+describe("a night", () => {
+  it("offers a simple meal on its own screen, and making one", async () => {
+    saveToast(db());
+    const id = save();
+
+    const night = await open(Night, { date: DATE });
+    const other = await open(SomethingElse, { date: DATE });
+    const making = await open(SomethingSimple, { date: DATE });
+
+    expect(night).toContain(`href="/plan/${DATE}/simple/${id}"`);
+    expect(night).toContain(`href="/plan/${DATE}/simple"`);
+    expect(other).toContain(`href="/plan/${DATE}/simple/${id}?made=1"`);
+    expect(making).toContain("Save and plan it");
+    expect(making).toContain(`name="night" value="${DATE}"`);
+  });
+
+  it("with one planned warns of what's ticked, and no more", async () => {
+    const id = save();
+    addAllergy();
+    const pages = async () =>
+      Promise.all(
+        [Night, Week, Month, List].map((page) =>
+          open(page as Page, { date: DATE }),
+        ),
+      );
+    // The picker and the meal's page warn of every food, so look above it.
+    const above = (html: string) => html.split("Pick another dinner")[0];
+
+    planned(id, 2);
+    for (const html of await pages()) {
+      expect(html).toContain("Toast supper");
+      expect(above(html)).not.toContain("Has peanuts");
+    }
+
+    planned(id, 2, extraIds(id)[0]);
+    for (const html of await pages()) {
+      expect(above(html)).toContain("Has peanuts");
     }
   });
 
-  // Only a release from before simple meals could have, after a rollback.
-  it("that already holds one still warns of every line", async () => {
-    addAllergy();
+  it("with one planned offers Made it and a change of picks", async () => {
     const id = save();
-    const date = today();
-    db()
-      .insert(nights)
-      .values({
-        date,
-        plannedKind: "dinner",
-        plannedRecipeId: id,
-        plannedTitle: "Toast supper",
-      })
-      .run();
+    planned(id, 2);
 
-    for (const page of [Night, Week, Month, List]) {
-      const html = await open(page as Page, { date });
-      expect(html).toContain("Toast supper");
-      expect(html).toContain("Has peanuts");
-      expect(html).not.toContain("Made it");
-    }
+    const html = await open(Night, { date: DATE });
+
+    expect(html).toContain("Made it");
+    expect(html).toContain("Change number and extras");
+    expect(html).toContain(`href="/plan/${DATE}/simple/${id}"`);
+  });
+
+  it("once cooked asks for no changes to it", async () => {
+    const id = save();
+    planned(id, 2);
+    cookedIt(db(), DATE, id);
+
+    const html = await open(Night, { date: DATE });
+
+    expect(html).toContain("Toast supper");
+    expect(html).not.toContain("What did we change?");
+    expect(html).not.toContain("Change number and extras");
+  });
+
+  it("says before adding steps what planned nights will do", async () => {
+    const id = save();
+    planned(id, 4);
+
+    const html = await open(Steps, of(id));
+
+    expect(html).toContain("Our version will be for 4");
+    expect(html).toContain("stop buying their extras");
+    expect(html).toContain('name="size" value="4"');
   });
 });
