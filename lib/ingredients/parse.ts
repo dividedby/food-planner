@@ -2,7 +2,8 @@
 // guesses: a food is a whole name from the catalog, and a word that isn't
 // understood ends up in `unread` or in an unknown food's text.
 
-import { GROUP_OF, type Group } from "./foods";
+import { tagsOf } from "../allergy/tags";
+import { GROUP_OF, type FoodId, type Group } from "./foods";
 import { LIMIT, LONGEST_NAME, lookup, normalise } from "./match";
 import { twoAmounts } from "./two-amounts";
 import type {
@@ -84,9 +85,21 @@ const BACK = new Set([
   "zest and juice",
   "juice and zest",
 ]);
+// How it's sold or made. Only said of a food the catalog has as a made product,
+// whose tags allow for that: ready-made rice may be seasoned with anything.
+const SOLD = [
+  "premade",
+  "pre made",
+  "ready made",
+  "readymade",
+  "store bought",
+  "storebought",
+  "prepared",
+];
 // Set aside only for these groups: "fresh" pasta and "seeded" bread are
 // different foods, and a bought roast or "raw" sugar isn't the plain one.
 const LIMITED = new Map<string, Group[]>([
+  ...SOLD.map((words): [string, Group[]] => [words, ["other", "spices"]]),
   ["roasted", ["produce", "spices", "other"]],
   ["raw", ["produce", "herbs", "meat", "seafood"]],
   ["tail on", ["seafood"]],
@@ -182,7 +195,13 @@ const SUFFIX_UNITS = new Map<string, Unit>([
   ["bacon slices", "slice"],
 ]);
 
-type Prep = { text: string; only?: Group[] };
+// A food named only when it's written whole: "lemon and black pepper" is no
+// blend, and "chili and black beans" aren't chili beans.
+const NEVER_BORROWED = new Set(["lemon pepper"]);
+const NEVER_BORROWED_FOODS = new Set(["chili-beans", "chili-pepper"]);
+
+/** `sold` is for the words in SOLD, whatever adverb comes before them. */
+type Prep = { text: string; only?: Group[]; sold?: boolean };
 
 /** The words as preparation, or null if any of them is something else. */
 function readPreparation(
@@ -218,7 +237,11 @@ function readPreparation(
       const phrase = words.slice(at, at + length).join(" ");
       const only = LIMITED.get(phrase);
       if (only || known.has(phrase)) {
-        found = { text: [...adverbs, phrase].join(" "), only };
+        found = {
+          text: [...adverbs, phrase].join(" "),
+          only,
+          sold: SOLD.includes(phrase),
+        };
         break;
       }
     }
@@ -236,9 +259,15 @@ function readPreparation(
   return preps;
 }
 
+/** Whether every word is preparation, before a food's name or after it. */
+export const isPreparation = (words: string[], end: "front" | "back") =>
+  readPreparation(words, end) !== null;
+
 const allows = (preps: Prep[], food: Food) =>
   preps.every(
-    (prep) => !prep.only || prep.only.includes(GROUP_OF.get(food.id)!),
+    (prep) =>
+      (!prep.only || prep.only.includes(GROUP_OF.get(food.id)!)) &&
+      (!prep.sold || tagsOf(food.id as FoodId).made),
   );
 
 type Match = { food: Food; words: string[]; preps: Prep[] };
@@ -284,9 +313,11 @@ type Side = { name: string[]; food?: Food };
 
 function toSide(words: string[]): Side {
   const match = matchPhrase(words);
-  return match
-    ? { name: match.words, food: match.food }
-    : { name: words.slice(0, preparationStart(words)) };
+  if (!match) return { name: words.slice(0, preparationStart(words)) };
+  // "Beans in chili sauce" are beans, not a sauce another side can share.
+  const name =
+    match.food.id === "chili-beans" ? ["chili", "beans"] : match.words;
+  return { name, food: match.food };
 }
 
 /** Whether the name already says what kind of thing it is. */
@@ -309,6 +340,8 @@ function borrow(part: string[], name: string[]): Match | null {
     // keep all of a food the part already names, such as "shredded coconut".
     if (
       match &&
+      !NEVER_BORROWED.has(match.words.join(" ")) &&
+      !NEVER_BORROWED_FOODS.has(match.food.id) &&
       match.words.at(-1) === ending.at(-1) &&
       (!own || match.words.join(" ").includes(own.join(" "))) &&
       (match.words.length > ending.length || readPreparation(part, "front"))
@@ -541,6 +574,35 @@ function addAlternative(words: string[], found: Found) {
   return true;
 }
 
+/**
+ * The word after a comma or in brackets that makes it another food: "paprika,
+ * smoked" is smoked paprika. Only when the two together are a name in the
+ * catalog, with every word accounted for.
+ */
+function addToName(words: string[], found: Found, bracketed: boolean) {
+  const [side] = found.sides;
+  if (found.sides.length !== 1 || !words.length) return false;
+  // After a comma, a food of its own is a second thing: "salt, garlic".
+  const alone = matchPhrase(words);
+  if (alone && (!bracketed || alone.preps.length)) return false;
+  const own = matchPhrase(side);
+  // Preparation that fits the food stays preparation: "tomatoes, diced".
+  const preps = readPreparation(words, "back");
+  const fits = own
+    ? allows(preps ?? [], own.food)
+    : !preps?.some((p) => p.only);
+  if (preps && fits) return false;
+  const at = own ? side.indexOf(own.words[0]) : 0;
+  const named = [...side.slice(0, at), ...words, ...side.slice(at)];
+  const match = matchPhrase(named);
+  if (!match || match.words.length <= (own?.words ?? side).length) return false;
+  // Fresh tomatoes left whole aren't the ones in a can.
+  const isFresh = own && GROUP_OF.get(own.food.id) === "produce";
+  if (isFresh && GROUP_OF.get(match.food.id) === "other") return false;
+  found.sides = [named];
+  return true;
+}
+
 /** Reads the part of a line that names its food. */
 function readFoods(words: string[], found: Found) {
   let rest = words;
@@ -692,9 +754,9 @@ function readBracket(content: string, found: Found) {
     return;
   }
   if (addAlternative(words, found)) return;
-  const preps = toSegments(content).map((segment) =>
-    readPreparation(segment, "back"),
-  );
+  const segments = toSegments(content);
+  if (segments.length === 1 && addToName(segments[0], found, true)) return;
+  const preps = segments.map((segment) => readPreparation(segment, "back"));
   if (preps.length && preps.every((prep) => prep !== null)) {
     found.preps.push(...preps.flat());
   } else {
@@ -751,6 +813,7 @@ function readLine(line: string, found: Found) {
   else readFoods(words, found);
 
   for (const segment of segments) {
+    if (addToName(segment, found, false)) continue;
     const preps = readPreparation(segment, "back");
     const extra = readExtra(segment);
     if (preps) found.preps.push(...preps);

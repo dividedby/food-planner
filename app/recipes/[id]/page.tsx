@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment, type ReactNode } from "react";
 import kitchenStyles from "@/app/kitchen/kitchen.module.css";
 import { cookTonight } from "@/app/plan/actions";
 import { recordedMeal } from "@/app/plan/said";
@@ -10,6 +11,7 @@ import { FolderCard } from "@/components/FolderCard";
 import { MealSticker } from "@/components/MealSticker";
 import { PrimaryButton } from "@/components/PrimaryButton";
 import { StateChip } from "@/components/StateChip";
+import { WhichOne } from "@/components/WhichOne";
 import { checkRecipe, isHeading } from "@/lib/allergy/check";
 import { lineNotes, summarise, type Note } from "@/lib/allergy/words";
 import { listCategories } from "@/lib/db/categories";
@@ -27,7 +29,7 @@ import {
   NOT_CHANGED,
 } from "@/lib/recipes/categories";
 import { describeChanges } from "@/lib/recipes/changes";
-import { keptNotes, ourSize } from "@/lib/recipes/our-version";
+import { keptNotes, ourSize, wordedBy } from "@/lib/recipes/our-version";
 import {
   holdsAmount,
   readSize,
@@ -36,8 +38,10 @@ import {
   sizeQuery,
   TIMES,
 } from "@/lib/recipes/size";
+import { questionFor } from "@/lib/recipes/unclear";
 import type { Scaled } from "@/lib/scale/line";
 import { today } from "@/lib/today";
+import { clarifyIngredient } from "../actions";
 import styles from "../recipes.module.css";
 import warnings from "../warnings.module.css";
 import { findRecipe } from "./find";
@@ -127,6 +131,44 @@ export default async function RecipePage({
   const was = cookable ? planWas(getDb(), now) : "";
   const change = `${href}/change${picked && `?${picked}`}`;
 
+  const clarify = clarifyIngredient.bind(null, recipe.id);
+  // What a line's question sends along with the answer.
+  const sent = {
+    made: recipe.createdAt.getTime(),
+    tab: original ? "original" : "",
+    picked,
+  };
+  // The answer just given, named under its line, if the line still says it.
+  const done = body.ingredients.find(
+    ({ id, text }) => id === query.line && answered(text, query),
+  );
+  const refused =
+    query.did === "unclarified" &&
+    "This line has changed since the page was opened, so nothing was saved.";
+  const refusedAt =
+    refused && body.ingredients.find((l) => l.id === query.line);
+  // Where a mis-tap is put right: wherever the answer was written.
+  const inOriginal = recipe.original.ingredients.some(
+    ({ id, text }) => id === done?.id && answered(text, query),
+  );
+  const inOurs =
+    ours.body.ingredients.some(
+      ({ id, text }) => id === done?.id && answered(text, query),
+    ) && wordedBy(getChanges(getDb(), recipe.id), done!.id);
+  const fixes = [
+    ...(inOriginal
+      ? [[`${href}/fix`, inOurs ? "Fix the Original" : "Fix it"]]
+      : []),
+    ...(inOurs
+      ? [
+          [
+            `${href}/change?what=replace-ingredient${picked && `&${picked}`}`,
+            inOriginal ? "Fix our version" : "Fix it",
+          ],
+        ]
+      : []),
+  ];
+
   return (
     <>
       <FarmHeader scene="hills" />
@@ -134,6 +176,9 @@ export default async function RecipePage({
         <Done of={`${query.did} ${query.at}`} className={kitchenStyles.done}>
           {query.did === "old" &&
             "That page was more than a day old, so nothing was saved."}
+          {query.did === "gone" &&
+            "Someone deleted that recipe, so nothing was saved."}
+          {!refusedAt && refused}
         </Done>
         <FolderCard
           tabs={tabs}
@@ -205,6 +250,7 @@ export default async function RecipePage({
                 {body.ingredients.map((line) => (
                   <Ingredient
                     key={line.id}
+                    id={line.id}
                     text={line.text}
                     sized={
                       original
@@ -213,7 +259,33 @@ export default async function RecipePage({
                     }
                     notes={notes.get(line.id)}
                     kitchen={kitchen}
-                  />
+                  >
+                    <Which line={line} action={clarify} fields={sent} />
+                    {line === done && (
+                      <Done
+                        of={`${query.did} ${query.at}`}
+                        className={kitchenStyles.done}
+                      >
+                        {answered(line.text, query)} Not what you meant?{" "}
+                        {fixes.map(([to, words], i) => (
+                          <Fragment key={to}>
+                            {i > 0 && " "}
+                            <Link href={to} className={styles.link}>
+                              {words}
+                            </Link>
+                          </Fragment>
+                        ))}
+                      </Done>
+                    )}
+                    {line === refusedAt && (
+                      <Done
+                        of={`${query.did} ${query.at}`}
+                        className={kitchenStyles.done}
+                      >
+                        {refused}
+                      </Done>
+                    )}
+                  </Ingredient>
                 ))}
               </ul>
             </>
@@ -293,21 +365,61 @@ export default async function RecipePage({
   );
 }
 
+/** "“pepper” is now …", when the address says so and the line bears it out. */
+function answered(text: string, query: Record<string, unknown>) {
+  const { did, word, choice } = query;
+  if (did !== "clarified" || typeof word !== "string") return;
+  const question = questionFor(word);
+  // The address can hold anything, and only our own words are said.
+  if (question?.word !== word) return;
+  const picked = question.choices.find(({ id }) => id === choice);
+  if (!picked || !text.toLowerCase().includes(picked.words)) return;
+  return `“${word.toLowerCase()}” is now “${picked.words}” in the recipe.`;
+}
+
+/** The question about a line that uses a word for more than one food. */
+function Which({
+  line,
+  action,
+  fields,
+}: {
+  line: { id: string; text: string };
+  action: (data: FormData) => Promise<void>;
+  fields: Record<string, string | number>;
+}) {
+  const question = questionFor(line.text);
+  return (
+    question && (
+      <WhichOne
+        ask={question.ask}
+        choices={question.choices}
+        action={action}
+        fields={{ ...fields, line: line.id, was: line.text }}
+      />
+    )
+  );
+}
+
 /**
  * The line, with the sticker of the first food Picnic knows. `text` is as typed,
  * and what the sticker and the notes go by. `sized` is what's shown, and what's
  * looked for in the `kitchen`, since amounts matter in the freezer.
  */
 function Ingredient({
+  id,
   text,
   sized,
   notes = [],
   kitchen,
+  children,
 }: {
+  id: string;
   text: string;
   sized?: Scaled;
   notes?: Note[];
   kitchen?: Kitchen;
+  /** Goes under the line and its notes */
+  children?: ReactNode;
 }) {
   const shown = sized?.text ?? text;
   const line = kitchen && lineStock(kitchen, shown);
@@ -342,10 +454,11 @@ function Ingredient({
   if (isHeading(text)) {
     return (
       <li className={styles.line}>
-        <span>
+        <div id={`line-${id}`}>
           <b>{shown}</b>
           {said}
-        </span>
+          {children}
+        </div>
       </li>
     );
   }
@@ -359,7 +472,7 @@ function Ingredient({
       ) : (
         <span className={styles.noSticker} />
       )}
-      <span>
+      <div id={`line-${id}`}>
         {stock ? (
           <span className={styles.said}>
             <span>{shown}</span>
@@ -369,7 +482,8 @@ function Ingredient({
           shown
         )}
         {said}
-      </span>
+        {children}
+      </div>
     </li>
   );
 }

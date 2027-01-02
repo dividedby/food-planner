@@ -6,6 +6,7 @@ import { redirect, RedirectType } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import {
   addChange,
+  clarifyLine,
   correctOriginal,
   deleteRecipe,
   findRecipeByUrl,
@@ -55,6 +56,7 @@ import {
 } from "@/lib/recipes/form";
 import { readSize, sizeQuery } from "@/lib/recipes/size";
 import { suggestSticker } from "@/lib/recipes/sticker";
+import { questionFor } from "@/lib/recipes/unclear";
 import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
 import { isPlanDay } from "@/lib/week";
@@ -241,7 +243,9 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
       ? { suggested: suggested(values) }
       : unread(triedOf(data))),
   });
-  const key = once.key(data, values);
+  // Leaving the title's line out is part of what the form says.
+  const leftOut = data.get("titleAnswer") === "drop";
+  const key = once.key(data, [values, leftOut]);
 
   let id = once.get(key);
   if (id === undefined) {
@@ -261,6 +265,8 @@ function createRecipe(view: AddState["view"], data: FormData): AddState {
       const message = "You already saved a recipe with this address.";
       return refuse({ url: message }, existingId);
     }
+    const { titleLine } = parsed;
+    if (titleLine !== undefined) return { ...refuse({}), titleLine };
     id = saveRecipe(db, parsed.recipe, new Date());
     once.remember(key, id);
   }
@@ -413,6 +419,44 @@ export async function setChangeVerdict(
   revalidateRecipe();
   // A night's page has these buttons too.
   revalidatePath("/plan", "layout");
+}
+
+/**
+ * A button under "Which pepper?". It comes back to the line, at the size the
+ * page had, saying what was done or that nothing was saved.
+ */
+export async function clarifyIngredient(recipeId: number, data: FormData) {
+  const recipe = formRecipe(recipeId, data);
+  const line = String(data.get("line"));
+  const shown = String(data.get("was"));
+  const choice = String(data.get("choice"));
+  const onOriginal = data.get("tab") === "original";
+
+  let did = "gone";
+  const said: Record<string, string> = {};
+  if (recipe) {
+    const answer = { line, shown, choice, onOriginal };
+    const saved = clarifyLine(getDb(), recipe.id, answer);
+    did = saved ? "clarified" : "unclarified";
+    said.line = line;
+    if (saved) Object.assign(said, { choice, word: questionFor(shown)!.word });
+    revalidatePath(`/recipes/${recipe.id}`);
+    revalidateRecipe();
+    // A planned night's page says what its dinner needs.
+    revalidatePath("/plan", "layout");
+  }
+
+  const url = new URL(atSize(recipeId, data), "http://picnic");
+  if (onOriginal) url.searchParams.set("tab", "original");
+  for (const [name, value] of Object.entries({
+    ...said,
+    did,
+    at: String(Date.now()),
+  })) {
+    url.searchParams.set(name, value);
+  }
+  const hash = said.line ? `#line-${encodeURIComponent(line)}` : "";
+  redirect(`${url.pathname}${url.search}${hash}`, RedirectType.replace);
 }
 
 export type FixState = {

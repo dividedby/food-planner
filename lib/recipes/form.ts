@@ -3,6 +3,7 @@
 
 import type { RecipeDraft, saveRecipe } from "../db/recipes";
 import { siteName } from "../import";
+import { normalise } from "../ingredients/match";
 import type { ChangeEdit, RecipeBody, sources } from "../db/schema";
 import { STICKERS, type StickerId } from "../stickers";
 import {
@@ -57,6 +58,8 @@ export type AddState = FormState & {
   tried?: string;
   /** What "Pick for me" would draw */
   suggested?: StickerId;
+  /** The first ingredient line, which is the title again, to be asked about */
+  titleLine?: string;
 };
 
 type Source = Pick<typeof sources.$inferSelect, "kind" | "name">;
@@ -384,13 +387,26 @@ function readMakeFor(
   return size === servings ? undefined : size;
 }
 
+const sameWords = (text: string) => normalise(text).replace(/[\p{P}\s]+$/u, "");
+
+/** "Moon stew." under the title "Moon Stew". A heading, "Moon stew:", isn't. */
+const repeats = (line: string, title: string) =>
+  !line.endsWith(":") && sameWords(line) === sameWords(title);
+
 export function parseRecipeForm(
   data: FormData,
   categories: Category[],
   usedSources: Source[] = [],
   /** The typed form, which asks where it's from before anything else */
   typed = false,
-): { ok: true; recipe: Parameters<typeof saveRecipe>[1] } | Refused {
+):
+  | {
+      ok: true;
+      recipe: Parameters<typeof saveRecipe>[1];
+      /** A first line that's the title, not yet left out or kept: don't save */
+      titleLine?: string;
+    }
+  | Refused {
   const values = formValues(data);
   const errors: Errors = {};
 
@@ -406,8 +422,20 @@ export function parseRecipeForm(
 
   if (Object.keys(errors).length) return { ok: false, errors };
 
+  // An answer counts only for the line it was asked about, so nothing else is
+  // ever left out.
+  const [first] = ingredients;
+  const answer =
+    first === read(data, "titleLine") ? read(data, "titleAnswer") : "";
+  let titleLine: string | undefined;
+  if (first && repeats(first, title)) {
+    if (answer === "drop") ingredients.shift();
+    else if (answer !== "keep") titleLine = first;
+  }
+
   return {
     ok: true,
+    titleLine,
     recipe: {
       title,
       source,

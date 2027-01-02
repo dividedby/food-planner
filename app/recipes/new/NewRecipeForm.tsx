@@ -143,6 +143,7 @@ function Recipe({
   pending: boolean;
 }) {
   const { view, errors, values, existingId, read, notice, hints } = state;
+  const { titleLine } = state;
   const check = view === "check";
   const wrong = FIELDS.find((name) => errors[name]);
   // Just after a link is tried, the message on top takes focus instead.
@@ -164,6 +165,7 @@ function Recipe({
   const lists = (
     <>
       {fields.area("ingredients", "Ingredients, one per line", 8)}
+      {titleLine !== undefined && <TitleAgain line={titleLine} />}
       {fields.area("steps", "Steps, one per line", 8)}
     </>
   );
@@ -177,32 +179,31 @@ function Recipe({
 
   return (
     <>
+      {/* Enter presses the first button in a form: keep that "Save", not "Try
+          again" or "Leave it out". */}
+      {(titleLine !== undefined || (!check && notice?.retry)) && (
+        <button
+          type="submit"
+          className={styles.unseen}
+          tabIndex={-1}
+          aria-hidden="true"
+        >
+          Save recipe
+        </button>
+      )}
       {state.tried && <input type="hidden" name="tried" value={state.tried} />}
       {state.tooLong?.map((list) => (
         <input key={list} type="hidden" name="tooLong" value={list} />
       ))}
       {check && <Found focus={read} partial={notice?.text} />}
-      {!check && notice && (
-        <>
-          {/* Enter presses the first button in a form: keep that "Save". */}
-          {notice.retry && (
-            <button
-              type="submit"
-              className={styles.unseen}
-              tabIndex={-1}
-              aria-hidden="true"
-            >
-              Save recipe
-            </button>
-          )}
-          {read ? (
-            <Problem>{said}</Problem>
-          ) : (
-            // Still true after a refused save, which has its own alert.
-            <div className={`${styles.block} ${styles.problem}`}>{said}</div>
-          )}
-        </>
-      )}
+      {!check &&
+        notice &&
+        (read ? (
+          <Problem>{said}</Problem>
+        ) : (
+          // Still true after a refused save, which has its own alert.
+          <div className={`${styles.block} ${styles.problem}`}>{said}</div>
+        ))}
       {wrong && !read && (
         <p role="alert" className={`${styles.block} ${styles.error}`}>
           Not saved yet. Check the marked fields.
@@ -245,6 +246,35 @@ function Recipe({
         </a>
       )}
     </>
+  );
+}
+
+/** Asks before saving the title as an ingredient. Either button saves. */
+function TitleAgain({ line }: { line: string }) {
+  const { pending } = useSending();
+  return (
+    <Problem>
+      {/* The line asked about: an answer counts for no other. */}
+      <input type="hidden" name="titleLine" value={line} />
+      <p>The first line, “{line}”, is the same as the title.</p>
+      <div className={styles.two}>
+        {[
+          ["drop", "Leave it out"],
+          ["keep", "Keep it"],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            type="submit"
+            name="titleAnswer"
+            value={value}
+            disabled={pending}
+            className={styles.secondary}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </Problem>
   );
 }
 

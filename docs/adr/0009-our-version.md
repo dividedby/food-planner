@@ -19,6 +19,8 @@ Amended 2027-01-01: our version can have a size of its own, such as a recipe for
 
 Amended 2027-01-01: a recipe can hold several categories, the first being the main one. A change to how it's cooked carries the whole set, and the latest kept one wins. One that names no set, as every earlier change, sets that category alone.
 
+Amended 2027-01-01: a clarification is a correction too. Saying what a line means, such as black pepper for "pepper", is written into the original, and into our own words for that line where our version has them, in one save. It adds no change, since we do nothing differently. Only that word is replaced, and kept changes keep their verdict, size and order. Changes marked Not again or not yet marked, and recorded nights, aren't rewritten.
+
 ## Consequences
 
 - Matching, the List and allergy checks use our version when there is one.

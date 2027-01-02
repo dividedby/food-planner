@@ -106,6 +106,21 @@ export function ourSize(changes: Verdicted[]) {
   return latest;
 }
 
+/**
+ * The kept change that has this ingredient line in our own words: the latest
+ * to add or replace it. Only for a line our version has.
+ */
+export function wordedBy<T extends Verdicted>(changes: T[], line: string) {
+  return changes
+    .filter(
+      ({ id, edit, verdict }) =>
+        verdict === "keep" &&
+        ((edit?.op === "add-ingredient" && line === `c${id}`) ||
+          (edit?.op === "replace-ingredient" && edit.line === line)),
+    )
+    .sort((a, b) => b.id - a.id)[0];
+}
+
 /** The Original plus the changes marked Keep it (ADR 0009). */
 export function ourVersion(original: Version, changes: Verdicted[]): Version {
   return applyChanges(

@@ -122,6 +122,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   bean: [
     "baked-beans",
     "black-beans",
+    "chili-beans",
     "kidney-beans",
     "pinto-beans",
     "pork-and-beans",
@@ -189,6 +190,19 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   cheese: CHEESES,
   chicken: CHICKEN,
   chickpea: ["hummus"],
+  // Any chile we might mean by it.
+  "chili-pepper": [
+    "banana-pepper",
+    "canned-green-chiles",
+    "cayenne",
+    "chipotle-in-adobo",
+    "green-chile",
+    "jalapeno",
+    "poblano-pepper",
+    "red-pepper-flakes",
+    "serrano-pepper",
+    "tomatoes-and-green-chiles",
+  ],
   chocolate: [
     "chocolate-chips",
     "dark-chocolate",
@@ -266,6 +280,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
   ],
   "green-bean": ["frozen-vegetables"],
   "green-chile": [
+    "chili-pepper",
     "jalapeno",
     "canned-green-chiles",
     "tomatoes-and-green-chiles",
@@ -501,6 +516,7 @@ const FAMILIES: Partial<Record<FoodId, FoodId[]>> = {
 // Made with the food, but not a form of it. Never read backwards: a line of
 // parmesan doesn't mention pesto.
 const MADE_WITH: Partial<Record<FoodId, FoodId[]>> = {
+  "black-pepper": ["lemon-pepper-seasoning"],
   bread: ["breadcrumbs", "italian-breadcrumbs", "panko", "crouton"],
   "canned-green-chiles": ["tomatoes-and-green-chiles"],
   cheese: ["macaroni-and-cheese", "alfredo-sauce", "pesto", "frozen-pizza"],
@@ -511,6 +527,7 @@ const MADE_WITH: Partial<Record<FoodId, FoodId[]>> = {
     "cream-of-mushroom-soup",
   ],
   flour: ["flour-tortilla", "whole-wheat-tortilla"],
+  lemon: ["lemon-pepper-seasoning"],
   macaroni: ["macaroni-and-cheese"],
   mayonnaise: ["tartar-sauce"],
   milk: ["milk-chocolate", "milk-chocolate-chips"],

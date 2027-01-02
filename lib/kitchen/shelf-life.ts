@@ -36,6 +36,7 @@ export const SHELF_LIFE: Partial<
   cauliflower: { fridge: 3 },
   celery: { fridge: 7 },
   "cherry-tomato": { pantry: 7 },
+  "chili-pepper": { fridge: 4 },
   "coleslaw-mix": { fridge: 2 },
   corn: { fridge: 1 },
   cranberry: { fridge: 60 },

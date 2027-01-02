@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   addChange,
+  clarifyLine,
   correctOriginal,
+  getChanges,
   getOurVersion,
   getRecipe,
   saveRecipe,
@@ -189,5 +191,166 @@ describe("recipes", () => {
     saveToast(db(), "https://example.test/toast");
 
     expect(() => saveToast(db(), "https://example.test/toast")).toThrow();
+  });
+});
+
+describe("clarifyLine", () => {
+  const save = (...ingredients: string[]) =>
+    saveRecipe(
+      db(),
+      {
+        title: "Comet Hash",
+        original: {
+          servings: 4,
+          ingredients: ingredients.map((text) => ({ text })),
+          steps: [],
+        },
+      },
+      NOW,
+    );
+  const original = (id: number) =>
+    texts(getRecipe(db(), id)!.original.ingredients);
+  const ours = (id: number) => texts(getOurVersion(db(), id).body.ingredients);
+  const edits = (id: number) =>
+    getChanges(db(), id).map(({ edit }) => edit && "text" in edit && edit.text);
+  const answer = (
+    id: number,
+    line: string,
+    shown: string,
+    { choice = "black-pepper", onOriginal = false } = {},
+  ) => clarifyLine(db(), id, { line, shown, choice, onOriginal });
+
+  it("writes the word into the recipe's own line, keeping its id", () => {
+    const id = save("1 moon yam", "1 pepper, to taste");
+
+    expect(answer(id, "i2", "1 pepper, to taste")).toBe(true);
+
+    expect(getRecipe(db(), id)!.original.ingredients[1]).toEqual({
+      id: "i2",
+      text: "1 black pepper, to taste",
+    });
+    expect(ours(id)).toEqual(["1 moon yam", "1 black pepper, to taste"]);
+    expect(getChanges(db(), id)).toEqual([]);
+  });
+
+  it.each([false, true])(
+    "writes it in a kept swap and the line it swapped (from the Original: %s)",
+    (onOriginal) => {
+      const id = save("1/2 pepper");
+      const change = keep(id, {
+        op: "replace-ingredient",
+        line: "i1",
+        text: "1 pepper",
+        at: 2,
+      });
+      const before = getChanges(db(), id)[0];
+
+      const shown = onOriginal ? "1/2 pepper" : "1 pepper";
+      expect(answer(id, "i1", shown, { onOriginal })).toBe(true);
+
+      expect(original(id)).toEqual(["1/2 black pepper"]);
+      expect(getChanges(db(), id)).toEqual([
+        {
+          ...before,
+          id: change,
+          edit: {
+            op: "replace-ingredient",
+            line: "i1",
+            text: "1 black pepper",
+            at: 2,
+          },
+        },
+      ]);
+    },
+  );
+
+  it("leaves a line we added in our words, and the Original alone", () => {
+    const id = save("1 moon yam");
+    const added = keep(id, { op: "add-ingredient", text: "onion and pepper" });
+
+    expect(answer(id, `c${added}`, "onion and pepper")).toBe(true);
+
+    expect(ours(id)).toEqual(["1 moon yam", "onion and black pepper"]);
+    expect(original(id)).toEqual(["1 moon yam"]);
+    expect(getChanges(db(), id)).toHaveLength(1);
+  });
+
+  it("writes only the latest of our words for a line", () => {
+    const id = save("1 moon yam");
+    const added = keep(id, { op: "add-ingredient", text: "pepper" });
+    keep(id, {
+      op: "replace-ingredient",
+      line: `c${added}`,
+      text: "1/2 pepper",
+    });
+
+    expect(answer(id, `c${added}`, "1/2 pepper")).toBe(true);
+
+    expect(edits(id)).toEqual(["pepper", "1/2 black pepper"]);
+  });
+
+  it("leaves Not again and undecided changes as they were", () => {
+    const id = save("1 pepper");
+    const edit: ChangeEdit = {
+      op: "replace-ingredient",
+      line: "i1",
+      text: "3 pepper",
+    };
+    addChange(db(), { recipeId: id, edit, verdict: "not-again" }, NOW);
+    addChange(db(), { recipeId: id, edit }, NOW);
+
+    expect(answer(id, "i1", "1 pepper", { choice: "bell-pepper" })).toBe(true);
+
+    expect(original(id)).toEqual(["1 bell pepper"]);
+    expect(edits(id)).toEqual(["3 pepper", "3 pepper"]);
+  });
+
+  it("keeps our line when only the Original has a bare pepper", () => {
+    const id = save("1 pepper");
+    keep(id, {
+      op: "replace-ingredient",
+      line: "i1",
+      text: "1 green pepper",
+    });
+
+    expect(answer(id, "i1", "1 pepper", { onOriginal: true })).toBe(true);
+
+    expect(original(id)).toEqual(["1 black pepper"]);
+    expect(ours(id)).toEqual(["1 green pepper"]);
+  });
+
+  it("counts the same answer sent twice as saved, writing once", () => {
+    const id = save("1 pepper");
+    answer(id, "i1", "1 pepper");
+
+    expect(answer(id, "i1", "1 pepper")).toBe(true);
+    expect(answer(id, "i1", "1 pepper", { choice: "jalapeno" })).toBe(false);
+
+    expect(original(id)).toEqual(["1 black pepper"]);
+  });
+
+  it.each([
+    ["a line that says something else now", "i1", "2 pepper", "black-pepper"],
+    ["a line it doesn't have", "i9", "1 pepper", "black-pepper"],
+    ["a line with no bare pepper", "i2", "1 moon yam", "black-pepper"],
+    ["a choice not on the list", "i1", "1 pepper", "moon-pepper"],
+  ])("writes nothing for %s", (_, line, shown, choice) => {
+    const id = save("1 pepper", "1 moon yam");
+
+    expect(answer(id, line, shown, { choice })).toBe(false);
+
+    expect(original(id)).toEqual(["1 pepper", "1 moon yam"]);
+  });
+
+  it("leaves a recorded night's copy", () => {
+    const id = save("1 pepper");
+    planNight(db(), "2026-12-01", { kind: "dinner", recipeId: id });
+    cookedIt(db(), "2026-12-01", id);
+
+    answer(id, "i1", "1 pepper");
+
+    expect(
+      texts(getNight(db(), "2026-12-01")!.actualMeal!.ingredients),
+    ).toEqual(["1 pepper"]);
   });
 });
