@@ -152,8 +152,9 @@ export default async function RecipePage({
     ({ id, text }) => id === done?.id && answered(text, query),
   );
   const inOurs =
-    done &&
-    wordedBy(original ? getChanges(getDb(), recipe.id) : saved, done.id);
+    ours.body.ingredients.some(
+      ({ id, text }) => id === done?.id && answered(text, query),
+    ) && wordedBy(getChanges(getDb(), recipe.id), done!.id);
   const fixes = [
     ...(inOriginal
       ? [[`${href}/fix`, inOurs ? "Fix the Original" : "Fix it"]]

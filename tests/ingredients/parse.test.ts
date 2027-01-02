@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { tagsOf } from "@/lib/allergy/tags";
 import { parseIngredient, type ParsedLine } from "@/lib/ingredients";
+import { FOODS, type FoodId } from "@/lib/ingredients/foods";
 
 const ids = (parsed: ParsedLine) => parsed.foods.map((food) => food.foodId);
 const amount = (min: number, max = min) => ({ min, max });
@@ -677,6 +679,10 @@ describe("everyday wordings", () => {
     "1 premade chicken breast",
     "chicken breast, store-bought",
     "premade rice",
+    "freshly prepared rice",
+    "2 cups rice, freshly prepared",
+    "1 cup couscous (well prepared)",
+    "rice and prepared pesto, freshly prepared",
     "2 cups couscous, prepared",
     "mashed potatoes, premade",
     // Fresh ones, not a can.
@@ -700,6 +706,22 @@ describe("everyday wordings", () => {
   ])("does not claim to know %s", (line) => {
     expect(parseIngredient(line).recognised).toBe(false);
   });
+
+  // Ready-made, a plain food could hold anything.
+  it.each(["premade", "freshly prepared", "chopped and store-bought"])(
+    "only takes %s for foods that are always a made product",
+    (sold) => {
+      const known = FOODS.flatMap(({ id, name }) =>
+        [`${sold} ${name}`, `${name}, ${sold}`, `${name} (${sold})`]
+          .map((line) => parseIngredient(line))
+          .filter(({ recognised }) => recognised)
+          .map(() => id as FoodId),
+      );
+
+      expect(known).toContain("pesto");
+      expect(known.filter((id) => !tagsOf(id).made)).toEqual([]);
+    },
+  );
 
   it.each([
     ["jalapeno or chili pepper", ["jalapeno", "chili-pepper"]],

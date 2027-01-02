@@ -200,7 +200,8 @@ const SUFFIX_UNITS = new Map<string, Unit>([
 const NEVER_BORROWED = new Set(["lemon pepper"]);
 const NEVER_BORROWED_FOODS = new Set(["chili-beans", "chili-pepper"]);
 
-type Prep = { text: string; only?: Group[] };
+/** `sold` is for the words in SOLD, whatever adverb comes before them. */
+type Prep = { text: string; only?: Group[]; sold?: boolean };
 
 /** The words as preparation, or null if any of them is something else. */
 function readPreparation(
@@ -236,7 +237,11 @@ function readPreparation(
       const phrase = words.slice(at, at + length).join(" ");
       const only = LIMITED.get(phrase);
       if (only || known.has(phrase)) {
-        found = { text: [...adverbs, phrase].join(" "), only };
+        found = {
+          text: [...adverbs, phrase].join(" "),
+          only,
+          sold: SOLD.includes(phrase),
+        };
         break;
       }
     }
@@ -262,7 +267,7 @@ const allows = (preps: Prep[], food: Food) =>
   preps.every(
     (prep) =>
       (!prep.only || prep.only.includes(GROUP_OF.get(food.id)!)) &&
-      (!SOLD.includes(prep.text) || tagsOf(food.id as FoodId).made),
+      (!prep.sold || tagsOf(food.id as FoodId).made),
   );
 
 type Match = { food: Food; words: string[]; preps: Prep[] };

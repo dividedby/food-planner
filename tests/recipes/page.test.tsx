@@ -655,6 +655,24 @@ describe("Which pepper?", () => {
     },
   );
 
+  it("doesn't link to our version when the answer isn't in it", async () => {
+    const id = save(2, ["1 black pepper"]);
+    const edit = { op: "replace-ingredient", line: "i1" } as const;
+    const change = { ...edit, text: "2 limes" };
+    addChange(db(), { recipeId: id, edit: change, verdict: "keep" }, NOW);
+
+    const html = await open(id, {
+      tab: "original",
+      did: "clarified",
+      line: "i1",
+      word: "pepper",
+      choice: "black-pepper",
+    });
+
+    expect(pieces(html)).toContain("Fix it");
+    expect(pieces(html)).not.toContain("Fix our version");
+  });
+
   it.each<[string, Query]>([
     ["the line doesn't say it", { line: "i2", choice: "black-pepper" }],
     ["the choice isn't ours", { line: "i1", choice: "moon" }],
