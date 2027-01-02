@@ -1,10 +1,11 @@
 // The words for a night, on the Week, the Month and its own page.
 
-import { capital } from "@/lib/allergy/choices";
+import { capital, ruleName } from "@/lib/allergy/choices";
 import { badgeName } from "@/lib/badges";
 import type { getNight, rateNight } from "@/lib/db/nights";
 import type { nightChanges } from "@/lib/db/recipes";
-import { matchFood } from "@/lib/ingredients";
+import { getFood, matchFood } from "@/lib/ingredients";
+import { writeAmounts, type Thaw } from "@/lib/kitchen/list";
 import type { RecipeRow } from "@/lib/recipes/browse";
 import { isLong } from "@/lib/start-by";
 import type { StickerId } from "@/lib/stickers";
@@ -139,6 +140,26 @@ export function savedWords(
   const name =
     night.plannedKind === "dinner" ? meal.name : meal.name.toLowerCase();
   return `${day}: ${name}.`;
+}
+
+/** "1 avocado", "2 avocados", or "avocados" when it can't be said how many. */
+function thawFood({ food, amounts }: Thaw) {
+  const amount = writeAmounts(amounts);
+  const [first] = amounts.parts;
+  const one =
+    amounts.parts.length === 1 &&
+    !("typed" in first) &&
+    !first.unit &&
+    first.quantity <= 1;
+  // The name a cook would say: "shrimp", not "shrimps".
+  const name = one ? getFood(food)!.name : ruleName(`food:${food}`);
+  return amount ? `${amount} ${name}` : name;
+}
+
+/** The Week's note, the day before a dinner that uses the freezer. */
+export function thawWords(thaw: readonly Thaw[], title: string) {
+  const foods = new Intl.ListFormat("en").format(thaw.map(thawFood));
+  return `Thaw for tomorrow: ${foods}, for ${title}.`;
 }
 
 /** Why a move saved nothing, from the address. */
