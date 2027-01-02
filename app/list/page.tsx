@@ -22,6 +22,7 @@ import {
   extraSticker,
   freezerWords,
   listWords,
+  NO_INGREDIENTS,
   passedWords,
   plateFood,
   totalWords,
@@ -38,13 +39,14 @@ export default async function List({ searchParams }: PageProps<"/list">) {
   const token = typeof undo === "string" ? undo : "";
   const dropped = getDropped(db, token);
 
-  // A dinner with nothing to buy, check or say of the freezer has no plate.
+  // A dinner with nothing to buy, check or say of the freezer has no plate,
+  // unless we can't know what it needs.
   const plates = dinners.filter(
-    (dinner) => dinner.foods.length || dinner.freezer.length,
+    (dinner) => !dinner.listed || dinner.foods.length || dinner.freezer.length,
   );
   const isLater = (date: string) => mondayOf(date) > mondayOf(now);
-  // Said once, before the first of next week's, when both weeks have plates.
-  const nextWeek = plates.some((plate) => !isLater(plate.date))
+  // Said once, before the first of next week's, when this week has dinners too.
+  const nextWeek = dinners.some((dinner) => !isLater(dinner.date))
     ? plates.find((plate) => isLater(plate.date))?.date
     : undefined;
   const totalsFor = (foods: (string | undefined)[]) =>
@@ -113,6 +115,7 @@ export default async function List({ searchParams }: PageProps<"/list">) {
                 action: dropFromPlate.bind(null, dinner.date),
                 was: dinner.was,
               }}
+              note={dinner.listed ? undefined : NO_INGREDIENTS}
               foods={dinner.foods.map(plateFood)}
               totals={totalsFor(
                 dinner.foods.map((one) =>

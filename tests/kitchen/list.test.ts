@@ -145,8 +145,16 @@ describe("what a dinner needs", () => {
 describe("amounts", () => {
   it.each<[string[], string]>([
     [["1 cup milk", "1 cup milk"], "milk: 2 cups"],
-    [["1 cup milk", "2 tbsp milk"], "milk: 1 1/8 cups"],
-    [["1 cup milk", "1 tbsp milk"], "milk: 1.06 cups"],
+    [["1 cup milk", "2 tbsp milk"], "milk: 1 cup + 2 tbsp"],
+    [["1 cup milk", "1 tbsp milk"], "milk: 1 cup + 1 tbsp"],
+    [["1/2 cup milk", "1/4 cup milk"], "milk: 3/4 cup"],
+    [["2 tbsp milk", "2 tbsp milk"], "milk: 4 tbsp"],
+    [["1 pint milk", "1 cup milk"], "milk: 1 1/2 pints"],
+    [["1 quart milk", "1 tbsp milk"], "milk: 4 cups + 1 tbsp"],
+    [["1 fl oz milk", "1 tsp milk"], "milk: 2 tbsp + 1 tsp"],
+    // Two can't say it, so it's the next they can, never less.
+    [["1 cup milk", "1 tbsp milk", "1 tsp milk"], "milk: 1 cup + 1 1/2 tbsp"],
+    [["1/3 tsp milk"], "milk: 1/3 tsp"],
     [["1/3 cup milk", "1/3 cup milk"], "milk: 2/3 cup"],
     [["8 oz ground beef", "1 lb ground beef"], "ground beef: 1 1/2 lb"],
     [["500 g ground beef", "1 kg ground beef"], "ground beef: 1 1/2 kg"],
@@ -160,7 +168,7 @@ describe("amounts", () => {
     [["2 limes", "limes"], "limes: 2 + some"],
     [["limes"], "limes: some"],
     [["2-3 limes"], "limes: 2"],
-    [["1 cup plus 2 tbsp milk"], "milk: 1 1/8 cups"],
+    [["1 cup plus 2 tbsp milk"], "milk: 1 cup + 2 tbsp"],
     [["1 (14 oz) can chicken broth"], "chicken broth: 1 can"],
     [["2 (14 oz) cans chicken broth"], "chicken broth: 2 cans"],
     [["3 cloves garlic"], "garlic: 3 cloves"],
@@ -251,26 +259,48 @@ describe("the freezer", () => {
     ]);
   });
 
-  it("says both for a later dinner that would compare, and buys what's short", () => {
-    const { plates } = list(
-      [["4 chicken thighs"], ["1 lb chicken thighs"], ["3 lb chicken thighs"]],
+  it("covers a later dinner only with what earlier ones left of it", () => {
+    const { plates, totals } = list(
+      [["4 chicken thighs"], ["3 lb chicken thighs"], ["3 lb chicken thighs"]],
       { freezer: [thighs(1, "lb")] },
     );
 
-    expect(plates.slice(1)).toMatchObject([
-      { buy: [], have: [], freezer: ["1 lb chicken thighs, needs 1 lb"] },
+    expect(plates).toMatchObject([
+      { buy: [], have: [], freezer: ["1 lb chicken thighs, needs 4"] },
       {
         buy: ["chicken thighs: 2 lb"],
         freezer: ["1 lb chicken thighs, needs 3 lb"],
       },
+      { buy: ["chicken thighs: 3 lb"], freezer: [] },
     ]);
+    expect(totals).toEqual(["chicken thighs: 5 lb for Dinner 2, Dinner 3"]);
   });
+
+  it.each<[string[], number, string[], string]>([
+    [["4", "1 lb", "1 lb"], 1, ["chicken thighs: 1 lb"], "4 + 1 lb"],
+    // What's said is what was there before this dinner took any.
+    [["1 lb", "4"], 2, [], "1 lb + 4"],
+  ])(
+    "counts a doubted freezing once across the lines %j of a dinner",
+    (amounts, pounds, buy, need) => {
+      const result = plate(
+        amounts.map((amount) => `${amount} chicken thighs`),
+        { freezer: [thighs(pounds, "lb")] },
+      );
+
+      expect(result).toMatchObject({
+        buy,
+        have: [],
+        freezer: [`${pounds} lb chicken thighs, needs ${need}`],
+      });
+    },
+  );
 
   it.each<[string, Frozen, string[], string[]]>([
     [
       "1 cup plus 2 tbsp chicken broth",
       ["Chicken broth", 1, "cup"],
-      ["chicken broth: 1/8 cup"],
+      ["chicken broth: 2 tbsp"],
       [],
     ],
     ["1 cup plus 2 tbsp chicken broth", ["Chicken broth", 2, "cup"], [], []],

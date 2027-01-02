@@ -68,6 +68,8 @@ export function freezerWords({ held, need }: Unsure) {
   return `In the freezer: ${AND.format(frozen)}. This needs ${writeAmounts(need)}.`;
 }
 
+export const NO_INGREDIENTS = "No ingredients are listed for this one.";
+
 type Passed = ReturnType<typeof getList>["passed"][number];
 
 /** "Monday’s fajitas have passed. Limes weren’t bought." */

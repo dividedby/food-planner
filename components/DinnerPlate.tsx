@@ -12,6 +12,7 @@ export function DinnerPlate({
   href,
   locked,
   drop,
+  note,
   foods,
   totals = [],
   freezer = [],
@@ -29,6 +30,8 @@ export function DinnerPlate({
   locked?: boolean;
   /** "Drop", sending the night's plan as the page shows it */
   drop?: { action: ComponentProps<"form">["action"]; was: string };
+  /** Said when there's nothing to list what to buy from */
+  note?: string;
   /** What to buy or check */
   foods: { stickerId: StickerId; name: string; amount: string }[];
   /** "Limes: 4 in all, for fajitas and soup." */
@@ -75,6 +78,7 @@ export function DinnerPlate({
           {warning.text}
         </p>
       )}
+      {note && <p className={styles.said}>{note}</p>}
       {foods.length > 0 && (
         <ul className={styles.foods}>
           {foods.map((food, i) => (

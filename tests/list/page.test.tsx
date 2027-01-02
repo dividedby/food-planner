@@ -19,6 +19,7 @@ import { freezeNew, stockItem } from "@/lib/db/kitchen";
 import { addExtra, listExtras } from "@/lib/db/list";
 import { getNight, planNight, planWas, setLocked } from "@/lib/db/nights";
 import { saveRecipe } from "@/lib/db/recipes";
+import { listLines, nights } from "@/lib/db/schema";
 import { NOW, testDb } from "../db/helpers";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -178,6 +179,41 @@ describe("the List", () => {
     expect(said).toContain("Wednesday, January 13");
   });
 
+  it("heads next week's when this week's dinner needs no plate", async () => {
+    stockItem(db(), { place: "fridge", name: "Milk" }, TODAY);
+    plan(TODAY, "Comet Stew", ["1 cup milk"]);
+    plan(NEXT, "Moon fajitas", ["2 limes"]);
+
+    const said = text(await list());
+
+    expect(said).not.toContain("Comet Stew");
+    expect(said.indexOf("Next week")).toBeGreaterThan(-1);
+    expect(said.indexOf("Next week")).toBeLessThan(
+      said.indexOf("Moon fajitas"),
+    );
+  });
+
+  it.each<[string, string[]]>([
+    ["no lines", []],
+    ["only headings", ["For the sauce:"]],
+  ])("gives a dinner with %s a plate that says so", async (_, lines) => {
+    plan(TODAY, "Comet Stew", lines);
+
+    const html = await list();
+
+    expect(text(html)).toContain(
+      "Tonight Comet Stew Drop No ingredients are listed for this one.",
+    );
+    expect(html).toContain('aria-label="Drop Comet Stew"');
+    expect(text(html)).not.toContain("You have everything");
+  });
+
+  it("has no passed line for a dinner with no ingredients", async () => {
+    plan(PAST, "Comet Stew", []);
+
+    expect(text(await list())).not.toContain("passed");
+  });
+
   it("has no Drop on a locked night", async () => {
     plan(TODAY, "Comet Stew", ["1 cup milk"]);
     setLocked(db(), TODAY, true);
@@ -247,6 +283,54 @@ describe("the List", () => {
     await sentTo(clearPassed(PAST));
 
     expect(text(await list())).not.toContain("passed");
+  });
+});
+
+describe("a forged form", () => {
+  const made = () => String(NOW.getTime());
+  const bound = (value: unknown) => value as string;
+
+  it.each<[string, (extra: number) => Promise<unknown>]>([
+    ["Drop, no day", () => drop("soon", planWas(db(), TODAY))],
+    ["Drop, not a day", () => drop(bound([TODAY]), planWas(db(), TODAY))],
+    ["Drop, another night", () => drop(FRIDAY, planWas(db(), TODAY))],
+    ["Drop, another recipe", () => drop(TODAY, "dinner 999 1")],
+    ["Drop, not a dinner", () => drop(TODAY, "open")],
+    ["Undo, no token", () => sentTo(undoDropped(form({})))],
+    ["Undo, not a token", () => sentTo(undoDropped(form({ token: "x" })))],
+    [
+      "Undo, a token never given",
+      () => sentTo(undoDropped(form({ token: randomUUID() }))),
+    ],
+    ["Clear, tonight", () => sentTo(clearPassed(TODAY))],
+    ["Clear, to come", () => sentTo(clearPassed(FRIDAY))],
+    ["Clear, no day", () => sentTo(clearPassed("2026-13-40"))],
+    ["Clear, not a day", () => sentTo(clearPassed(bound([PAST])))],
+    [
+      "Remove, another time",
+      (id) => sentTo(removeFromExtras(id, form({ made: "1" }))),
+    ],
+    [
+      "Remove, no id",
+      () => sentTo(removeFromExtras(1.5, form({ made: made() }))),
+    ],
+  ])("changes nothing: %s", async (_, send) => {
+    plan(PAST, "Comet Stew", ["1 cup milk"]);
+    plan(TODAY, "Moon fajitas", ["2 limes"]);
+    plan(FRIDAY, "Moon Toast", ["2 slices bread"]);
+    const extra = addExtra(db(), { name: "foil" }, NOW);
+    // One that could be put back, were its token known.
+    plan("2027-01-09", "Comet Soup", ["1 cup rice"]);
+    await drop("2027-01-09");
+    const saved = () => [
+      db().select().from(nights).all(),
+      db().select().from(listLines).all(),
+    ];
+    const before = saved();
+
+    await send(extra);
+
+    expect(saved()).toEqual(before);
   });
 });
 

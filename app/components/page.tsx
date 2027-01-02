@@ -552,6 +552,14 @@ export default function Components() {
             foods={[{ stickerId: "fish", name: "Fish", amount: "1 lb" }]}
           />
           <DinnerPlate
+            stickerId="bread"
+            day="Saturday"
+            name="Toast"
+            drop={{ action: "#DinnerPlate", was: "dinner 2 0" }}
+            note="No ingredients are listed for this one."
+            foods={[]}
+          />
+          <DinnerPlate
             name="Extras"
             foods={[{ stickerId: "lemon-lime", name: "Limes", amount: "2" }]}
           />
