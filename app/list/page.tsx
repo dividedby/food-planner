@@ -106,7 +106,7 @@ export default async function List({ searchParams }: PageProps<"/list">) {
   const said =
     listWords(did, dropped, now) ??
     frozeSaid(db, did, Number(id), now) ??
-    checkedWords(did, checked);
+    checkedWords(did, checked, basket);
 
   // A dinner with nothing to buy, check or say of the freezer has no plate,
   // unless we can't know what it needs.

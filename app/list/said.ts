@@ -104,11 +104,12 @@ function stillIn(items: readonly { name: string }[]) {
 
 /**
  * What the List says of a check-off, its Undo or a Put back, from its address.
- * `record` is what's remembered of it.
+ * `record` is what's remembered of it, and `basket` what's in there now.
  */
 export function checkedWords(
   did: string | string[] | undefined,
   record: Checked | PutBack | undefined,
+  basket: Listed["basket"],
 ) {
   if (did !== "checked" && did !== "taken" && did !== "back") return;
   // Forgotten, as after a restart.
@@ -129,11 +130,13 @@ export function checkedWords(
     return items.length ? basketSays(items, "in the basket") : undefined;
   }
   if (did === "taken" && record.items.every((item) => item.back)) {
-    const out = record.items.filter((item) => !item.back!.stands);
-    const kept = out.filter((item) => item.back!.kept);
+    const isIn = ({ key }: CheckedItem) =>
+      basket.some((one) => one.key === key);
+    const out = record.items.filter((item) => !isIn(item));
+    const kept = record.items.filter((item) => item.back!.kept);
     return [
       out.length && basketSays(out, "out of the basket"),
-      stillIn(record.items.filter((item) => item.back!.stands)),
+      stillIn(record.items.filter(isIn)),
       leftAlone(
         kept.map((item) => item.name),
         "changed since",

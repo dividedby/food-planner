@@ -48,11 +48,8 @@ export type CheckedItem = {
   freeze?: { dates: string[]; amount: string };
   /** Some has been frozen since, so it isn't offered again */
   froze?: boolean;
-  /**
-   * Set once taken back: whether the kitchen row was left as it is, and whether
-   * another check-off that day, or since, still has it in the basket
-   */
-  back?: { kept: boolean; stands: boolean };
+  /** Set once taken back: whether the kitchen row was changed by hand since */
+  back?: { kept: boolean };
 };
 export type Checked = {
   kind: "check";
@@ -67,7 +64,7 @@ export type PutBack = {
   key: string;
   name: string;
   kept: boolean;
-  /** No longer remembered, so the kitchen still has it */
+  /** No longer remembered, so the kitchen was left as it was */
   stays: boolean;
 };
 
@@ -92,11 +89,14 @@ const checks = (db: Db) =>
 
 const nameOf = (key: string) => (getFood(key) ? foodName(key as FoodId) : key);
 
+const rowsOf = (db: Db, key: string) =>
+  PLACES.flatMap((place) => listItems(db, place)).filter(
+    (row) => identity(row.name) === key,
+  );
+
 /** Restocks the food's own row, or adds it where it belongs. */
 function restock(db: Db, food: FoodId, day: string): Row {
-  const rows = PLACES.flatMap((place) => listItems(db, place)).filter(
-    (row) => identity(row.name) === food,
-  );
+  const rows = rowsOf(db, food);
   const usual = placeFor(food);
   const own = rows.find((row) => row.place === usual) ?? rows[0];
   const place = own?.place ?? usual;
@@ -270,21 +270,25 @@ function restore(db: Db, key: string, { before, after }: Row) {
 }
 
 /**
- * False when the kitchen row is left as it is and that has to be said. A later
- * check-off that has the same row keeps it as had, and is handed what was there
- * before this one if it was built on this one.
+ * False when the kitchen row was changed by hand since, which has to be said. A
+ * later check-off that has the same row keeps it as had, and is handed what was
+ * there before this one if it was built on this one.
  */
 function takeRow(db: Db, key: string, row: Row, later: CheckedItem[]) {
   const { before, after } = row;
-  const next = later.find(
-    (one) =>
-      one.row?.after.id === after.id &&
-      one.row.after.place === after.place &&
-      one.row.after.name === after.name,
-  )?.row;
+  const same = later.flatMap((one) =>
+    one.row?.after.id === after.id &&
+    one.row.after.place === after.place &&
+    one.row.after.name === after.name
+      ? [one.row]
+      : [],
+  );
+  const [next] = same;
   if (!next) return restore(db, key, row);
-  if (next.before && sameRow(next.before, after)) next.before = before;
-  return false;
+  if (!next.before || !sameRow(next.before, after)) return false;
+  next.before = before;
+  const now = getItem(db, after.id);
+  return Boolean(now && sameRow(now, same.at(-1)!.after));
 }
 
 /**
@@ -340,14 +344,7 @@ function takeBack(
       .run();
   }
   const left = item.row && !takeRow(db, item.key, item.row, later);
-  const day = today(checkedAt);
-  const stands = records.some(
-    (one) =>
-      one !== record &&
-      today(new Date(one.at)) >= day &&
-      one.items.some((other) => other.key === item.key && !other.back),
-  );
-  item.back = { kept: Boolean(left), stands };
+  item.back = { kept: Boolean(left) };
 }
 
 /** "Undo". Twice is safe. "late" is when it's no longer remembered. */
@@ -379,7 +376,8 @@ export function putBack(db: Db, key: string, now: Date): string | undefined {
     )
     .reverse();
 
-  const forgotten = db.transaction((tx) => {
+  const { forgotten, stays } = db.transaction((tx) => {
+    const was = JSON.stringify(rowsOf(tx, key));
     for (const { record, item } of newest) takeBack(tx, store, record, item);
     // What's no longer remembered only comes off the List.
     const isIt = (line: { name: string; checkedAt: Date | null }) =>
@@ -397,7 +395,10 @@ export function putBack(db: Db, key: string, now: Date): string | undefined {
         .where(eq(listLines.id, id))
         .run();
     }
-    return dinners.length + extras.length;
+    return {
+      forgotten: dinners.length + extras.length,
+      stays: JSON.stringify(rowsOf(tx, key)) === was,
+    };
   });
 
   if (!newest.length && !forgotten) {
@@ -409,12 +410,13 @@ export function putBack(db: Db, key: string, now: Date): string | undefined {
         today(new Date(one.at)) === day,
     )?.[0];
   }
+  const kept = newest.some(({ item }) => item.back!.kept);
   return remember(db, {
     kind: "back",
     at: now.getTime(),
     key,
     name: nameOf(key),
-    kept: newest.some(({ item }) => item.back!.kept),
-    stays: forgotten > 0 && Boolean(getFood(key)),
+    kept,
+    stays: forgotten > 0 && !kept && stays && Boolean(getFood(key)),
   });
 }

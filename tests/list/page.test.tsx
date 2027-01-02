@@ -28,7 +28,7 @@ import {
   removeItem,
   stockItem,
 } from "@/lib/db/kitchen";
-import { addExtra, listExtras, undoStore } from "@/lib/db/list";
+import { addExtra, dropFromList, listExtras, undoStore } from "@/lib/db/list";
 import { getNight, planNight, planWas, setLocked } from "@/lib/db/nights";
 import { saveRecipe } from "@/lib/db/recipes";
 import { kitchenItems, listLines, nights } from "@/lib/db/schema";
@@ -552,7 +552,60 @@ describe("checking off", () => {
       expect(said).toContain(
         `${start} checked off more than once, so they’re still in the basket.`,
       );
-      expect(said).not.toContain("changed since");
+    },
+  );
+
+  it.each(["dropped", "planned over"])(
+    "doesn't say a food is still in the basket when its dinner was %s",
+    async (how) => {
+      plan(TODAY, "Comet Stew", ["2 limes"]);
+      await tap("Check off limes, 2");
+      if (how === "dropped")
+        dropFromList(db(), TODAY, planWas(db(), TODAY), TODAY);
+      else planNight(db(), TODAY, { kind: "eating-out" });
+      addExtra(db(), { name: "limes" }, NOW);
+      const extra = await tap("Check off limes");
+
+      const said = text(await list(await undo(extra.undo)));
+
+      expect(said).toContain("Limes are out of the basket.");
+      expect(said).not.toContain("still in the basket");
+    },
+  );
+
+  it.each(["older", "newer"])(
+    "names a row changed by hand with another check-off standing, the %s undone",
+    async (which) => {
+      plan(TODAY, "Comet Stew", ["2 limes"]);
+      const first = await tap("Check off limes, 2");
+      addExtra(db(), { name: "limes" }, NOW);
+      const second = await tap("Check off limes");
+      mark("Limes", "out");
+
+      const taken = await undo((which === "older" ? first : second).undo);
+
+      expect(text(await list(taken))).toContain(
+        "still in the basket. Limes changed since, so they were left as they are.",
+      );
+      expect(rows()).toEqual(["Limes out"]);
+    },
+  );
+
+  it.each(["out", "low"] as const)(
+    "doesn't say the kitchen stays when Put back makes it %s",
+    async (level) => {
+      plan(TODAY, "Comet Stew", ["2 limes"]);
+      await tap("Check off limes, 2");
+      undoStore(db()).clear();
+      mark("Limes", level);
+      addExtra(db(), { name: "limes" }, NOW);
+      await tap("Check off limes");
+
+      const said = text(await list(await tap("Put back limes", putBackFood)));
+
+      expect(said).toContain("Limes are out of the basket.");
+      expect(said).not.toContain("stays as it is");
+      expect(rows()).toEqual([`Limes ${level}`]);
     },
   );
 
