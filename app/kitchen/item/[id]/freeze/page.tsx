@@ -9,6 +9,7 @@ import { FarmHeader } from "@/components/FarmHeader";
 import { capital } from "@/lib/allergy/choices";
 import { getDb } from "@/lib/db/client";
 import { getItem } from "@/lib/db/kitchen";
+import { isToken } from "@/lib/db/list";
 import { UNITS } from "@/lib/kitchen/freezer";
 import { today } from "@/lib/today";
 import { freezeFromShelf } from "../../../actions";
@@ -26,12 +27,31 @@ export default async function FreezeSome({
 }: PageProps<"/kitchen/item/[id]/freeze">) {
   await connection();
   const { id } = await params;
+  const { did, from, undo } = await searchParams;
+  // Opened from the List, it goes back there, with the check-off's token so
+  // the other offers and Undo are still there. No other `from` counts.
+  const fromList = from === "list";
+  const token = fromList && isToken(undo) ? undo : "";
+  const list = (said: string) =>
+    token ? `/list?${said}&undo=${token}` : `/list?${said}`;
+
   const item = /^\d{1,9}$/.test(id) ? getItem(getDb(), Number(id)) : undefined;
-  if (!item) notFound();
-  if (item.level === "out") {
-    redirect(`/kitchen/${item.place}?did=nofreeze&id=${item.id}`);
+  if (!item) {
+    if (fromList) redirect(list("did=freeze-gone"));
+    notFound();
   }
-  const { did } = await searchParams;
+  if (item.level === "out") {
+    redirect(
+      fromList
+        ? list(`did=freeze-out&id=${item.id}`)
+        : `/kitchen/${item.place}?did=nofreeze&id=${item.id}`,
+    );
+  }
+  const query = new URLSearchParams({
+    from: "list",
+    ...(token && { undo: token }),
+  });
+  const back = token ? list("did=checked") : "/list";
   const day = today();
   const shown = `${item.level} ${item.useBy} ${item.useBySetByHand}`;
 
@@ -50,7 +70,7 @@ export default async function FreezeSome({
         <FreezerForm
           key={shown}
           save={freezeFromShelf.bind(null, item.id)}
-          permalink={`/kitchen/item/${item.id}/freeze`}
+          permalink={`/kitchen/item/${item.id}/freeze${fromList ? `?${query}` : ""}`}
           token={randomUUID()}
           units={UNITS}
           initial={{ day, left: "have" }}
@@ -58,8 +78,13 @@ export default async function FreezeSome({
           button="Freeze it"
         >
           {wasField(item)}
+          {fromList && <input type="hidden" name="from" value="list" />}
+          {token && <input type="hidden" name="undo" value={token} />}
         </FreezerForm>
-        <Link href={`/kitchen/item/${item.id}`} className={styles.link}>
+        <Link
+          href={fromList ? back : `/kitchen/item/${item.id}`}
+          className={styles.link}
+        >
           Back without freezing
         </Link>
       </main>

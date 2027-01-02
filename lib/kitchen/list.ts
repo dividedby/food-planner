@@ -1,7 +1,7 @@
 // What the List asks for: what each dinner still needs and what comes out of the
-// freezer for it (ADR 0002, 0003). Pure: pass it the rows, the dinners and the
-// Extras. Which food a line is had as is lineStock's answer. None of this is
-// about allergies.
+// freezer for it (ADR 0002, 0003). Pure: pass it the rows, the dinners with what
+// was checked off for each, and the Extras. Which food a line is had as is
+// lineStock's answer. None of this is about allergies.
 
 import type { FrozenItem } from "../db/kitchen";
 import { matchFood } from "../ingredients";
@@ -31,17 +31,27 @@ export type Part = Amount | { typed: string };
 /** What doesn't add up stays side by side, and `some` is more with no amount. */
 export type Amounts = { parts: Part[]; some: boolean };
 
-/** A planned dinner, with its lines at the size we make it. */
-export type Dinner = { date: string; lines: readonly Used[]; title: string };
+/**
+ * A planned dinner, with its lines at the size we make it. `checked` names what
+ * has been checked off for its night.
+ */
+export type Dinner = {
+  date: string;
+  lines: readonly Used[];
+  title: string;
+  checked?: readonly string[];
+};
 export type Extra = { name: string; amount: string | null };
 
 /** A food to buy, or a line Picnic can't fully read. */
 export type Wanted = { food: FoodId; amounts: Amounts } | { check: string };
+/** What's frozen of one unit, and whether any of it has gone to a dinner. */
+export type Held = Amount & { drawn: boolean };
 /** A need that can't be counted off what's frozen, so both are said. */
 export type Unsure = {
   food: FoodId;
   /** What's left just before the first line in doubt, by the food it is */
-  held: { food: FoodId; amounts: Amount[] }[];
+  held: { food: FoodId; amounts: Held[] }[];
   /** What that line and the dinner's later ones for the food ask for */
   need: Amounts;
 };
@@ -186,11 +196,12 @@ export function writeAmount(amount: Amount) {
   return inMeasures(amount).map(writeOne).join(" + ");
 }
 
-/** What's frozen, as the Freezer writes it, never as other measures. */
-export function writeHeld({ quantity, unit }: Amount) {
-  // A short decimal was typed as one. Anything longer is what's left of one.
-  const typed = Number(quantity.toFixed(6)) === quantity;
-  return showAmount(typed ? quantity : Math.max(LEAST, tidy(quantity)), unit);
+/**
+ * What's frozen, never as other measures: untouched, just as the Freezer writes
+ * it, and once drawn from to the nearest hundredth.
+ */
+export function writeHeld({ quantity, unit, drawn }: Held) {
+  return showAmount(drawn ? Math.max(LEAST, tidy(quantity)) : quantity, unit);
 }
 
 /** "1 can + 2 cups" or "2 + some". Nothing when there's no amount at all. */
@@ -201,6 +212,33 @@ export function writeAmounts({ parts, some }: Amounts) {
   if (some && written.length) written.push("some");
   return written.join(" + ");
 }
+
+/** The amounts of several needs as one. */
+export function sumAmounts(all: readonly Amounts[]) {
+  const sum = noAmounts();
+  for (const { parts, some } of all) addTo(sum, parts, some);
+  return sum;
+}
+
+/** Amounts as List lines keep them, added up where they can be. */
+export function addWritten(written: readonly (string | null)[]) {
+  // One alone stays just as it was written.
+  if (written.length === 1) return written[0] ?? "";
+  const sum = noAmounts();
+  for (const one of written) {
+    const words = one?.split(" + ") ?? [];
+    const parts = words.filter((word) => word !== "some");
+    addTo(
+      sum,
+      parts.flatMap(typedAmounts),
+      !one || words.length > parts.length,
+    );
+  }
+  return writeAmounts(sum);
+}
+
+/** The food a line or a name is for, to match one with the other. */
+export const lineKey = (name: string): string => matchFood(name)?.id ?? name;
 
 /** What a line asks for, a range at its low end. "plus" counts as well. */
 function lineAmounts({ quantity, extra }: ParsedLine) {
@@ -228,6 +266,8 @@ type Freezing = {
   food: FoodId | undefined;
   unit: string | null;
   left: number;
+  /** What it held before any dinner */
+  had: number;
   /** Some of it goes to a dinner that can't say how much */
   unsure: boolean;
 };
@@ -236,12 +276,21 @@ type Freezing = {
 function byFood(freezings: readonly Freezing[]): Unsure["held"] {
   return [...new Set(freezings.map((one) => one.food!))].map((food) => ({
     food,
-    amounts: addUp(
-      freezings
-        .filter((one) => one.food === food)
-        .map(({ left, unit }) => ({ quantity: left, unit })),
-    ),
+    amounts: heldOf(freezings.filter((one) => one.food === food)),
   }));
+}
+
+function heldOf(freezings: readonly Freezing[]): Held[] {
+  return [...new Set(freezings.map((one) => one.unit))].map((unit) => {
+    const rows = freezings.filter((one) => one.unit === unit);
+    const amounts = rows.map(({ left }) => ({ quantity: left, unit }));
+    return {
+      unit,
+      // One alone isn't added up, so it reads just as in the Freezer.
+      quantity: rows.length === 1 ? rows[0].left : addUp(amounts)[0].quantity,
+      drawn: rows.some((one) => one.left !== one.had),
+    };
+  });
 }
 
 /** The kitchen as it stands while dinners take from the freezer, one by one. */
@@ -254,6 +303,7 @@ function stores(
     food: matchFood(name)?.id as FoodId | undefined,
     unit,
     left: quantity,
+    had: quantity,
     unsure: false,
   }));
   const kitchen = foodsHeld(shelves, rows);
@@ -295,6 +345,12 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
   const optional = new Set<FoodId>();
   const optionalWords = new Set<string>();
   const had = new Set<FoodId>();
+  const checked = new Set(dinner.checked);
+  const bought = new Set([...checked].map(lineKey));
+  // Bought for this dinner and only low since: not to buy again. Out, or gone
+  // from the kitchen, it's needed as before.
+  const paidFor = (food: FoodId) =>
+    bought.has(food) && Boolean(from.kitchen.get(food)?.levels.has("low"));
 
   const wanted = (food: FoodId, parts: readonly Part[]) => {
     if (!buy.has(food)) {
@@ -310,7 +366,7 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
     listed = true;
     if (line.state === "check") {
       if (line.optional) optionalWords.add(line.words);
-      else if (!checks.has(line.words)) {
+      else if (!checks.has(line.words) && !checked.has(line.words)) {
         checks.add(line.words);
         order.push({ check: line.words });
       }
@@ -320,19 +376,22 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
     const asks = exact && !line.and ? lineAmounts(readLine(text)) : [];
 
     for (const { food, state, from: where, short } of line.foods) {
+      const paid = paidFor(food);
       if (line.optional) {
-        (state === "have" ? had : optional).add(food);
+        (state === "have" || paid ? had : optional).add(food);
         continue;
       }
       const frozen = where?.at === "freezer" || Boolean(short);
       if (!frozen || !asks.length) {
-        if (state === "have") had.add(food);
+        if (state === "have" || paid) had.add(food);
         else wanted(food, asks);
         // Bought or had, the food's sentence still counts it.
         const said = unsure.get(food);
         if (said) addTo(said.need, asks);
         continue;
       }
+      // Paid for, it's still taken from the freezer below, as it may well use
+      // what's there and no later dinner should count on that.
 
       const iced = from.iced(food);
       const rows = iced.map(({ left, unit }) => ({ quantity: left, unit }));
@@ -346,12 +405,14 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
         // All that a sentence holds is in doubt, so a line that takes any of it
         // gets a sentence too.
         for (const one of iced) one.unsure = true;
-        const said = unsure.get(food) ?? {
-          food,
-          held: byFood(iced),
-          need: noAmounts(),
-        };
-        unsure.set(food, said);
+        if (!paid) {
+          const said = unsure.get(food) ?? {
+            food,
+            held: byFood(iced),
+            need: noAmounts(),
+          };
+          unsure.set(food, said);
+        }
       }
       const said = unsure.get(food);
       if (said) addTo(said.need, asks);
@@ -359,9 +420,10 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
       if (compared) {
         const rest = takeOldest(iced, need);
         from.refresh(iced);
-        if (isLess) wanted(food, [{ quantity: rest, unit: need.unit }]);
-        else had.add(food);
-      }
+        if (isLess && !paid) {
+          wanted(food, [{ quantity: rest, unit: need.unit }]);
+        } else had.add(food);
+      } else if (paid) had.add(food);
     }
   }
 

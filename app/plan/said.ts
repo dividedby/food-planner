@@ -228,7 +228,7 @@ type Param = string | string[] | undefined;
  * "Milk changed since, so it was left as it is.", or nothing. Only foods Picnic
  * knows are named, as every row it asks about is one.
  */
-function leftAlone(sent: Param, why: string) {
+export function leftAlone(sent: Param, why: string) {
   const names = [
     ...new Set(
       [sent ?? []]

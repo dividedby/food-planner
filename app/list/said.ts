@@ -1,6 +1,7 @@
 // The words for the List and its Extras.
 
 import { capital } from "@/lib/allergy/choices";
+import type { Checked, CheckedItem, PutBack } from "@/lib/db/check-off";
 import type { getList } from "@/lib/db/list";
 import { getFood, matchFood } from "@/lib/ingredients";
 import type { FoodId } from "@/lib/ingredients/foods";
@@ -14,7 +15,7 @@ import {
 import { foodName } from "@/lib/kitchen/stock";
 import type { StickerId } from "@/lib/stickers";
 import { addDays, weekdayName } from "@/lib/week";
-import { nearDay } from "../plan/said";
+import { leftAlone, nearDay } from "../plan/said";
 
 const AND = new Intl.ListFormat("en");
 /** "Limes" and "Chicken fajitas" take "have", as most names ending in s do. */
@@ -31,11 +32,22 @@ const single = (food: FoodId, quantity: number, unit: string | null) =>
 export const extraSticker = (name: string): StickerId =>
   matchFood(name)?.sticker ?? "something-else";
 
+/** A tile's button, called such as "Check off limes, 2". */
+const tap = (fields: Record<string, string>, ...words: string[]) => ({
+  label: `Check off ${words.filter(Boolean).join(", ")}`,
+  fields,
+});
+
 /** A food or a line to check, as a plate shows it. */
 export function plateFood(wanted: Wanted) {
   if ("check" in wanted) {
     const stickerId: StickerId = "something-else";
-    return { stickerId, name: capital(wanted.check), amount: "check" };
+    return {
+      stickerId,
+      name: capital(wanted.check),
+      amount: "check",
+      tap: tap({ line: wanted.check }, wanted.check),
+    };
   }
   const { food, amounts } = wanted;
   const [first, ...rest] = amounts.parts;
@@ -43,11 +55,106 @@ export function plateFood(wanted: Wanted) {
     first && !("typed" in first) && !rest.length && !amounts.some
       ? single(food, first.quantity, first.unit)
       : foodName(food);
+  const amount = writeAmounts(amounts);
   return {
     stickerId: getFood(food)!.sticker,
     name: capital(name),
-    amount: writeAmounts(amounts),
+    amount,
+    tap: tap({ food }, name, amount),
   };
+}
+
+type Listed = ReturnType<typeof getList>;
+
+/** An Extra, as its plate shows it. */
+export function extraFood(extra: Listed["extras"][number]) {
+  const { id, name, createdAt } = extra;
+  const amount = extra.amount ?? "";
+  const fields = { extra: String(id), made: String(createdAt.getTime()) };
+  return {
+    stickerId: extraSticker(name),
+    name: capital(name),
+    amount,
+    tap: tap(fields, name, amount),
+  };
+}
+
+/** A food in the basket, by one of it when that's all there is. */
+export function basketFood({ key, name, amount }: Listed["basket"][number]) {
+  const food = getFood(key);
+  return { key, amount, name: food && amount === "1" ? food.name : name };
+}
+
+/** "Limes are in the basket." or "4 things are in the basket." */
+function basketSays(items: readonly { name: string }[], where: string) {
+  const [first] = items;
+  const many = items.length > 1;
+  const subject = many ? `${items.length} things` : capital(first.name);
+  return `${subject} ${many || isPlural(first.name) ? "are" : "is"} ${where}.`;
+}
+
+/** What another check-off keeps in the basket after an Undo, or nothing. */
+function stillIn(items: readonly { name: string }[]) {
+  if (!items.length) return "";
+  const names = items.map((item) => item.name);
+  const many = names.length > 1 || isPlural(names[0]);
+  const [were, are] = many ? ["were", "they’re"] : ["was", "it’s"];
+  return `${capital(AND.format(names))} ${were} checked off more than once, so ${are} still in the basket.`;
+}
+
+/**
+ * What the List says of a check-off, its Undo or a Put back, from its address.
+ * `record` is what's remembered of it, and `basket` what's in there now.
+ */
+export function checkedWords(
+  did: string | string[] | undefined,
+  record: Checked | PutBack | undefined,
+  basket: Listed["basket"],
+) {
+  if (did !== "checked" && did !== "taken" && did !== "back") return;
+  // Forgotten, as after a restart.
+  if (!record) return TOO_LATE;
+
+  if (record.kind === "back") {
+    if (did !== "back") return;
+    return [
+      basketSays([record], "out of the basket"),
+      record.kept && leftAlone(record.name, "changed since"),
+      record.stays && "The kitchen stays as it is.",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  if (did === "checked") {
+    const items = record.items.filter((item) => !item.back);
+    return items.length ? basketSays(items, "in the basket") : undefined;
+  }
+  if (did === "taken" && record.items.every((item) => item.back)) {
+    const isIn = ({ key }: CheckedItem) =>
+      basket.some((one) => one.key === key);
+    const out = record.items.filter((item) => !isIn(item));
+    const kept = record.items.filter((item) => item.back!.kept);
+    return [
+      out.length && basketSays(out, "out of the basket"),
+      stillIn(record.items.filter(isIn)),
+      leftAlone(
+        kept.map((item) => item.name),
+        "changed since",
+      ),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+}
+
+/** "Tuesday needs 2 lb." Nothing when no dinner says how much. */
+export function freezeWords(
+  { dates, amount }: NonNullable<CheckedItem["freeze"]>,
+  today: string,
+) {
+  if (!dates.length || !amount) return "";
+  const days = AND.format(dates.map((date) => dayWords(date, today)));
+  return `${days} ${dates.length > 1 ? "need" : "needs"} ${amount}.`;
 }
 
 /** "Limes: 4 in all, for Fajitas and Soup." */
