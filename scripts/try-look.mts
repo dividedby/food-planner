@@ -111,6 +111,20 @@ const RECIPES = [
     lines: ["1 head romaine", "1/2 cup parm", "1 cup crunchy bits", "dressing"],
     steps: ["Toss with croutons and Caesar dressing."],
   },
+  {
+    title: "Lemony chicken soup",
+    lines: ["1 tbsp oil", "4 cups broth", "1 lb chicken thighs"],
+    steps: ["Heat the olive oil.", "Pour in the chicken broth and simmer."],
+  },
+  {
+    title: "Quick skillet wraps",
+    lines: ["2 tbsp oil", "1 cup broth", "6 tortillas", "1 bell pepper"],
+    steps: [
+      "Heat the oil.",
+      "Add the broth and reduce.",
+      "Fill the tortillas.",
+    ],
+  },
 ];
 
 const { JOBS } = await import("../lib/claude/config");
@@ -156,8 +170,10 @@ for (const recipe of RECIPES) {
   }
   console.log("suggested:", JSON.stringify(look.answer));
   for (const [line, question] of look.questions) {
-    const words = question.choices.map((choice) => choice.words).join(" | ");
-    console.log(`asked: ${line} -> ${question.ask} [${words}]`);
+    console.log(`asked: ${line} -> ${question.ask}`);
+    for (const { words, clears } of question.choices) {
+      console.log(`  ${words}${clears ? ` (${clears})` : ""}`);
+    }
   }
   for (const { line, words, wording, why } of look.dropped) {
     console.log(`dropped: ${line} / ${words} / ${wording ?? "-"}: ${why}`);

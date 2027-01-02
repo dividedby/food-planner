@@ -362,6 +362,35 @@ export default function Components() {
                   })),
                 },
               },
+              {
+                line: "2 tbsp oil",
+                picked: "",
+                question: {
+                  ask: "Which oil?",
+                  word: "oil",
+                  at: 7,
+                  choices: [
+                    {
+                      id: "olive oil",
+                      label: "Olive oil",
+                      words: "olive oil",
+                      clears: "Clears “may have peanuts or soy”",
+                    },
+                    {
+                      id: "peanut oil",
+                      label: "Peanut oil",
+                      words: "peanut oil",
+                      clears: "Clears “may have soy”",
+                      warns: [
+                        {
+                          text: "Has peanuts. That’s on your allergy list.",
+                          allergy: true,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
             ]}
           />
         </form>

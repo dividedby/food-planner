@@ -40,3 +40,12 @@ describe("tags", () => {
     expect([...getAllergies(db())!].sort()).toEqual([...keys].sort());
   });
 });
+
+it.each([
+  ["caesar-dressing", "has", ["fish", "egg", "milk"]],
+  ["green-curry-paste", "may", ["shellfish", "fish"]],
+  ["yellow-curry-paste", "may", ["shellfish", "fish"]],
+  ["blue-cheese-dressing", "has", ["milk"]],
+] as const)("%s %s %j", (id, how, tags) => {
+  expect([...tagsOf(id)[how]]).toEqual(expect.arrayContaining([...tags]));
+});

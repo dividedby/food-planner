@@ -16,6 +16,7 @@ import {
 } from "@/lib/db/recipes";
 import { claudeCalls, recipes } from "@/lib/db/schema";
 import { fetchPage } from "@/lib/import/fetch";
+import { addFoodRule } from "@/lib/db/household";
 import { reserveClaudeCall } from "@/lib/db/spending";
 import type { AddState } from "@/lib/recipes/form";
 import { NOW, testDb } from "../db/helpers";
@@ -216,6 +217,23 @@ describe("New recipe", () => {
     expect(first.state!.words![0].question.ask).toBe("Which pepper?");
   });
 
+  it("names the lines with a broad name, and nothing of the household's", async () => {
+    addFoodRule(db(), "allergy", "allergen:peanut", NOW);
+    answers({ line: 1, words: "oil", better: ["peanut oil", "olive oil"] });
+
+    const { state } = await create({
+      ...STEW,
+      ingredients: "2 tbsp oil\n8 flour tortillas\n4 cups chicken broth",
+    });
+
+    expect(sent().broad).toEqual([1]);
+    expect(JSON.stringify(sent())).not.toContain("peanut");
+    expect(state!.words![0].question.choices).toMatchObject([
+      { words: "olive oil", clears: "Clears “may have peanuts or soy”" },
+      { words: "peanut oil", warns: [{ allergy: true }] },
+    ]);
+  });
+
   it("sends the title, lines and steps, and nothing else", async () => {
     await create({
       ...STEW,
@@ -229,6 +247,7 @@ describe("New recipe", () => {
       "ingredients",
       "steps",
       "unknown",
+      "broad",
     ]);
   });
 

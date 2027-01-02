@@ -19,6 +19,13 @@ Anthropic's published guidance is that an app shouldn't route other people's req
 
 Built 2027-01-01, the first part: `lib/claude` is the one module that calls the API, and an eslint rule keeps the SDK out of everything else. Before a call it writes down the most the call could cost and refuses one that could pass $80, then puts the real cost in its place. A call whose answer never came keeps the most. The one job so far is the look at a recipe's wording, with Claude Haiku 5.5. Code throws away any suggestion that changes amounts or weakens an allergy warning, and words the questions itself.
 
+Amended 2027-01-01, after the first real trial. Throwing away every suggestion that dropped a warning blocked the useful ones, since "oil" may have peanut or soy and "olive oil" doesn't. The owner: "it's good to avoid allergens but not at the expense of just blocking anything that is oil because it may be an allergen oil. If the code can't confirm can't Claude?" So:
+
+- A "has" is never lost or softened.
+- A "may have" that came from a broad name can go when a wording names one of its kinds. Code holds the list of broad names and their kinds (`lib/allergy/broad.ts`), and the choice says what it clears before it's picked.
+- Claude is asked which kind is meant, or the likeliest ones. It never clears a warning by itself: we confirm each one, and a line left as written keeps its warning.
+- Code checks each choice against the household's allergies and foods to avoid, flags it and puts it last. Claude is told nothing about the household.
+
 ## Consequences
 
 - Website imports the code can read, moving dinners, the List and the kitchen all keep working at the cap.

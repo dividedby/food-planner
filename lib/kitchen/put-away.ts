@@ -92,6 +92,7 @@ const FRIDGE: ReadonlySet<FoodId> = new Set<FoodId>([
   "fresh-mozzarella",
   "ghee",
   "goat-cheese",
+  "mexican-crema",
   "gruyere",
   "ice-cream",
   "margarine",
