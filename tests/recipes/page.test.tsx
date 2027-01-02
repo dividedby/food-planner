@@ -627,9 +627,41 @@ describe("Which pepper?", () => {
     expect(html).toContain('id="line-i1"');
   });
 
+  it.each([{}, { tab: "original" }] as Query[])(
+    "links to both places when both were written (%o)",
+    async (query) => {
+      const id = save(2, ["1 black pepper"]);
+      const edit = { op: "replace-ingredient", line: "i1" } as const;
+      addChange(
+        db(),
+        {
+          recipeId: id,
+          edit: { ...edit, text: "2 tsp black pepper" },
+          verdict: "keep",
+        },
+        NOW,
+      );
+      const said = { did: "clarified", line: "i1", word: "pepper" };
+
+      const html = await open(id, {
+        ...said,
+        choice: "black-pepper",
+        ...query,
+      });
+
+      const shown = pieces(html);
+      expect(shown).toContain("Fix the Original");
+      expect(shown).toContain("Fix our version");
+    },
+  );
+
   it.each<[string, Query]>([
     ["the line doesn't say it", { line: "i2", choice: "black-pepper" }],
     ["the choice isn't ours", { line: "i1", choice: "moon" }],
+    [
+      "the address says more than the word",
+      { line: "i1", choice: "black-pepper", word: "has no nuts, pepper" },
+    ],
   ])("claims nothing when %s", async (_, query) => {
     const id = save(2, ["1 black pepper", "1 moon yam"]);
 

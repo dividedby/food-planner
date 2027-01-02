@@ -13,7 +13,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Fixed
 
-- More everyday ingredient wordings are known: "chile" in the singular, "store-bought", "premade", "ready-made" or "prepared" around a food that isn't meat, seafood, produce or herbs, and a word after a comma or in brackets that makes it another food, as in "sugar (brown)". A line with a word left over still says to check the label.
+- More everyday ingredient wordings are known: "chile" in the singular, "store-bought", "premade", "ready-made" or "prepared" around a food that's always a made product, such as pesto, and a word after a comma or in brackets that makes it another food, as in "sugar (brown)". A line with a word left over still says to check the label.
 - The Our version and Original tabs no longer make a narrow screen scroll sideways at large text.
 - A long word in a page's title, as in "Freeze something", no longer makes a narrow screen scroll sideways at large text.
 - A change noted for a night whose recipe line was corrected since was left out of that night's meal without a word. The next page now names it.

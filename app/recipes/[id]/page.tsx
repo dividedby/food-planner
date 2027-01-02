@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import kitchenStyles from "@/app/kitchen/kitchen.module.css";
 import { cookTonight } from "@/app/plan/actions";
 import { recordedMeal } from "@/app/plan/said";
@@ -147,11 +147,26 @@ export default async function RecipePage({
     "This line has changed since the page was opened, so nothing was saved.";
   const refusedAt =
     refused && body.ingredients.find((l) => l.id === query.line);
-  /** Where a mis-tap on this line is put right. */
-  const fixAt = (line: string) =>
-    !original && wordedBy(saved, line)
-      ? `${href}/change?what=replace-ingredient${picked && `&${picked}`}`
-      : `${href}/fix`;
+  // Where a mis-tap is put right: wherever the answer was written.
+  const inOriginal = recipe.original.ingredients.some(
+    ({ id, text }) => id === done?.id && answered(text, query),
+  );
+  const inOurs =
+    done &&
+    wordedBy(original ? getChanges(getDb(), recipe.id) : saved, done.id);
+  const fixes = [
+    ...(inOriginal
+      ? [[`${href}/fix`, inOurs ? "Fix the Original" : "Fix it"]]
+      : []),
+    ...(inOurs
+      ? [
+          [
+            `${href}/change?what=replace-ingredient${picked && `&${picked}`}`,
+            inOriginal ? "Fix our version" : "Fix it",
+          ],
+        ]
+      : []),
+  ];
 
   return (
     <>
@@ -250,10 +265,15 @@ export default async function RecipePage({
                         of={`${query.did} ${query.at}`}
                         className={kitchenStyles.done}
                       >
-                        {answered(line.text, query)}{" "}
-                        <Link href={fixAt(line.id)} className={styles.link}>
-                          Not what you meant? Fix it
-                        </Link>
+                        {answered(line.text, query)} Not what you meant?{" "}
+                        {fixes.map(([to, words], i) => (
+                          <Fragment key={to}>
+                            {i > 0 && " "}
+                            <Link href={to} className={styles.link}>
+                              {words}
+                            </Link>
+                          </Fragment>
+                        ))}
                       </Done>
                     )}
                     {line === refusedAt && (
@@ -348,7 +368,10 @@ export default async function RecipePage({
 function answered(text: string, query: Record<string, unknown>) {
   const { did, word, choice } = query;
   if (did !== "clarified" || typeof word !== "string") return;
-  const picked = questionFor(word)?.choices.find(({ id }) => id === choice);
+  const question = questionFor(word);
+  // The address can hold anything, and only our own words are said.
+  if (question?.word !== word) return;
+  const picked = question.choices.find(({ id }) => id === choice);
   if (!picked || !text.toLowerCase().includes(picked.words)) return;
   return `“${word.toLowerCase()}” is now “${picked.words}” in the recipe.`;
 }

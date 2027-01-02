@@ -676,6 +676,8 @@ describe("everyday wordings", () => {
     // Bought meat and produce may be seasoned with anything.
     "1 premade chicken breast",
     "chicken breast, store-bought",
+    "premade rice",
+    "2 cups couscous, prepared",
     "mashed potatoes, premade",
     // Fresh ones, not a can.
     "3 tomatoes, whole",

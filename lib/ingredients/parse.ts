@@ -2,7 +2,8 @@
 // guesses: a food is a whole name from the catalog, and a word that isn't
 // understood ends up in `unread` or in an unknown food's text.
 
-import { GROUP_OF, type Group } from "./foods";
+import { tagsOf } from "../allergy/tags";
+import { GROUP_OF, type FoodId, type Group } from "./foods";
 import { LIMIT, LONGEST_NAME, lookup, normalise } from "./match";
 import { twoAmounts } from "./two-amounts";
 import type {
@@ -84,7 +85,8 @@ const BACK = new Set([
   "zest and juice",
   "juice and zest",
 ]);
-// How it's sold or made. Bought meat or produce may be seasoned with anything.
+// How it's sold or made. Only said of a food the catalog has as a made product,
+// whose tags allow for that: ready-made rice may be seasoned with anything.
 const SOLD = [
   "premade",
   "pre made",
@@ -258,7 +260,9 @@ export const isPreparation = (words: string[], end: "front" | "back") =>
 
 const allows = (preps: Prep[], food: Food) =>
   preps.every(
-    (prep) => !prep.only || prep.only.includes(GROUP_OF.get(food.id)!),
+    (prep) =>
+      (!prep.only || prep.only.includes(GROUP_OF.get(food.id)!)) &&
+      (!SOLD.includes(prep.text) || tagsOf(food.id as FoodId).made),
   );
 
 type Match = { food: Food; words: string[]; preps: Prep[] };
