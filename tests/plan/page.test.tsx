@@ -19,6 +19,7 @@ import { notChecked } from "@/lib/allergy/words";
 import { addFoodRule, setGear, setHousehold } from "@/lib/db/household";
 import { freezeNew, stockItem } from "@/lib/db/kitchen";
 import {
+  cookedIt,
   moveNight,
   planNight,
   recordActual,
@@ -28,7 +29,11 @@ import {
 import {
   addChange,
   deleteRecipe,
+  getChanges,
+  getRecipe,
   listRecipes,
+  makeOriginal,
+  originalWas,
   saveRecipe,
 } from "@/lib/db/recipes";
 import { foodRules, nights } from "@/lib/db/schema";
@@ -831,4 +836,31 @@ describe("start by", () => {
       expect(await night(date)).not.toContain("Start by");
     },
   );
+});
+
+describe("a night's changes once they're the Original", () => {
+  it("are still listed, with nothing to answer", async () => {
+    const id = save("Moon Toast");
+    cookedIt(db(), PAST, id);
+    addChange(
+      db(),
+      {
+        recipeId: id,
+        nightDate: PAST,
+        edit: { op: "add-ingredient", text: "jam" },
+        verdict: "keep",
+      },
+      NOW,
+    );
+    const asked = async () => {
+      const html = await night(PAST);
+      return [html.includes("Added “jam”"), html.includes('name="verdict"')];
+    };
+    expect(await asked()).toEqual([true, true]);
+
+    const seen = originalWas(getRecipe(db(), id)!, getChanges(db(), id));
+    makeOriginal(db(), id, JSON.parse(seen));
+
+    expect(await asked()).toEqual([true, false]);
+  });
 });

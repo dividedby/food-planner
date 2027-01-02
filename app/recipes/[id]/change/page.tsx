@@ -26,7 +26,7 @@ import styles from "../../recipes.module.css";
 import { findRecipe } from "../find";
 import { ChangeForm } from "./ChangeForm";
 
-export const metadata: Metadata = { title: "Change it" };
+export const metadata: Metadata = { title: "Change our version" };
 
 export default async function Change({
   params,
@@ -43,7 +43,7 @@ export default async function Change({
     const to = typeof night === "string" && isPlanDay(night) ? night : "";
     return (
       <>
-        <FarmHeader scene="hills" title="Change it" animal="hen" />
+        <FarmHeader scene="hills" title="Change our version" animal="hen" />
         <main className={styles.page}>
           <p className={styles.block}>
             That night isn’t recorded with this recipe any more, so nothing can
@@ -121,13 +121,16 @@ export default async function Change({
 
   return (
     <>
-      <FarmHeader scene="hills" title="Change it" animal="hen" />
+      <FarmHeader scene="hills" title="Change our version" animal="hen" />
       <main className={styles.page}>
         <p>
           <b>{title}</b>
           {cooked && `, ${longDay(cooked.date, today())}`}. The Original stays
           as it is.
         </p>
+        <Link href={`${href}/fix`} className={styles.link}>
+          Recipe wrong or unclear? Fix the Original
+        </Link>
         {what ? (
           <>
             <h2>{CHANGES[what]}</h2>

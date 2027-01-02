@@ -22,7 +22,7 @@ pnpm only, Node 24 or newer.
 - Claude reads and drafts. Code matches ingredients, adds up the list, and checks allergies (ADR 0003). Those three are test-first.
 - An ingredient the code doesn't recognize is never treated as safe for an allergy. Flag it "check the label".
 - Every Claude call goes through `lib/claude`, so the monthly cap holds.
-- Never overwrite an original recipe with our changes; kept changes go to Our version. Only `correctOriginal` updates a saved Original, for a fix or a clarification we confirm (ADR 0009).
+- Never overwrite an original recipe with our changes; kept changes go to Our version. Only two things update a saved Original (ADR 0009): `correctOriginal`, for a fix or a clarification we confirm, and `makeOriginal`, for "Make this the original" on a recipe typed in by hand, never one from a website, once confirmed.
 - Only the Freezer has amounts. Fridge and Pantry items are have, low or out (ADR 0002).
 - Nothing in setup is required, and every question after dinner can be skipped. Never block a screen on missing setup.
 - Never put an "Ask first" gear recipe in the week without asking.

@@ -381,7 +381,7 @@ textarea.input {
   min-width: 0;
 }
 
-/* Fix a mistake */
+/* Fix the Original */
 .rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -391,7 +391,7 @@ textarea.input {
   list-style: none;
 }
 
-/* Change it */
+/* Change our version */
 .choices {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -411,6 +411,35 @@ textarea.input {
   color: inherit;
   font-weight: 700;
   text-decoration: none;
+}
+
+/* Fixing or changing, side by side where there's room */
+.either {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.either li {
+  display: grid;
+}
+
+.either a {
+  display: grid;
+  align-content: start;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1.5px dotted var(--color-rule);
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.either b {
+  text-decoration: underline;
 }
 
 /* Our changes */

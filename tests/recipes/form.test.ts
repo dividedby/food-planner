@@ -364,7 +364,7 @@ describe("picking several categories", () => {
       { category: "oven", ...ticks(...FIVE) },
       ["oven", ["oven", ...FIVE, "own-1"]],
     ],
-  ])("on Fix a mistake: %s", (_, was, fields, expected) => {
+  ])("on Fix the Original: %s", (_, was, fields, expected) => {
     const values: Record<string, string> = {
       title: "Moon Toast",
       servings: "",
@@ -400,7 +400,7 @@ describe("picking several categories", () => {
       { value: "one-pot" },
       { value: "own-1", all: ["own-1", "one-pot"] },
     ],
-  ])("on Change it saves %s", (_, fields, edit) => {
+  ])("on Change our version saves %s", (_, fields, edit) => {
     expect(change(fields)).toEqual({
       ok: true,
       edit: { op: "set", field: "category", ...edit },
@@ -408,10 +408,13 @@ describe("picking several categories", () => {
     });
   });
 
-  it.each(["", "own-1", "own-7"])("on Change it refuses %j", (value) => {
-    expect(change({ value })).toMatchObject({
-      ok: false,
-      errors: { value: "Pick from the list." },
-    });
-  });
+  it.each(["", "own-1", "own-7"])(
+    "on Change our version refuses %j",
+    (value) => {
+      expect(change({ value })).toMatchObject({
+        ok: false,
+        errors: { value: "Pick from the list." },
+      });
+    },
+  );
 });

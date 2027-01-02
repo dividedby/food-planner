@@ -14,6 +14,7 @@ import {
   getOurVersion,
   getRecipe,
   listSources,
+  makeOriginal,
   saveRecipe,
   setVerdict,
   updateRecipeDetails,
@@ -506,6 +507,32 @@ export async function fixOriginal(
 
   revalidateRecipe();
   redirect(`/recipes/${recipe.id}?tab=original`);
+}
+
+/**
+ * "Make this the original", once confirmed. Out of date, it comes back to the
+ * confirm page, which shows the latest and says so.
+ */
+export async function makeThisOriginal(recipeId: number, data: FormData) {
+  const recipe = formRecipe(recipeId, data);
+  if (!recipe) {
+    redirect(`/recipes/${recipeId}?did=gone&at=${Date.now()}`);
+  }
+  const href = `/recipes/${recipe.id}`;
+  const was = seen(String(data.get("was")));
+  const did = makeOriginal(getDb(), recipe.id, was);
+
+  revalidatePath(href);
+  revalidateRecipe();
+  // A night's page lists its changes, and a planned one the title.
+  revalidatePath("/plan", "layout");
+  if (did !== "saved") {
+    redirect(
+      `${href}/make-original?did=stale&at=${Date.now()}`,
+      RedirectType.replace,
+    );
+  }
+  redirect(href);
 }
 
 export type DetailsState = FormState & { was?: string };

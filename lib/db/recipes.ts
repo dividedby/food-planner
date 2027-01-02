@@ -14,6 +14,11 @@ import {
   ourVersion,
   wordedBy,
 } from "../recipes/our-version";
+import {
+  canMakeOriginal,
+  madeOriginal,
+  typedByHand,
+} from "../recipes/make-original";
 import { shownSize, sizedLine } from "../recipes/size";
 import { clarified } from "../recipes/unclear";
 import { addressKey } from "../recipes/url";
@@ -31,7 +36,7 @@ import {
   type RecipeBody,
 } from "./schema";
 
-type LineDraft = { id?: string; text: string };
+type LineDraft = { id?: string; text: string; at?: number };
 export type RecipeDraft = Omit<RecipeBody, "ingredients" | "steps"> & {
   ingredients: LineDraft[];
   steps: LineDraft[];
@@ -55,18 +60,22 @@ type NewRecipe = Pick<
 type Verdict = (typeof changes.$inferSelect)["verdict"];
 
 // Lines without an id are new and take the next number. A line with an id must
-// be one the current Original has.
+// be one the current Original has, and keeps the size its amount is for: a fix
+// is to its words.
 function numberLines(
   draft: RecipeDraft,
   current: RecipeBody | null,
   lastLineId: number,
 ) {
   const number = (lines: LineDraft[], old: Line[], prefix: string) => {
-    const unused = new Set(old.map((line) => line.id));
-    return lines.map(({ id, text }) => {
+    const unused = new Map(old.map((line) => [line.id, line]));
+    return lines.map(({ id, text, at }) => {
       if (id === undefined) return { id: `${prefix}${++lastLineId}`, text };
-      if (!unused.delete(id)) throw new Error(`No line ${id} to keep`);
-      return { id, text };
+      const was = unused.get(id);
+      if (!was) throw new Error(`No line ${id} to keep`);
+      unused.delete(id);
+      const size = at ?? was.at;
+      return { id, text, ...(size && { at: size }) };
     });
   };
   const body: RecipeBody = {
@@ -130,8 +139,13 @@ export function requireRecipe(db: Db, id: number) {
   return recipe;
 }
 
+/** The recipe's changes, without the ones since folded into its Original. */
 export function getChanges(db: Db, recipeId: number) {
-  return db.select().from(changes).where(eq(changes.recipeId, recipeId)).all();
+  return db
+    .select()
+    .from(changes)
+    .where(and(eq(changes.recipeId, recipeId), eq(changes.folded, false)))
+    .all();
 }
 
 /** The changes noted for a night with the recipe cooked then, in words. */
@@ -141,15 +155,30 @@ export function nightChanges(
 ) {
   if (!actualRecipeId) return [];
   const { title, original } = requireRecipe(db, actualRecipeId);
-  const all = getChanges(db, actualRecipeId);
-  const noted = new Set(
-    all.filter((one) => one.nightDate === date).map((one) => one.id),
+  // This night's own, with the ones folded into the Original since.
+  const noted = db
+    .select()
+    .from(changes)
+    .where(
+      and(eq(changes.recipeId, actualRecipeId), eq(changes.nightDate, date)),
+    )
+    .all();
+  const rows = new Map(noted.map((one) => [one.id, one]));
+  const others = getChanges(db, actualRecipeId).filter(
+    (one) => !rows.has(one.id),
   );
   return describeChanges(
     { title, body: original },
-    all,
+    [...others, ...noted],
     listCategories(db),
-  ).filter((one) => noted.has(one.id));
+  ).flatMap((one) => {
+    const row = rows.get(one.id);
+    if (!row) return [];
+    // A folded one's note is the words it had.
+    return row.folded
+      ? [{ ...one, words: one.note, note: null, folded: true }]
+      : [{ ...one, folded: false }];
+  });
 }
 
 export function getOurVersion(db: Db, id: number) {
@@ -171,7 +200,12 @@ export function listRecipes(
     db
       .select()
       .from(changes)
-      .where(ids ? inArray(changes.recipeId, ids) : isNotNull(changes.recipeId))
+      .where(
+        and(
+          eq(changes.folded, false),
+          ids ? inArray(changes.recipeId, ids) : isNotNull(changes.recipeId),
+        ),
+      )
       .all(),
     (change) => change.recipeId,
   );
@@ -249,7 +283,7 @@ export function findRecipeByUrl(
     .find((row) => row.id !== exceptId && addressKey(row.url!) === key)?.id;
 }
 
-/** What Edit details can change, as it's saved now. */
+/** What "Edit source and sticker" can change, as it's saved now. */
 export function detailsOf(recipe: NonNullable<ReturnType<typeof getRecipe>>) {
   const { source, sourceDetail, url, sticker, stickerMissing } = recipe;
   return {
@@ -307,10 +341,19 @@ function content(title: string, body: RecipeDraft) {
   );
 }
 
+// Nights still to be recorded take the title the recipe has now.
+function retitlePlanned(db: Db, recipeId: number) {
+  db.update(nights)
+    .set({ plannedTitle: getOurVersion(db, recipeId).title })
+    .where(and(eq(nights.plannedRecipeId, recipeId), isNull(nights.actualKind)))
+    .run();
+}
+
 /**
- * Fixes an import mistake, so the Original matches its source. This is the only
- * code that updates a saved title or Original (ADR 0009). Nights still to be
- * recorded take the new title; recorded nights stay as they were.
+ * Fixes an import mistake, so the Original matches its source. This and
+ * `makeOriginal` are the only code that updates a saved title or Original
+ * (ADR 0009). Nights still to be recorded take the new title; recorded nights
+ * stay as they were.
  *
  * `expected` is what the person was correcting: if someone saved something else
  * since, nothing is written and this returns false.
@@ -342,13 +385,108 @@ export function correctOriginal(
       .set({ title: correction.title, original: body, lastLineId })
       .where(eq(recipes.id, recipeId))
       .run();
-    tx.update(nights)
-      .set({ plannedTitle: getOurVersion(tx, recipeId).title })
-      .where(
-        and(eq(nights.plannedRecipeId, recipeId), isNull(nights.actualKind)),
-      )
-      .run();
+    retitlePlanned(tx, recipeId);
     return true;
+  });
+}
+
+/** What "Make this the original" showed: the title, Original and changes. */
+export function originalWas(
+  { title, original }: { title: string; original: RecipeBody },
+  saved: ReturnType<typeof getChanges>,
+) {
+  return JSON.stringify({
+    title,
+    original,
+    changes: [...saved]
+      .sort((a, b) => a.id - b.id)
+      .map(({ id, nightDate, edit, note, verdict }) => ({
+        id,
+        nightDate,
+        edit,
+        note,
+        verdict,
+      })),
+  });
+}
+
+// Whether the recipe already says what our version did on that page. `seen` is
+// from the browser, so it may be anything.
+function alreadyMade(seen: unknown, title: string, original: RecipeBody) {
+  try {
+    const was = seen as ReturnType<typeof JSON.parse>;
+    const base = { title: was.title, body: was.original };
+    const ours = ourVersion(base, was.changes);
+    return isDeepStrictEqual(
+      content(ours.title, ours.body),
+      content(title, original),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Makes our version the Original, for a recipe typed in by hand, once someone
+ * has confirmed it (ADR 0009). The old Original is gone. Recorded nights keep
+ * their own copies, and only the ids of lines we added change in them, so a
+ * change noted on one still finds its line.
+ *
+ * `seen` is `originalWas` as the page had it: if anything changed since,
+ * nothing is written and this says "stale". A second confirm finds it saved.
+ */
+export function makeOriginal(
+  db: Db,
+  recipeId: number,
+  seen: unknown,
+): "saved" | "stale" | "refused" {
+  return db.transaction((tx) => {
+    const recipe = requireRecipe(tx, recipeId);
+    if (!typedByHand(recipe)) return "refused";
+    const all = getChanges(tx, recipeId);
+    const { title, original } = recipe;
+    if (!canMakeOriginal(recipe, all)) {
+      return alreadyMade(seen, title, original) ? "saved" : "stale";
+    }
+    if (!isDeepStrictEqual(seen, JSON.parse(originalWas(recipe, all)))) {
+      return "stale";
+    }
+
+    const next = madeOriginal(recipe, all, listCategories(tx));
+    tx.update(recipes)
+      .set({
+        title: next.title,
+        original: next.original,
+        lastLineId: next.lastLineId,
+      })
+      .where(eq(recipes.id, recipeId))
+      .run();
+    for (const { id, set } of next.updates) {
+      tx.update(changes).set(set).where(eq(changes.id, id)).run();
+    }
+    for (const note of next.notes) {
+      tx.insert(changes)
+        .values({ ...note, recipeId })
+        .run();
+    }
+    const cooked = tx
+      .select()
+      .from(nights)
+      .where(eq(nights.actualRecipeId, recipeId))
+      .all();
+    const moved = <T extends { id: string }>(lines: T[]) =>
+      lines.map((line) => ({ ...line, id: next.ids.get(line.id) ?? line.id }));
+    for (const { date, actualMeal: meal } of cooked) {
+      if (!meal) continue;
+      const ingredients = moved(meal.ingredients);
+      const steps = moved(meal.steps);
+      tx.update(nights)
+        .set({ actualMeal: { ...meal, ingredients, steps } })
+        .where(eq(nights.date, date))
+        .run();
+    }
+    retitlePlanned(tx, recipeId);
+    return "saved";
   });
 }
 

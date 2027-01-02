@@ -10,7 +10,7 @@ import styles from "../../recipes.module.css";
 import { findRecipe } from "../find";
 import { EditForm } from "./EditForm";
 
-export const metadata: Metadata = { title: "Edit details" };
+export const metadata: Metadata = { title: "Edit source and sticker" };
 
 export default async function Edit({
   params,
@@ -22,7 +22,7 @@ export default async function Edit({
 
   return (
     <>
-      <FarmHeader scene="hills" title="Edit details" animal="hen" />
+      <FarmHeader scene="hills" title="Edit source and sticker" animal="hen" />
       <main className={styles.page}>
         <p>
           <b>{getOurVersion(getDb(), recipe.id).title}</b>

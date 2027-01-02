@@ -9,7 +9,7 @@ We tweak recipes, and the tweak that worked is easy to forget. Overwriting the r
 
 ## Decision
 
-Our changes never overwrite the original. Each one is stored on its own and marked Keep it or Not again. Changes marked Keep it make up our version, which is what we see next time. The original is one tap away.
+Our changes don't overwrite the original on their own. Each one is stored on its own and marked Keep it or Not again. Changes marked Keep it make up our version, which is what we see next time. The original is one tap away.
 
 Amended 2026-12-31: an import mistake is corrected in the original, so it matches the source. Anything we did differently is still a change. Allergy checks run again after a correction too.
 
@@ -20,6 +20,8 @@ Amended 2027-01-01: our version can have a size of its own, such as a recipe for
 Amended 2027-01-01: a recipe can hold several categories, the first being the main one. A change to how it's cooked carries the whole set, and the latest kept one wins. One that names no set, as every earlier change, sets that category alone.
 
 Amended 2027-01-01: a clarification is a correction too. Saying what a line means, such as black pepper for "pepper", is written into the original, and into our own words for that line where our version has them, in one save. It adds no change, since we do nothing differently. Only that word is replaced, and kept changes keep their verdict, size and order. Changes marked Not again or not yet marked, and recorded nights, aren't rewritten.
+
+Amended 2027-01-01: for a recipe typed in by hand, and only when someone presses "Make this the original" and confirms, our version's title and lines overwrite the original. The old original is not kept. A recipe with a web address, or whose source is a website or another site, stays protected. Our version reads the same before and after: no amount is rewritten, and a line typed for another size keeps that size. Each kept change written in is marked `folded`: it loses its edit, keeps its words for the night it was noted on, and is listed nowhere else. Its row stays, so its id is never given out again, and a release that doesn't know the mark can't apply it twice. Our size and our notes stay. A change not kept stays while it reads the same and would do the same, and otherwise becomes a note. Recorded nights keep their own copies; only the ids of lines we added change in them, so a change noted there later finds its line. Anything wider than this needs a new decision.
 
 ## Consequences
 

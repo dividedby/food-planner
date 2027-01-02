@@ -1,0 +1,938 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "b8e9d2d0-e174-4ab2-85f9-3ca2d66a8f53",
+  "prevId": "d73efdbe-36de-454d-ab90-c4bd0a2adc03",
+  "tables": {
+    "categories": {
+      "name": "categories",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sticker": {
+          "name": "sticker",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "categories_key_unique": {
+          "name": "categories_key_unique",
+          "columns": [
+            "key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "changes": {
+      "name": "changes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recipe_id": {
+          "name": "recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "night_date": {
+          "name": "night_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "edit": {
+          "name": "edit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "folded": {
+          "name": "folded",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "changes_recipe": {
+          "name": "changes_recipe",
+          "columns": [
+            "recipe_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "changes_recipe_id_recipes_id_fk": {
+          "name": "changes_recipe_id_recipes_id_fk",
+          "tableFrom": "changes",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "changes_night_date_nights_date_fk": {
+          "name": "changes_night_date_nights_date_fk",
+          "tableFrom": "changes",
+          "tableTo": "nights",
+          "columnsFrom": [
+            "night_date"
+          ],
+          "columnsTo": [
+            "date"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "changes_verdict": {
+          "name": "changes_verdict",
+          "value": "\"changes\".\"verdict\" IN ('keep','not-again')"
+        },
+        "changes_says_something": {
+          "name": "changes_says_something",
+          "value": "\"changes\".\"note\" IS NOT NULL OR \"changes\".\"edit\" IS NOT NULL"
+        }
+      }
+    },
+    "claude_calls": {
+      "name": "claude_calls",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "at": {
+          "name": "at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "job": {
+          "name": "job",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "output_tokens": {
+          "name": "output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "cost_micros": {
+          "name": "cost_micros",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "claude_calls_at": {
+          "name": "claude_calls_at",
+          "columns": [
+            "at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "claude_calls_cost": {
+          "name": "claude_calls_cost",
+          "value": "\"claude_calls\".\"cost_micros\" >= 0"
+        }
+      }
+    },
+    "food_rules": {
+      "name": "food_rules",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "food": {
+          "name": "food",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "food_rules_food_unique": {
+          "name": "food_rules_food_unique",
+          "columns": [
+            "food"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "food_rules_kind": {
+          "name": "food_rules_kind",
+          "value": "\"food_rules\".\"kind\" IN ('allergy','avoid')"
+        }
+      }
+    },
+    "gear": {
+      "name": "gear",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "use": {
+          "name": "use",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "gear_use": {
+          "name": "gear_use",
+          "value": "\"gear\".\"use\" IN ('a-lot','sometimes','ask-first','dont-have')"
+        }
+      }
+    },
+    "household": {
+      "name": "household",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "servings": {
+          "name": "servings",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dinner_time": {
+          "name": "dinner_time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allergies_answered_at": {
+          "name": "allergies_answered_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "household_one_row": {
+          "name": "household_one_row",
+          "value": "\"household\".\"id\" = 1"
+        },
+        "household_servings": {
+          "name": "household_servings",
+          "value": "\"household\".\"servings\" > 0"
+        },
+        "household_dinner_time": {
+          "name": "household_dinner_time",
+          "value": "\"household\".\"dinner_time\" GLOB '[0-2][0-9]:[0-5][0-9]' AND \"household\".\"dinner_time\" < '24:00'"
+        }
+      }
+    },
+    "kitchen_items": {
+      "name": "kitchen_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "level": {
+          "name": "level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "use_by": {
+          "name": "use_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "use_by_set_by_hand": {
+          "name": "use_by_set_by_hand",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "frozen_quantity": {
+          "name": "frozen_quantity",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "frozen_unit": {
+          "name": "frozen_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "frozen_on": {
+          "name": "frozen_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "kitchen_items_place_idx": {
+          "name": "kitchen_items_place_idx",
+          "columns": [
+            "place"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "kitchen_items_place": {
+          "name": "kitchen_items_place",
+          "value": "\"kitchen_items\".\"place\" IN ('fridge','pantry','freezer')"
+        },
+        "kitchen_items_level": {
+          "name": "kitchen_items_level",
+          "value": "\"kitchen_items\".\"level\" IN ('have','low','out')"
+        },
+        "kitchen_items_use_by": {
+          "name": "kitchen_items_use_by",
+          "value": "\"kitchen_items\".\"use_by\" IS date(\"kitchen_items\".\"use_by\")"
+        },
+        "kitchen_items_frozen_on": {
+          "name": "kitchen_items_frozen_on",
+          "value": "\"kitchen_items\".\"frozen_on\" IS date(\"kitchen_items\".\"frozen_on\")"
+        },
+        "kitchen_items_shape": {
+          "name": "kitchen_items_shape",
+          "value": "CASE WHEN \"kitchen_items\".\"place\" = 'freezer' THEN \"kitchen_items\".\"level\" IS NULL AND \"kitchen_items\".\"use_by\" IS NULL AND \"kitchen_items\".\"frozen_quantity\" IS NOT NULL AND \"kitchen_items\".\"frozen_quantity\" > 0 AND \"kitchen_items\".\"frozen_on\" IS NOT NULL ELSE \"kitchen_items\".\"level\" IS NOT NULL AND \"kitchen_items\".\"frozen_quantity\" IS NULL AND \"kitchen_items\".\"frozen_unit\" IS NULL AND \"kitchen_items\".\"frozen_on\" IS NULL END"
+        }
+      }
+    },
+    "list_lines": {
+      "name": "list_lines",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "night_date": {
+          "name": "night_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "list_lines_night_name": {
+          "name": "list_lines_night_name",
+          "columns": [
+            "night_date",
+            "name"
+          ],
+          "isUnique": true,
+          "where": "\"list_lines\".\"night_date\" IS NOT NULL"
+        }
+      },
+      "foreignKeys": {
+        "list_lines_night_date_nights_date_fk": {
+          "name": "list_lines_night_date_nights_date_fk",
+          "tableFrom": "list_lines",
+          "tableTo": "nights",
+          "columnsFrom": [
+            "night_date"
+          ],
+          "columnsTo": [
+            "date"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "list_lines_dinner_lines_are_checked": {
+          "name": "list_lines_dinner_lines_are_checked",
+          "value": "\"list_lines\".\"night_date\" IS NULL OR \"list_lines\".\"checked_at\" IS NOT NULL"
+        }
+      }
+    },
+    "nights": {
+      "name": "nights",
+      "columns": {
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "planned_kind": {
+          "name": "planned_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "planned_recipe_id": {
+          "name": "planned_recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "planned_title": {
+          "name": "planned_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "locked": {
+          "name": "locked",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "actual_kind": {
+          "name": "actual_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actual_recipe_id": {
+          "name": "actual_recipe_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actual_title": {
+          "name": "actual_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actual_sticker": {
+          "name": "actual_sticker",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "actual_meal": {
+          "name": "actual_meal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "displaced": {
+          "name": "displaced",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "rating": {
+          "name": "rating",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ease": {
+          "name": "ease",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "took_minutes": {
+          "name": "took_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "list_cleared": {
+          "name": "list_cleared",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "badge": {
+          "name": "badge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "nights_planned_recipe": {
+          "name": "nights_planned_recipe",
+          "columns": [
+            "planned_recipe_id"
+          ],
+          "isUnique": false
+        },
+        "nights_actual_recipe": {
+          "name": "nights_actual_recipe",
+          "columns": [
+            "actual_recipe_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "nights_planned_recipe_id_recipes_id_fk": {
+          "name": "nights_planned_recipe_id_recipes_id_fk",
+          "tableFrom": "nights",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "planned_recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "nights_actual_recipe_id_recipes_id_fk": {
+          "name": "nights_actual_recipe_id_recipes_id_fk",
+          "tableFrom": "nights",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "actual_recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "nights_date": {
+          "name": "nights_date",
+          "value": "\"nights\".\"date\" IS date(\"nights\".\"date\")"
+        },
+        "nights_planned_kind": {
+          "name": "nights_planned_kind",
+          "value": "\"nights\".\"planned_kind\" IN ('dinner','leftovers','eating-out')"
+        },
+        "nights_planned": {
+          "name": "nights_planned",
+          "value": "CASE WHEN \"nights\".\"planned_kind\" IS NULL THEN \"nights\".\"planned_recipe_id\" IS NULL AND \"nights\".\"planned_title\" IS NULL WHEN \"nights\".\"planned_kind\" = 'dinner' THEN \"nights\".\"planned_title\" IS NOT NULL ELSE 1 END"
+        },
+        "nights_actual_kind": {
+          "name": "nights_actual_kind",
+          "value": "\"nights\".\"actual_kind\" IN ('made-it','something-else','ate-out','leftovers')"
+        },
+        "nights_actual": {
+          "name": "nights_actual",
+          "value": "\"nights\".\"actual_kind\" IS NOT NULL OR (\"nights\".\"actual_recipe_id\" IS NULL AND \"nights\".\"actual_title\" IS NULL AND \"nights\".\"actual_meal\" IS NULL)"
+        },
+        "nights_displaced": {
+          "name": "nights_displaced",
+          "value": "\"nights\".\"displaced\" IN ('moved','dropped')"
+        },
+        "nights_rating": {
+          "name": "nights_rating",
+          "value": "\"nights\".\"rating\" IN ('not-again','okay','good','loved')"
+        },
+        "nights_ease": {
+          "name": "nights_ease",
+          "value": "\"nights\".\"ease\" IN ('easier','as-promised','harder')"
+        },
+        "nights_took_minutes": {
+          "name": "nights_took_minutes",
+          "value": "\"nights\".\"took_minutes\" > 0"
+        }
+      }
+    },
+    "recipes": {
+      "name": "recipes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'full'"
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_detail": {
+          "name": "source_detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sticker": {
+          "name": "sticker",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sticker_missing": {
+          "name": "sticker_missing",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "photo": {
+          "name": "photo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "original": {
+          "name": "original",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_line_id": {
+          "name": "last_line_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "recipes_url": {
+          "name": "recipes_url",
+          "columns": [
+            "url"
+          ],
+          "isUnique": true,
+          "where": "\"recipes\".\"url\" IS NOT NULL"
+        }
+      },
+      "foreignKeys": {
+        "recipes_source_id_sources_id_fk": {
+          "name": "recipes_source_id_sources_id_fk",
+          "tableFrom": "recipes",
+          "tableTo": "sources",
+          "columnsFrom": [
+            "source_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "sources": {
+      "name": "sources",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sources_kind_name": {
+          "name": "sources_kind_name",
+          "columns": [
+            "kind",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
