@@ -221,3 +221,22 @@ button.target {
 .skip {
   justify-self: center;
 }
+
+/* What was said on the way to a form */
+.news:empty {
+  position: absolute;
+}
+
+.news {
+  font-weight: 700;
+}
+
+/* It would sit oddly over what's wrong now, and take focus from it */
+.rate:has([aria-invalid="true"]) > .news {
+  display: none;
+}
+
+/* What's left, one row after another */
+.left > * + * {
+  border-top: 1.5px dotted var(--color-line);
+}

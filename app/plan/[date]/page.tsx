@@ -32,7 +32,13 @@ import {
   recordMeal,
 } from "../actions";
 import styles from "../plan.module.css";
-import { howDidHeading, longDinner, nightWords, plannedMeal } from "../said";
+import {
+  howDidHeading,
+  kitchenWords,
+  longDinner,
+  nightWords,
+  plannedMeal,
+} from "../said";
 import { Notes, Picker, Unchecked, Warning } from "./Picker";
 import { Recorded } from "./Recorded";
 
@@ -144,7 +150,7 @@ export default async function Night({
             recipe: planned,
             to: query.to,
             today: now,
-          })}
+          }) ?? kitchenWords(query.kitchen, query.kept, query.unchecked)}
         </Done>
 
         {recorded ? (

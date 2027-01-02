@@ -17,6 +17,7 @@ import { HowDidItGo } from "@/components/HowDidItGo";
 import { IceCube } from "@/components/IceCube";
 import { KitchenInside } from "@/components/KitchenInside";
 import { KitchenShelf } from "@/components/KitchenShelf";
+import { LeftRow } from "@/components/LeftRow";
 import { MealSticker } from "@/components/MealSticker";
 import { NightCard } from "@/components/NightCard";
 import { PicnicBlanket } from "@/components/PicnicBlanket";
@@ -491,6 +492,36 @@ export default function Components() {
             />
           </KitchenShelf>
         </KitchenInside>
+      </Example>
+
+      <Example name="LeftRow">
+        {/* A form each, so light and dark don't share a radio group */}
+        <form>
+          <LeftRow
+            picture={<Tub stickerId="peppers" size={37} />}
+            name="Peppers"
+            place="Fridge"
+            field="left-sample-shelf"
+            choices={[
+              { value: "have", label: "Have it" },
+              { value: "low", label: "Low" },
+              { value: "out", label: "Out" },
+            ]}
+            picked="low"
+          />
+          <LeftRow
+            picture={<IceCube stickerId="chicken" frost={1} size={40} />}
+            name="Chicken thighs"
+            place="Freezer, 4, frozen Jan 2"
+            field="left-sample-frozen"
+            choices={[
+              { value: "used", label: "Used it all" },
+              { value: "2", label: "2 left" },
+              { value: "leave", label: "Leave it" },
+            ]}
+            picked="2"
+          />
+        </form>
       </Example>
 
       <Example name="DinnerPlate">

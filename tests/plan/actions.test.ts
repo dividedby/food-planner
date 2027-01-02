@@ -296,12 +296,10 @@ describe("how a night went", () => {
     });
   });
 
-  it("goes back to the night after a recipe from the list", async () => {
+  it("goes on to Rate a meal after a recipe from the list", async () => {
     const id = planToast();
 
-    expect(await send({ recipe: button(id) })).toBe(
-      `/plan/${DONE}?did=recorded`,
-    );
+    expect(await send({ recipe: button(id) })).toBe(`/plan/${DONE}/rate`);
     expect(getNight(db(), DONE)!.actualKind).toBe("made-it");
   });
 

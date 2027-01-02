@@ -22,6 +22,7 @@ const EMPTY: FormState = { errors: {}, values: {} };
 export function ChangeForm({
   save,
   made,
+  night,
   token,
   what,
   lines,
@@ -36,6 +37,8 @@ export function ChangeForm({
   save: (prev: FormState, data: FormData) => Promise<FormState>;
   /** When the recipe was saved, so the action knows it's the same one */
   made: number;
+  /** The night the change is for, when it's for one */
+  night?: string;
   token: string;
   what: ChangeKind;
   /**
@@ -80,6 +83,7 @@ export function ChangeForm({
     <form action={action} className={styles.form}>
       <input type="hidden" name="token" defaultValue={token} />
       <input type="hidden" name="made" value={state.gone ?? made} />
+      {night && <input type="hidden" name="night" value={night} />}
       <input type="hidden" name="what" value={what} />
       {wasCategories !== undefined && (
         <input type="hidden" name="was-categories" value={wasCategories} />

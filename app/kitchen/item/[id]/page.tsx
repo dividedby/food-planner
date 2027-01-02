@@ -9,7 +9,7 @@ import { PrimaryButton } from "@/components/PrimaryButton";
 import { capital } from "@/lib/allergy/choices";
 import { getDb } from "@/lib/db/client";
 import { getItem, type ShelfItem } from "@/lib/db/kitchen";
-import { LEVELS } from "@/lib/kitchen/items";
+import { LEVEL_WORDS, LEVELS } from "@/lib/kitchen/items";
 import { today } from "@/lib/today";
 import { remove, setDay, setLevel } from "../../actions";
 import styles from "../../kitchen.module.css";
@@ -18,8 +18,6 @@ import { whatHappened } from "../../said";
 import { wasField } from "../../was";
 
 export const metadata: Metadata = { title: "Food" };
-
-const LEVEL_WORDS = { have: "Have it", low: "Low", out: "Out" };
 
 function guessWords({ useBy, useBySetByHand }: ShelfItem) {
   if (useBySetByHand) return "You set this.";

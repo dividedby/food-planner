@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import kitchenStyles from "@/app/kitchen/kitchen.module.css";
+import { cookTonight } from "@/app/plan/actions";
+import { recordedMeal } from "@/app/plan/said";
+import { Done } from "@/app/settings/food-rules/Done";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { FolderCard } from "@/components/FolderCard";
@@ -12,6 +16,7 @@ import { listCategories } from "@/lib/db/categories";
 import { getDb } from "@/lib/db/client";
 import { getAllergies, getFoodsToAvoid } from "@/lib/db/household";
 import { getKitchen } from "@/lib/db/kitchen";
+import { getNight, planWas } from "@/lib/db/nights";
 import { getChanges, getOurVersion } from "@/lib/db/recipes";
 import { getFood, parseIngredient } from "@/lib/ingredients";
 import { lineStock, stockNotes, type Kitchen } from "@/lib/kitchen/stock";
@@ -32,6 +37,7 @@ import {
   TIMES,
 } from "@/lib/recipes/size";
 import type { Scaled } from "@/lib/scale/line";
+import { today } from "@/lib/today";
 import styles from "../recipes.module.css";
 import warnings from "../warnings.module.css";
 import { findRecipe } from "./find";
@@ -112,11 +118,23 @@ export default async function RecipePage({
   const notes = lineNotes(result, rules, body);
   // The Original is the source's recipe, with nothing of ours on it.
   const kitchen = original ? undefined : getKitchen(getDb());
+  // Tonight is cooked from our version, until it's recorded.
+  const now = today();
+  const night = original ? undefined : getNight(getDb(), now);
+  const recorded = night?.actualKind ? night : undefined;
+  const cookable = !original && !recorded;
+  // Tonight's plan, which Cooked it sends as it's shown.
+  const was = cookable ? planWas(getDb(), now) : "";
+  const change = `${href}/change${picked && `?${picked}`}`;
 
   return (
     <>
       <FarmHeader scene="hills" />
       <main className={styles.page}>
+        <Done of={`${query.did} ${query.at}`} className={kitchenStyles.done}>
+          {query.did === "old" &&
+            "That page was more than a day old, so nothing was saved."}
+        </Done>
         <FolderCard
           tabs={tabs}
           current={tabs[original ? 1 : 0].href}
@@ -228,10 +246,40 @@ export default async function RecipePage({
             changes={changes}
           />
         )}
-        <PrimaryButton href={`${href}/change${picked && `?${picked}`}`}>
-          Change it
-        </PrimaryButton>
+        {cookable && (
+          <form key={`${now} ${was}`} action={cookTonight} autoComplete="off">
+            <input
+              type="hidden"
+              name="recipe"
+              value={`${recipe.id} ${recipe.createdAt.getTime()}`}
+            />
+            <input type="hidden" name="was" value={was} />
+            <input type="hidden" name="date" value={now} />
+            <input type="hidden" name="picked" value={picked} />
+            <PrimaryButton type="submit">Cooked it</PrimaryButton>
+          </form>
+        )}
+        {recorded && (
+          <>
+            <div className={styles.block}>
+              <p>
+                {recorded.actualRecipeId === recipe.id
+                  ? "You cooked this tonight."
+                  : `Tonight is already recorded as ${recordedMeal(recorded)!.name}.`}
+              </p>
+              <Link href={`/plan/${now}`} className={styles.link}>
+                See the night
+              </Link>
+            </div>
+            <PrimaryButton href={change}>Change it</PrimaryButton>
+          </>
+        )}
         <div className={styles.quiet}>
+          {cookable && (
+            <Link href={change} className={styles.link}>
+              Change it
+            </Link>
+          )}
           <Link href={`${href}/edit`} className={styles.link}>
             Edit details
           </Link>

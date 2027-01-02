@@ -50,7 +50,8 @@ Use these terms in code, issues, tests and docs. Component names (FarmHeader, Ni
 - **Special night**: a night marked with one badge, such as date night or birthday. The badge stays with the date and changes nothing else.
 - **Ask Claude**: the button on every page for adding a recipe from memory, finding one, updating the kitchen, or making a request.
 - **Request**: a feature or sticker someone asked for, kept on a private list in the app until the owner decides.
-- **Cooked it**: marks tonight's dinner done, suggests new levels to confirm and opens Rate a meal. "Made it" is the same action, worded as an answer to "How did tonight go?".
+- **Cooked it**: records tonight with a recipe, then asks What's left and opens Rate a meal. "Made it" is the same action, worded as an answer to "How did tonight go?".
+- **What's left**: the page after cooking that guesses the new levels and frozen amounts of the food a meal used. Nothing changes until it's saved.
 - **Displaced dinner**: a planned dinner we didn't make because we made something else. We're offered the next open night for it, or to drop it.
 - **Rating**: one shared score per meal: Not again, Okay, Good or Loved it.
 - **Start by**: when to begin a long recipe, counted back from the household's dinner time.

@@ -1,20 +1,27 @@
+import type { ReactNode } from "react";
 import { VERDICTS, type Verdict } from "@/lib/recipes/categories";
 import type { describeChanges } from "@/lib/recipes/changes";
 import { setChangeVerdict } from "../actions";
 import styles from "../recipes.module.css";
 
+/** Changes with Keep it and Not again, on a recipe and on a night. */
 export function OurChanges({
   recipeId,
   made,
   changes,
+  heading = "Our changes",
+  children,
 }: {
   recipeId: number;
   made: number;
   changes: ReturnType<typeof describeChanges>;
+  heading?: string;
+  /** Goes under the list */
+  children?: ReactNode;
 }) {
   return (
     <section className={styles.block}>
-      <h2>Our changes</h2>
+      <h2>{heading}</h2>
       <ul className={styles.changes}>
         {changes.map(({ id, words, note, verdict, idle }) => (
           <li key={id}>
@@ -46,6 +53,7 @@ export function OurChanges({
           </li>
         ))}
       </ul>
+      {children}
     </section>
   );
 }

@@ -1,0 +1,38 @@
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 9px 0;
+  overflow-wrap: anywhere;
+}
+
+.food {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.picture {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 44px;
+}
+
+.words {
+  display: grid;
+  min-width: 0;
+}
+
+/* Three in a row, or one to a row with large text */
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr));
+  gap: 6px;
+}
+
+/* Outlined, so it shows on a block as well as on the page */
+.choices input:not(:checked) + span {
+  background: var(--color-page);
+  box-shadow: inset 0 0 0 1.5px var(--color-rule);
+}

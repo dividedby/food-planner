@@ -1,5 +1,5 @@
 import { asc, between, eq, inArray } from "drizzle-orm";
-import { applyChanges } from "../recipes/our-version";
+import { applyChanges, staleChanges } from "../recipes/our-version";
 import { STICKERS, type StickerId } from "../stickers";
 import { addDays, isPlanDay } from "../week";
 import type { Db } from "./client";
@@ -232,6 +232,30 @@ export function moveNight(
   });
 }
 
+// What goes into a night's meal: our kept changes and the ones noted that night.
+const eatenChanges = (db: Db, recipeId: number, date: string) =>
+  getChanges(db, recipeId).filter(
+    (change) => change.verdict === "keep" || change.nightDate === date,
+  );
+
+/**
+ * The changes noted for a night that its meal had to leave out, because the
+ * recipe's line has gone since.
+ */
+export function leftOut(db: Db, date: string): number[] {
+  const recipeId = getNight(db, date)?.actualRecipeId;
+  if (!recipeId) return [];
+  const { title, original } = requireRecipe(db, recipeId);
+  const eaten = eatenChanges(db, recipeId, date);
+  const skipped = staleChanges(
+    { title, body: original },
+    eaten.map((change) => ({ ...change, verdict: "keep" as const })),
+  );
+  return eaten
+    .filter((one) => one.nightDate === date && skipped.includes(one.id))
+    .map((one) => one.id);
+}
+
 /** "Cooked it": keeps this night's own copy of the meal. The plan stays. */
 export function cookedIt(db: Db, date: string, recipeId: number) {
   db.transaction((tx) => {
@@ -240,9 +264,7 @@ export function cookedIt(db: Db, date: string, recipeId: number) {
     const recipe = requireRecipe(tx, recipeId);
     const eaten = applyChanges(
       { title: recipe.title, body: recipe.original },
-      getChanges(tx, recipeId).filter(
-        (change) => change.verdict === "keep" || change.nightDate === date,
-      ),
+      eatenChanges(tx, recipeId, date),
     );
     const asPlanned =
       night.plannedKind === null || night.plannedRecipeId === recipeId;
@@ -254,6 +276,14 @@ export function cookedIt(db: Db, date: string, recipeId: number) {
       actualMeal: eaten.body,
     });
   });
+}
+
+/** The night's own meal, when it's recorded with this recipe. */
+export function cookedOn(db: Db, date: unknown, recipeId: number) {
+  if (typeof date !== "string" || !isPlanDay(date)) return;
+  const night = getNight(db, date);
+  if (night?.actualRecipeId !== recipeId || !night.actualMeal) return;
+  return { date, title: night.actualTitle!, body: night.actualMeal };
 }
 
 /** What happened on a night when it wasn't one of our recipes. */
@@ -361,17 +391,26 @@ export function recordedWas(night: Recorded | undefined) {
 }
 
 /**
- * The same with the answers, which undoing takes too, and what became of a
- * displaced dinner, which the page speaks of.
+ * The same with the answers, which undoing takes too, and the planned recipe and
+ * what became of its dinner, which the page speaks of.
  */
 export function undoWas(
   night:
     | (Recorded &
-        Pick<Night, "displaced" | "rating" | "ease" | "tookMinutes" | "notes">)
+        Pick<
+          Night,
+          | "plannedRecipeId"
+          | "displaced"
+          | "rating"
+          | "ease"
+          | "tookMinutes"
+          | "notes"
+        >)
     | undefined,
 ) {
   return JSON.stringify([
     recordedWas(night),
+    night?.plannedRecipeId,
     night?.displaced,
     night?.rating,
     night?.ease,

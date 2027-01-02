@@ -6,8 +6,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- A recipe's Our version has "Cooked it" as its main button, with "Change it" first among the quiet links. The Original tab has neither.
+- A saved recipe picked under "Made something else" now goes on to What's left and Rate a meal, as "Made it" does.
+
+### Fixed
+
+- A change noted for a night whose recipe line was corrected since was left out of that night's meal without a word. The next page now names it.
+- Undoing a night from a page opened before its planned recipe was deleted is now refused as out of date.
+
 ### Added
 
+- "Cooked it", "What's left?" and "What did we change?". "Cooked it" on a recipe records tonight with it, linked recipes too. After any of our recipes is recorded, "What's left?" (`/plan/[date]/left`) lists the food the meal used, going by the night's own copy at the size cooked: food that spoils is guessed one step down in the Fridge or Pantry, and an amount comes off the oldest freezing when the units add up. Nothing is written until "Save", guesses are made once so the same food is never taken twice, and a row changed since is left alone and named. A night cooked today or yesterday also has "Update the kitchen". A recorded night's page lists the changes noted for it, with "Keep it" and "Not again", and "Add a change" works from that night's own lines. Code does all of it (`lib/kitchen/left.ts`, `lib/db/left.ts`), with no schema change, and it works before JavaScript loads.
 - After dinner. "How did tonight go?", on this week's page and on the page of tonight or any past night, records Made it, Made something else (a saved recipe or a typed name), Ate out or Had leftovers in one tap. A recorded night shows what really happened, on its page and now on the Week too, and can be rated: Not again to Loved it, whether it was as easy as it said, how long it took and a note, all optional, with only the answers changed on a page written. A planned dinner that wasn't made is offered the next open night, or dropped. "That's not what happened" undoes the record and its answers. Every past night is now a link, on the Week and the Month. All of it works before JavaScript loads.
 - The Month. Plan has two tabs, Week and Month, and the Month (`/plan/month`) has a tile for every day with its planned meal, the Sun ring on today, a badge on a special night and, on the current month, tonight's meal below with its warning and Start by. A recorded night shows what really happened and its rating. A night's page links to its month. It works without JavaScript.
 - Moving, locking, badges and Start by. A planned night's "Move to another night" moves it to an open night or swaps it with a planned one, in this week or the next, and on the Week a card can be dragged to another night, by its grip on a touch screen. A night can be locked and unlocked, and marked as a special night such as Date night or Birthday. A dinner that takes more than an hour says when to start, such as "Start by 3:00", counted back from a dinner time set on its own page (`/settings/dinner-time`), linked from the bottom of the Week. Nothing is assumed until it is set. All of it but dragging works before JavaScript loads.

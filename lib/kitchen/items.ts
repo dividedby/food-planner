@@ -9,6 +9,7 @@ export type Level = "have" | "low" | "out";
 
 export const PLACES = ["fridge", "pantry"] as const satisfies Place[];
 export const LEVELS = ["have", "low", "out"] as const satisfies Level[];
+export const LEVEL_WORDS = { have: "Have it", low: "Low", out: "Out" };
 export const isPlace = (value: unknown): value is Place =>
   PLACES.some((place) => place === value);
 

@@ -2,7 +2,7 @@
 
 import { isDeepStrictEqual } from "node:util";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { getDb } from "@/lib/db/client";
 import {
   addChange,
@@ -19,11 +19,13 @@ import {
   type RecipeDraft,
 } from "@/lib/db/recipes";
 import { listCategories } from "@/lib/db/categories";
+import { cookedOn } from "@/lib/db/nights";
 import type { RecipeBody } from "@/lib/db/schema";
 import {
   categoryIds,
   categoryNames,
   CHANGE_VALUES,
+  isNightChange,
   isVerdict,
   NO_SOURCE,
   OURS,
@@ -55,6 +57,7 @@ import { readSize, sizeQuery } from "@/lib/recipes/size";
 import { suggestSticker } from "@/lib/recipes/sticker";
 import { sendOnce } from "@/lib/send-once";
 import { today } from "@/lib/today";
+import { isPlanDay } from "@/lib/week";
 
 // The recipe each form already saved to. No save below waits.
 const once = sendOnce<number>();
@@ -76,6 +79,8 @@ function formRecipe(recipeId: number, data: FormData) {
 const madeOf = (data: FormData) => String(data.get("made"));
 
 const GONE = "Someone deleted this recipe, so nothing was saved.";
+const NOT_THAT_NIGHT =
+  "That night isn’t recorded with this recipe any more, so nothing was saved.";
 const STALE =
   "Someone else saved this recipe while you were typing, so nothing was saved. Your text is still here.";
 
@@ -287,7 +292,9 @@ export async function addRecipeChange(
   data: FormData,
 ): Promise<FormState> {
   const values = formValues(data, CHANGE_VALUES);
-  const said = [recipeId, data.get("what"), data.get("at"), values];
+  // Set when the change is for one night.
+  const night = data.get("night");
+  const said = [recipeId, data.get("what"), data.get("at"), night, values];
   const key = once.key(data, said);
 
   // Checked first: sent again, a removed line is no longer there to check.
@@ -298,7 +305,14 @@ export async function addRecipeChange(
     if (!recipe)
       return { errors: {}, values, message: GONE, gone: madeOf(data) };
 
-    const { body: current } = getOurVersion(db, recipe.id);
+    const cooked = night === null ? undefined : cookedOn(db, night, recipe.id);
+    const what = String(data.get("what"));
+    if (night !== null && !(cooked && isNightChange(what))) {
+      return { errors: {}, values, message: NOT_THAT_NIGHT };
+    }
+    // The lines a change picks from: that night's, or our version's.
+    const meal = () => cooked?.body ?? getOurVersion(db, recipe.id).body;
+    const current = meal();
     const categories = listCategories(db);
     // Before the fields are read: a refused form comes back with the latest set
     // as the one it was made over.
@@ -324,7 +338,7 @@ export async function addRecipeChange(
     const { edit, note, verdict } = parsed;
 
     if (edit && ("line" in edit || "step" in edit)) {
-      const { body } = getOurVersion(db, recipe.id);
+      const body = meal();
       const [lines, lineId] =
         "line" in edit
           ? [body.ingredients, edit.line]
@@ -348,16 +362,30 @@ export async function addRecipeChange(
       return { errors, values };
     }
     // A line only records its size when that isn't what the recipe makes.
+    // A night's change goes into its meal and, when kept, into our version, and
+    // the two can make different amounts.
     if (edit && "at" in edit) {
-      const { servings } = getOurVersion(db, recipe.id).body;
-      if (!servings || edit.at === servings) delete edit.at;
+      const both = [current, getOurVersion(db, recipe.id).body];
+      if (
+        both.every((one) => !one.servings) ||
+        both.every((one) => one.servings === edit.at)
+      ) {
+        delete edit.at;
+      }
     }
     id = recipe.id;
-    addChange(db, { recipeId: id, edit, note, verdict }, new Date());
+    const nightDate = cooked?.date;
+    const change = { recipeId: id, nightDate, edit, note, verdict };
+    addChange(db, change, new Date());
     once.remember(key, id);
   }
 
   revalidatePath("/recipes");
+  // A night that saved, or was remembered, is a real day.
+  if (typeof night === "string" && isPlanDay(night)) {
+    revalidatePath("/plan", "layout");
+    redirect(`/plan/${night}?did=noted&at=${Date.now()}`, RedirectType.replace);
+  }
   redirect(atSize(id, data));
 }
 
@@ -377,6 +405,8 @@ export async function setChangeVerdict(
     setVerdict(getDb(), changeId, verdict);
   }
   revalidatePath("/recipes");
+  // A night's page has these buttons too.
+  revalidatePath("/plan", "layout");
 }
 
 export type FixState = {

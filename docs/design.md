@@ -48,11 +48,20 @@ A dinner is planned by hand on the night's own page. Tap a night, then a saved r
 
 **After dinner.** "How did tonight go?" has four ChoiceTiles: Made it, Made something else, Ate out, Had leftovers, two to a row where four don't fit. Made it is offered only when a saved recipe is planned that night. The question is under the cards on this week's page while tonight isn't recorded, and on the page of tonight and of any past night not recorded ("How did Tuesday go?"). It is never asked of a day to come, and a locked night can be answered.
 
-- **Made it** records the planned recipe and opens Rate a meal. It is the same action as "Cooked it" on a recipe, which suggests what's now low or out.
+- **Made it** records the planned recipe. It is the same action as "Cooked it" on a recipe and as picking a saved recipe under "Made something else": after any of them comes What's left, when there's something to ask, then Rate a meal, then the night's page. Each can be skipped to the next.
 - **Ate out** and **Had leftovers** are recorded at once, and the night's page says so.
 - **Made something else** asks "What did you make?": a saved recipe, searched and grouped as on the night's page, or a name for something not saved, which can be left empty.
 
-A recorded night's page shows what happened instead of the plan, says what was planned when that was something else, and shows its answers. "Rate it" or "Change the rating" opens Rate a meal, for any meal. Neither it nor the Week shows the planned dinner's warning. "That's not what happened", closed until tapped, undoes the record and its answers, and leaves the plan, the lock and the badge. One exception: tonight with its planned recipe since deleted is left open and unlocked, its List lines gone, and the line says so before the tap. A save or an undo from an out-of-date page is refused.
+**What's left?** Asks about the food the meal used, going by the night's own copy of it at the size it was cooked: the size picked on the recipe, otherwise our size, otherwise as written. Code reads each ingredient line and finds the food it was had as, as the recipe's marks do: the food itself, else a stand-in, else the freezer. Lines it can't read, foods that are out or not in the kitchen, staples, water and ice are left out, and each food is asked about once. It is only for a night cooked today or yesterday.
+
+- **Fridge and Pantry:** Have it, Low or Out. Food that spoils in that place is guessed one step down; anything else stays. With two rows that would do, the one to use first gets the guess. An optional line guesses nothing.
+- **Freezer:** "Used it all", how much is left, or "Leave it". With one amount in a unit that adds up with the frozen one, it comes off the oldest freezing first and what's left is picked. Otherwise "Leave it" is.
+
+Rows with a guessed change come first and the rest wait under "Anything else running low?". Nothing is written until "Save". Guesses are made once, on the way from recording the night: refreshed, gone back to, or opened later from the night's page ("Update the kitchen"), every row starts as it is now and no amount left is offered, so the same food is never taken twice. What was shown and saved is remembered until the app restarts. A row changed or removed since the page was opened is left alone and named, and so is an amount left from before a restart, which can no longer be checked.
+
+A recorded night's page shows what happened instead of the plan, says what was planned when that was something else, and shows its answers. "Rate it" or "Change the rating" opens Rate a meal, for any meal. Neither it nor the Week shows the planned dinner's warning. "That's not what happened", closed until tapped, undoes the record and its answers, and leaves the plan, the lock and the badge. It never puts food back in the kitchen, and says so when one of our recipes was cooked. One exception: tonight with its planned recipe since deleted is left open and unlocked, its List lines gone, and the line says so before the tap. A save or an undo from an out-of-date page is refused.
+
+**What did we change?** On a recorded night's page, when one of our recipes was cooked and it's still saved: the changes noted for that night, each with "Keep it" and "Not again", and "Add a change". It isn't on Rate a meal, where tapping a change would lose answers not saved yet. "Add a change" is the recipe's "Change it" page, listing the lines of that night's own meal, for the ingredients, the steps, the two times or a note. Renaming, how it's cooked and the sizes are about the recipe, so they aren't offered. A change kept becomes Our version. One whose line the recipe no longer has says it no longer fits, and if the night is recorded again, the next page names the changes that had to be left out.
 
 **The displaced dinner.** When a saved recipe was planned and something else happened, the night's page offers it the next open night ("Make it Friday": after that night, from today on, within two weeks) or "Drop it". Neither has to be answered. A dinner already moved stays where it went if the night is undone.
 
@@ -60,11 +69,13 @@ Week and Month are two folder tabs under the PicnicBlanket, like the ones on a F
 
 ### Rate a meal
 
-The meal's sticker, large, over its day on a TapeLabel and its name. One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts), whether it was as easy as it said (only for one of our recipes), how long it took us in minutes (only when we cooked), and a note. Then "Save to the calendar", or "Skip for now". Nothing is required. An answer given before is filled in and can be taken back, and a save writes only the answers changed on that page, so two people rating at once don't undo each other. What we changed, with "Keep it" or "Not again" on each change, isn't asked here yet.
+The meal's sticker, large, over its day on a TapeLabel and its name. One shared rating (Not again, Okay, Good, Loved it, shown as one to four hearts), whether it was as easy as it said (only for one of our recipes), how long it took us in minutes (only when we cooked), and a note. Then "Save to the calendar", or "Skip for now". Nothing is required. An answer given before is filled in and can be taken back, and a save writes only the answers changed on that page, so two people rating at once don't undo each other. What we changed is on the night's page, not here.
 
 ### Recipe
 
-A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton: "Cooked it". Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has "Fix a mistake", for where the import doesn't match the source.
+A FolderCard with two tabs, Our version and Original. Title, facts, where it's from, ingredients as RuledRows with StateChips, then the steps. PrimaryButton on Our version: "Cooked it", with "Change it" first among the quiet links. Changes marked "Keep it" become Our version and never overwrite the Original. The Original tab has neither, and has "Fix a mistake", for where the import doesn't match the source.
+
+"Cooked it" records tonight (US Central) with this recipe, a linked one too, and counts as something else when another dinner was planned. The day is the one the page was shown: left open past midnight it still records that evening, and a page more than a day old is refused. Once tonight is recorded, the button gives way to "You cooked this tonight." or "Tonight is already recorded as Ate out.", with a link to the night, and "Change it" is the PrimaryButton again.
 
 Under the facts, Our version asks who we're "Cooking for" today: 2, 3, 4, as written, or another number up to 24. When our version has a size of its own, the recipe opens at it and that choice says "ours". A recipe that doesn't say how many it serves offers Half, As written, 1 1/2 and Double instead. Only the ingredient amounts change, and the page says so above them and marks a step that names an amount. An amount that can't be worked out is shown as written and marked. The pick is saved nowhere: both tabs and "Change it" carry it, there and back, and leaving the recipe resets it. The Original is never resized.
 
@@ -86,6 +97,7 @@ A drawn kitchen with three KitchenDoors: Fridge, Freezer and Pantry. Use soon si
 
 "Snap a photo or tell Claude" takes over as the PrimaryButton on the closed kitchen with step 10.
 
+- **After cooking:** "What's left?" asks about the food the meal used (see after dinner, above)
 - **Run out:** food that's out leaves the shelf and waits in a closed list under it, where "Got more" restocks it
 - **A food's page:** Have it, Low or Out; the use-by day, saying whether it's our guess or ours to keep; and Remove, which doesn't ask first, since the food can be added again
 - **Add food:** the name and Fridge or Pantry. It stays open for the next one. Adding a food that's there restocks it
