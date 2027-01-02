@@ -170,7 +170,9 @@ const shelfRows = (db: Db) => PLACES.flatMap((place) => listItems(db, place));
  */
 export function getThaw(db: Db, today: string) {
   const tomorrow = addDays(today, 1);
-  const { planned, recipes } = plannedDinners(db, today, tomorrow);
+  // The later ones too, as food may have been bought for them.
+  const last = moveDays(today).at(-1) ?? tomorrow;
+  const { planned, recipes } = plannedDinners(db, today, last);
   const lines = getLines(db);
   const dinners = planned.flatMap((night) => {
     const recipe = recipes.get(night.plannedRecipeId ?? 0);

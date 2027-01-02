@@ -255,6 +255,19 @@ describe("what to thaw for tomorrow", () => {
     expect(thawed()).toEqual(of(4));
   });
 
+  it("still says it when the rest was bought for a later dinner", () => {
+    freeze(4);
+    plan(NEXT, thighs(3));
+    plan("2027-01-04", thighs(3));
+
+    checkOffList(db(), { keys: ["chicken-thigh"] }, NOW);
+
+    expect(getLines(db())).toMatchObject([
+      { nightDate: "2027-01-04", amount: "2" },
+    ]);
+    expect(thawed()).toEqual(of(3));
+  });
+
   it.each<[string, () => void]>([
     ["leftovers", () => planNight(db(), NEXT, { kind: "leftovers" })],
     ["eating out", () => planNight(db(), NEXT, { kind: "eating-out" })],

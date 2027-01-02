@@ -785,6 +785,30 @@ describe("what to thaw", () => {
   );
 });
 
+describe("what to thaw when a food was bought for another dinner", () => {
+  const thaw = (bought: Bought[][], frozen = 4, lines = ["3 chicken thighs"]) =>
+    shoppingList(
+      shelves([["Chicken thighs", "have"]]),
+      freezer([["Chicken thighs", frozen]]),
+      bought.map((checked, i) => dinner(`Dinner ${i}`, lines, i + 1, checked)),
+      [],
+    ).dinners.map((one) => one.thaw.map((of) => writeAmounts(of.amounts))[0]);
+
+  it("still takes out what the freezer had for this one", () => {
+    // 2 were bought for the second, so the first has 3 of the 4 frozen.
+    expect(thaw([[], [["chicken thighs", "2"]]])).toEqual(["3", "1"]);
+    expect(thaw([[], [], [["chicken thighs", "3"]]], 6)).toEqual([
+      "3",
+      "3",
+      undefined,
+    ]);
+  });
+
+  it("is nothing when it was bought for none of them", () => {
+    expect(thaw([[], []])).toEqual([undefined, undefined]);
+  });
+});
+
 describe("what's said to be frozen", () => {
   const said = (lines: string[], ...pounds: number[]) =>
     plate(lines, {

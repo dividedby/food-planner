@@ -385,13 +385,18 @@ function stores(
 }
 
 /**
- * What's still to thaw of each food checked off for a dinner and on its shelf
- * since: what the dinner asks, less what was bought. A food is left out when the
- * two don't compare, or what was bought covers it.
+ * What's still to thaw of each food checked off and on its shelf since: what the
+ * dinner asks, less what was bought for it. That's all of it when the food was
+ * only bought for others, as the freezer had enough for this one. A food is
+ * left out when the two don't compare, or what was bought covers it.
  */
-function restsOf({ lines, checked = [] }: Dinner, kitchen: Kitchen) {
+function restsOf(
+  { lines, checked = [] }: Dinner,
+  checkedOff: ReadonlySet<string>,
+  kitchen: Kitchen,
+) {
   const rests = new Map<FoodId, Amount>();
-  if (!checked.length) return rests;
+  if (!checkedOff.size) return rests;
   const asked = new Map<FoodId, Amounts>();
   for (const used of lines) {
     const line = lineStock(kitchen, used.text);
@@ -400,13 +405,18 @@ function restsOf({ lines, checked = [] }: Dinner, kitchen: Kitchen) {
       addAt(asked, food, asksOf(used, line.and));
     }
   }
-  for (const { name, amount = null } of checked) {
-    const food = lineKey(name) as FoodId;
+  const own = new Map(
+    checked.map(({ name, amount = null }) => [lineKey(name), amount]),
+  );
+  for (const key of checkedOff) {
+    const food = key as FoodId;
     const levels = kitchen.get(food)?.levels;
     if (!levels?.has("have") && !levels?.has("low")) continue;
     const need = onlyAmount(asked.get(food));
-    const bought = onlyAmount(readWritten(amount));
-    const rest = need && bought && lessOf(need, bought);
+    const amount = own.get(key);
+    const bought =
+      amount === undefined ? undefined : onlyAmount(readWritten(amount));
+    const rest = own.has(key) ? need && bought && lessOf(need, bought) : need;
     if (rest && rest.quantity >= LEAST) rests.set(food, rest);
   }
   return rests;
@@ -461,7 +471,12 @@ function thawFrom(
   }
 }
 
-function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
+/** `checkedOff` is every food bought for any of the dinners. */
+function needs(
+  dinner: Dinner,
+  from: ReturnType<typeof stores>,
+  checkedOff: ReadonlySet<string>,
+): Needs {
   const buy = new Map<FoodId, Amounts>();
   // Foods and lines to check, as they were met.
   const order: ({ food: FoodId } | { check: string })[] = [];
@@ -479,7 +494,7 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
   const paidFor = (food: FoodId) =>
     bought.has(food) && Boolean(from.kitchen.get(food)?.levels.has("low"));
 
-  const rests = restsOf(dinner, from.kitchen);
+  const rests = restsOf(dinner, checkedOff, from.kitchen);
   const thaws = new Map<FoodId, Amounts>();
 
   const wanted = (food: FoodId, parts: readonly Part[]) => {
@@ -645,8 +660,13 @@ export function shoppingList<D extends Dinner>(
   extras: readonly Extra[],
 ) {
   const from = stores(shelves, freezer);
+  const checkedOff = new Set(
+    dinners.flatMap(({ checked = [] }) =>
+      checked.map((one) => lineKey(one.name)),
+    ),
+  );
   const planned = dinners
     .toSorted((a, b) => a.date.localeCompare(b.date))
-    .map((dinner) => ({ ...dinner, ...needs(dinner, from) }));
+    .map((dinner) => ({ ...dinner, ...needs(dinner, from, checkedOff) }));
   return { dinners: planned, totals: totalsOf(planned, extras) };
 }
