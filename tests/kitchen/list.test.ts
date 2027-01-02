@@ -2,7 +2,13 @@
 
 import { describe, expect, it } from "vitest";
 import type { Level } from "@/lib/kitchen/items";
-import { shoppingList, writeAmounts, type Extra } from "@/lib/kitchen/list";
+import {
+  shoppingList,
+  writeAmount,
+  writeAmounts,
+  writeHeld,
+  type Extra,
+} from "@/lib/kitchen/list";
 import type { Used } from "@/lib/kitchen/left";
 import { foodName } from "@/lib/kitchen/stock";
 
@@ -56,12 +62,7 @@ function list(dinners: Lines[], world: World = {}) {
         (one) =>
           `${one.held
             .map(({ food, amounts }) =>
-              [
-                ...amounts.map((a) =>
-                  writeAmounts({ parts: [a], some: false }),
-                ),
-                foodName(food),
-              ].join(" "),
+              [...amounts.map(writeHeld), foodName(food)].join(" "),
             )
             .join(", ")}, needs ${writeAmounts(one.need)}`,
       ),
@@ -177,6 +178,15 @@ describe("amounts", () => {
     expect(buys(lines)).toEqual([written.replace(/: some$/, "")]);
   });
 
+  it.each<[number, string, string]>([
+    // Float noise mustn't round what's needed down.
+    [1.1249999, "pint", "2 1/4 cups"],
+    [0.1249999999, "tsp", "1/8 tsp"],
+    [1.125, "pint", "2 1/4 cups"],
+  ])("never writes %d %s as less", (quantity, unit, written) => {
+    expect(writeAmount({ quantity, unit })).toBe(written);
+  });
+
   it("has no amount where one couldn't be worked out at this size", () => {
     expect(buys([{ text: "2 limes", exact: false }])).toEqual(["limes"]);
   });
@@ -277,12 +287,13 @@ describe("the freezer", () => {
   });
 
   it.each<[string[], number, string[], string]>([
-    [["4", "1 lb", "1 lb"], 1, ["chicken thighs: 1 lb"], "4 + 1 lb"],
-    // What's said is what was there before this dinner took any.
-    [["1 lb", "4"], 2, [], "1 lb + 4"],
+    [["4", "1 lb", "1 lb"], 1, ["chicken thighs: 1 lb"], "4 + 2 lb"],
+    // The line before was counted off exactly, so it isn't said again.
+    [["1 lb", "4"], 2, [], "4"],
   ])(
     "counts a doubted freezing once across the lines %j of a dinner",
     (amounts, pounds, buy, need) => {
+      const left = amounts[0] === "4" ? pounds : pounds - 1;
       const result = plate(
         amounts.map((amount) => `${amount} chicken thighs`),
         { freezer: [thighs(pounds, "lb")] },
@@ -291,10 +302,68 @@ describe("the freezer", () => {
       expect(result).toMatchObject({
         buy,
         have: [],
-        freezer: [`${pounds} lb chicken thighs, needs ${need}`],
+        freezer: [`${left} lb chicken thighs, needs ${need}`],
       });
     },
   );
+
+  const butter: Frozen = ["Unsalted butter", 1, "lb"];
+  it.each<[string[], Frozen, string[]]>([
+    [
+      ["14 oz butter", "8 tbsp unsalted butter"],
+      butter,
+      ["1/8 lb unsalted butter, needs 8 tbsp"],
+    ],
+    [
+      ["8 tbsp unsalted butter", "14 oz butter"],
+      butter,
+      [
+        "1 lb unsalted butter, needs 8 tbsp",
+        "1 lb unsalted butter, needs 14 oz",
+      ],
+    ],
+    [
+      ["1 1/2 lb chicken", "4 chicken thighs"],
+      thighs(2, "lb"),
+      ["1/2 lb chicken thighs, needs 4"],
+    ],
+    [
+      ["4 chicken thighs", "1 1/2 lb chicken"],
+      thighs(2, "lb"),
+      ["2 lb chicken thighs, needs 4", "2 lb chicken thighs, needs 1 1/2 lb"],
+    ],
+    [
+      ["1/2 lb chicken", "1 lb chicken thighs", "2 chicken"],
+      thighs(2, "lb"),
+      ["1/2 lb chicken thighs, needs 2"],
+    ],
+  ])(
+    "never says as frozen what an unsaid line of %j took",
+    (lines, frozen, said) => {
+      expect(plate(lines, { freezer: [frozen] })).toMatchObject({
+        buy: [],
+        freezer: said,
+      });
+    },
+  );
+
+  it("says a line that takes from any freezing a sentence holds", () => {
+    const result = plate(
+      ["4 chicken thighs", "1 lb chicken", "1 lb chicken breasts"],
+      {
+        freezer: [
+          thighs(1, "lb", "2026-12-01"),
+          ["Chicken breasts", 1, "lb", "2027-01-01"],
+        ],
+      },
+    );
+
+    expect(result.freezer).toEqual([
+      "1 lb chicken thighs, needs 4",
+      "1 lb chicken thighs, 1 lb chicken breasts, needs 1 lb",
+      "1 lb chicken breasts, needs 1 lb",
+    ]);
+  });
 
   it.each<[string, Frozen, string[], string[]]>([
     [
@@ -309,6 +378,13 @@ describe("the freezer", () => {
       ["Chicken broth", 2, "cup"],
       [],
       ["2 cups chicken broth, needs 1 can"],
+    ],
+    // What's frozen reads as in the Freezer, not as cups and spoons.
+    [
+      "1 can chicken broth",
+      ["Chicken broth", 0.9, "cup"],
+      [],
+      ["0.9 cup chicken broth, needs 1 can"],
     ],
     // Metric has a tenth of leeway, as on a recipe.
     ["500 g ground beef", ["Ground beef", 1, "lb"], [], []],

@@ -5,8 +5,8 @@ import type { getList } from "@/lib/db/list";
 import { getFood, matchFood } from "@/lib/ingredients";
 import type { FoodId } from "@/lib/ingredients/foods";
 import {
-  writeAmount,
   writeAmounts,
+  writeHeld,
   type Total,
   type Unsure,
   type Wanted,
@@ -63,7 +63,7 @@ export function freezerWords({ held, need }: Unsure) {
   const frozen = held.flatMap(({ food, amounts }) => {
     const [first] = amounts;
     const name = single(food, first.quantity, first.unit);
-    return `${AND.format(amounts.map(writeAmount))} ${name}`;
+    return `${AND.format(amounts.map(writeHeld))} ${name}`;
   });
   return `In the freezer: ${AND.format(frozen)}. This needs ${writeAmounts(need)}.`;
 }
