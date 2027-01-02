@@ -16,9 +16,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",
+    "try:look": "node --env-file-if-exists=.env.local scripts/try-look.mts",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
     "entities": "9.0.0",

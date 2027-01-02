@@ -66,7 +66,8 @@ export function findLink(text: string): string | undefined {
 const withoutWww = (host: string) => host.replace(/^www\./, "");
 
 // Not read until Delish's terms are (ADR 0007).
-const isDelish = (hostname: string) => /(?:^|\.)delish\.com\.?$/.test(hostname);
+export const isDelish = (hostname: string) =>
+  /(?:^|\.)delish\.com\.?$/.test(hostname);
 
 const knownSite = (hostname: string) => {
   const host = withoutWww(hostname.replace(/\.$/, ""));

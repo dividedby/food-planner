@@ -1,0 +1,42 @@
+// Every food in the catalog, against wordings that keep it on the line but say
+// its warnings more weakly.
+
+import { isDeepStrictEqual } from "node:util";
+import { describe, expect, it } from "vitest";
+import { screen } from "@/lib/allergy/screen";
+import { FOODS } from "@/lib/ingredients";
+import { sift } from "@/lib/recipes/look";
+
+const asked = (line: string, words: string, ...better: string[]) =>
+  sift([line], { unclear: [{ line: 1, words, better }] })!.questions.size;
+
+describe("every food", () => {
+  // The title and steps are checked by the names found in them, each alone.
+  it("is found in its own name as it was among other words", () => {
+    const differ = FOODS.flatMap(({ name, plural, aliases }) =>
+      [name, plural ?? name, ...aliases].flatMap((written) =>
+        screen(`Stir the ${written} in, or the oil.`).filter(
+          (find) => !isDeepStrictEqual(screen(find.name), [find]),
+        ),
+      ),
+    );
+
+    expect(differ).toEqual([]);
+  });
+
+  it("can't be made optional, or one choice of two, by a wording", () => {
+    const through = FOODS.flatMap(({ name }) => {
+      const optional = asked(
+        `2 tbsp ${name}`,
+        name,
+        `${name}, optional`,
+        `${name} (optional)`,
+        `${name}, if desired`,
+      );
+      const swapped = asked(`1 cup ${name} or butter`, name, "water");
+      return optional || swapped ? [name] : [];
+    });
+
+    expect(through).toEqual([]);
+  }, 60_000);
+});

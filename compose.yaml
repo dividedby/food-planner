@@ -41,6 +41,8 @@ services:
       ACCESS_AUD: ${ACCESS_AUD:?ACCESS_AUD is not set}
       # Optional: this server's own public addresses, which links can't reach.
       IMPORT_BLOCKED_ADDRESSES: ${IMPORT_BLOCKED_ADDRESSES:-}
+      # Optional: with none, Claude's features are off.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     cpus: 1.0
     healthcheck:
       test:
@@ -56,6 +58,7 @@ services:
       start_period: 20s
 
   migrate:
+    # No Claude key here: migrating never calls Claude.
     <<: *service
     profiles: [tools]
     command: ["node", "scripts/migrate.mts"]

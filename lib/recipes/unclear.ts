@@ -138,14 +138,22 @@ export function questionFor(line: string): Question | undefined {
   }
 }
 
+/** The line with `words` written over its unclear word, capital kept. */
+export function worded(
+  line: string,
+  { word, at }: Pick<Question, "word" | "at">,
+  words: string,
+) {
+  const cased = /^\p{Lu}/u.test(word)
+    ? words[0].toUpperCase() + words.slice(1)
+    : words;
+  return line.slice(0, at) + cased + line.slice(at + word.length);
+}
+
 /** The line with the choice written over its unclear word, and nothing else. */
 export function clarified(line: string, choice: string): string | undefined {
   const question = questionFor(line);
   const picked = question?.choices.find(({ id }) => id === choice);
   if (!question || !picked) return;
-  const { word, at } = question;
-  const words = /^\p{Lu}/u.test(word)
-    ? picked.words[0].toUpperCase() + picked.words.slice(1)
-    : picked.words;
-  return line.slice(0, at) + words + line.slice(at + word.length);
+  return worded(line, question, picked.words);
 }

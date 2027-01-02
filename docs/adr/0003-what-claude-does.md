@@ -17,6 +17,8 @@ Anthropic's published guidance is that an app shouldn't route other people's req
 - A cheaper model imports and a stronger one drafts. Model ids live in config.
 - Use an API key. Track the cost of each call, web search fees included, warn at $60 and pause Claude features at $80 a month, with a matching limit on the API account.
 
+Built 2027-01-01, the first part: `lib/claude` is the one module that calls the API, and an eslint rule keeps the SDK out of everything else. Before a call it writes down the most the call could cost and refuses one that could pass $80, then puts the real cost in its place. A call whose answer never came keeps the most. The one job so far is the look at a recipe's wording, with Claude Haiku 5.5. Code throws away any suggestion that changes amounts or weakens an allergy warning, and words the questions itself.
+
 ## Consequences
 
 - Website imports the code can read, moving dinners, the List and the kitchen all keep working at the cap.

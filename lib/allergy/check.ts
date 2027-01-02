@@ -176,6 +176,10 @@ function shortNames(lines: Line[]) {
   return short;
 }
 
+/** The names an ingredient line makes read as its longer food's. */
+export const shortNamesOn = (text: string) =>
+  shortNames([readLine({ id: "i1", text })]);
+
 /**
  * How a name in a title, step or note counts. A short name for a listed food,
  * such as "milk" beside coconut milk, is likely that food: its "may" is dropped

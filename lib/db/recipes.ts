@@ -51,6 +51,7 @@ type NewRecipe = Pick<
   | "sticker"
   | "stickerMissing"
   | "photo"
+  | "lookedAt"
 > & {
   source?: Source;
   original: RecipeDraft;
@@ -496,59 +497,90 @@ export function makeOriginal(
   });
 }
 
+/** Claude has just looked over the recipe's wording. */
+export function setLookedAt(db: Db, recipeId: number, now: Date) {
+  db.update(recipes)
+    .set({ lookedAt: now })
+    .where(eq(recipes.id, recipeId))
+    .run();
+}
+
+/** An answer to a line's question: a choice of "Which pepper?", or `write`. */
+export type Clarification = {
+  line: string;
+  /** The line as the page had it */
+  shown: string;
+  /** Whether it was the Original that showed the line */
+  onOriginal: boolean;
+} & ({ choice: string } | { write: (text: string) => string | undefined });
+
 /**
- * Writes the answer to a line's question, such as "Which pepper?", over the
- * unclear word: in the recipe's own line, and in our words for it where our
- * version has them. It's a correction, so no change is added.
+ * Writes answers to lines' questions over their unclear words: in the recipe's
+ * own line, and in our words for it where our version has them. It's a
+ * correction, so no change is added.
  *
- * `shown` is the line as the page had it. If it says something else now, or
- * there's nothing to answer, nothing is written and this returns false.
+ * If a line says something else now, or there's nothing to answer, nothing is
+ * written for any of them and this returns false.
  */
 export function clarifyLine(
   db: Db,
   recipeId: number,
-  answer: {
-    line: string;
-    shown: string;
-    choice: string;
-    /** Whether it was the Original that showed the line */
-    onOriginal: boolean;
-  },
+  ...answers: Clarification[]
 ): boolean {
-  const { line, shown, choice, onOriginal } = answer;
-  const wanted = clarified(shown, choice);
-  if (wanted === undefined) return false;
   return db.transaction((tx) => {
-    const { title, original } = requireRecipe(tx, recipeId);
-    const all = getChanges(tx, recipeId);
-    const ours = ourVersion({ title, body: original }, all).body;
-    const find = (lines: Line[]) => lines.find(({ id }) => id === line);
-    const current = find((onOriginal ? original : ours).ingredients)?.text;
-    // Already so, such as the same button tapped twice.
-    if (current === wanted) return true;
-    if (current !== shown) return false;
+    const find = (lines: Line[], id: string) =>
+      lines.find((line) => line.id === id);
 
-    const written = find(original.ingredients);
-    const fixed = written && clarified(written.text, choice);
-    if (fixed !== undefined) {
-      const ingredients = original.ingredients.map((one) =>
-        one.id === line ? { ...one, text: fixed } : one,
-      );
-      correctOriginal(tx, recipeId, {
-        title,
-        original: { ...original, ingredients },
-      });
+    // Every answer is checked before any is written.
+    const before = requireRecipe(tx, recipeId);
+    const shownNow = ourVersion(
+      { title: before.title, body: before.original },
+      getChanges(tx, recipeId),
+    ).body;
+    const toWrite = [];
+    for (const answer of answers) {
+      const { line, shown, onOriginal } = answer;
+      const write =
+        "write" in answer
+          ? answer.write
+          : (text: string) => clarified(text, answer.choice);
+      const wanted = write(shown);
+      if (wanted === undefined) return false;
+      const body = onOriginal ? before.original : shownNow;
+      const current = find(body.ingredients, line)?.text;
+      // Already so, such as the same button tapped twice.
+      if (current === wanted) continue;
+      if (current !== shown) return false;
+      toWrite.push({ line, write });
     }
 
-    const change = find(ours.ingredients) && wordedBy(all, line);
-    const edit = change?.edit;
-    if (change && edit && "text" in edit) {
-      const text = clarified(edit.text, choice);
-      if (text !== undefined) {
-        tx.update(changes)
-          .set({ edit: { ...edit, text } })
-          .where(eq(changes.id, change.id))
-          .run();
+    for (const { line, write } of toWrite) {
+      const { title, original } = requireRecipe(tx, recipeId);
+      const all = getChanges(tx, recipeId);
+      const ours = ourVersion({ title, body: original }, all).body;
+
+      const written = find(original.ingredients, line);
+      const fixed = written && write(written.text);
+      if (fixed !== undefined) {
+        const ingredients = original.ingredients.map((one) =>
+          one.id === line ? { ...one, text: fixed } : one,
+        );
+        correctOriginal(tx, recipeId, {
+          title,
+          original: { ...original, ingredients },
+        });
+      }
+
+      const change = find(ours.ingredients, line) && wordedBy(all, line);
+      const edit = change?.edit;
+      if (change && edit && "text" in edit) {
+        const text = write(edit.text);
+        if (text !== undefined) {
+          tx.update(changes)
+            .set({ edit: { ...edit, text } })
+            .where(eq(changes.id, change.id))
+            .run();
+        }
       }
     }
     return true;

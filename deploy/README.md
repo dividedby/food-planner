@@ -58,6 +58,18 @@ Deploy again to recreate the container. It's optional and empty by default. A va
 
 After a change to any installed file, copy it to `/root/picnic-install/` again and run `install-host.sh` with no argument. A deploy logs a warning while an installed copy lags `main`. Never run the installer from the clone.
 
+## Claude's key
+
+Optional. Without it every Claude feature is off, and nothing else changes. To turn on the recipe check:
+
+1. Set a monthly limit of $80 on the API account too.
+2. Install the current `compose.yaml` by hand (see above). An older installed copy doesn't pass the key to the app.
+3. On the host, as root, add the line `ANTHROPIC_API_KEY=<key>` to `/etc/picnic/compose.env` with an editor, not on a command line. Then run `chmod 600 /etc/picnic/compose.env`: only root reads it, and an installer from before this feature left it readable by every account on the host.
+4. Deploy again, which recreates the container.
+5. Check it: open a recipe, follow "Have Claude check the wording" and press the button. "Claude couldn’t check it just now" means the call failed, and `docker logs picnic-app-1` has a `claude:` line with the kind of error and its status.
+
+The installer and the deploy scripts neither need the key nor print it. `migrate` doesn't get it.
+
 ## Cloudflare
 
 In this order, so the app is never reachable without sign-in:

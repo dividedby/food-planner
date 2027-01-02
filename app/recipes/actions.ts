@@ -16,10 +16,22 @@ import {
   listSources,
   makeOriginal,
   saveRecipe,
+  setLookedAt,
   setVerdict,
   updateRecipeDetails,
   type RecipeDraft,
 } from "@/lib/db/recipes";
+import { isHeading } from "@/lib/allergy/check";
+import { claudeStatus, pausedNote } from "@/lib/claude";
+import {
+  lookOver,
+  mayBeSent,
+  readAsked,
+  writeFor,
+  type Asked,
+  type Looked,
+  type ToLookAt,
+} from "@/lib/recipes/look";
 import { listCategories } from "@/lib/db/categories";
 import { cookedOn } from "@/lib/db/nights";
 import type { RecipeBody } from "@/lib/db/schema";
@@ -68,8 +80,46 @@ function revalidateRecipe() {
   revalidatePath("/list");
 }
 
-// The recipe each form already saved to. No save below waits.
+// The recipe each form already saved to. Only a look is ever waited for, and
+// never between checking here and saving.
 const once = sendOnce<number>();
+// The look each form already asked for, so two taps make one call.
+const looks = sendOnce<Promise<Looked>>();
+
+/** One that failed is forgotten, so a later send can try again. */
+function lookFor(data: FormData, says: unknown, what: ToLookAt) {
+  const key = looks.key(data, [says, what]);
+  const asked = looks.get(key);
+  if (asked) return asked;
+  const look: Promise<Looked> = lookOver(getDb(), what)
+    // Nothing waits on Claude to be saved, whatever goes wrong.
+    .catch((): Looked => ({ ok: false, why: "failed" }))
+    .then((result) => {
+      if (!result.ok) looks.forget(look);
+      return result;
+    });
+  looks.remember(key, look);
+  return look;
+}
+
+/** Each line once, without the headings. */
+const toCheck = (lines: string[]) => [
+  ...new Set(lines.filter((line) => !isHeading(line))),
+];
+
+const newQuestions = (look: Looked): Asked[] =>
+  look.ok
+    ? [...look.questions].map(([line, question]) => ({
+        line,
+        question,
+        picked: "",
+      }))
+    : [];
+
+const noteAfter = (look?: Looked) =>
+  look && !look.ok && look.why === "paused"
+    ? pausedNote()
+    : claudeStatus(getDb()).note;
 
 /**
  * The recipe a form was made for, unless it's been deleted. The next recipe
@@ -215,10 +265,26 @@ async function readLink(data: FormData): Promise<AddState> {
     Object.assign(values, checkSource(retyped));
   }
   const errors: Record<string, string> = {};
-  readList(errors, "ingredients", values.ingredients ?? "");
-  readList(errors, "steps", values.steps ?? "");
+  const lines = toCheck(
+    readList(errors, "ingredients", values.ingredients ?? ""),
+  );
+  const steps = readList(errors, "steps", values.steps ?? "");
   const { view, notice } = found;
+
+  // Looked over as it's read, so the words are there on the check screen.
+  const sendable = mayBeSent(data, values);
+  const look =
+    view === "check" && !Object.keys(errors).length && lines.length && sendable
+      ? await lookFor(data, "read", {
+          title: values.title ?? "",
+          lines,
+          steps,
+        })
+      : undefined;
   return {
+    words: look && newQuestions(look),
+    looked: look?.ok ? lines : [],
+    note: noteAfter(look),
     view,
     read: true,
     values,
@@ -231,49 +297,233 @@ async function readLink(data: FormData): Promise<AddState> {
   };
 }
 
-/** Saves the form. Nothing in it waits: see `once`. */
-function createRecipe(view: AddState["view"], data: FormData): AddState {
+/**
+ * Saves the form, once its new lines have been looked over. It waits for the
+ * look and for nothing after it: see `once`.
+ */
+async function createRecipe(
+  view: AddState["view"],
+  data: FormData,
+): Promise<AddState> {
   const values = formValues(data);
-  const refuse = (errors: Record<string, string>, existingId?: number) => ({
+  let asked = readAsked(data);
+  let looked = data.getAll("looked").map(String);
+  let note: string | undefined;
+  const titleAnswer = data.get("titleAnswer");
+  const refuse = (
+    errors: Record<string, string>,
+    existingId?: number,
+  ): AddState => ({
     view,
     errors,
     values,
     existingId,
+    words: asked,
+    looked,
+    note: note ?? noteAfter(),
+    // The title's answer still counts when it's saved after all.
+    ...(typeof titleAnswer === "string" && {
+      titleAnswered: {
+        line: String(data.get("titleLine")),
+        answer: titleAnswer,
+      },
+    }),
     ...stillTooLong(data.getAll("tooLong"), values),
     ...(view === "check"
       ? { suggested: suggested(values) }
       : unread(triedOf(data))),
   });
-  // Leaving the title's line out is part of what the form says.
-  const leftOut = data.get("titleAnswer") === "drop";
-  const key = once.key(data, [values, leftOut]);
+  // Leaving the title's line out is part of what the form says, and so is
+  // what's picked for each word.
+  const key = once.key(data, [
+    values,
+    titleAnswer === "drop",
+    asked.map(({ line, picked }) => [line, picked]),
+  ]);
 
-  let id = once.get(key);
-  if (id === undefined) {
+  /** The form read and checked, as things stand right now. */
+  const read = () => {
     const db = getDb();
-    const typed = view === "typed";
     const parsed = parseRecipeForm(
       data,
       listCategories(db),
       listSources(db),
-      typed,
+      view === "typed",
     );
-    if (!parsed.ok) return refuse(parsed.errors);
+    if (!parsed.ok) return { refused: refuse(parsed.errors) };
 
     const { url } = parsed.recipe;
     const existingId = url ? findRecipeByUrl(db, url) : undefined;
     if (existingId !== undefined) {
       const message = "You already saved a recipe with this address.";
-      return refuse({ url: message }, existingId);
+      return { refused: refuse({ url: message }, existingId) };
     }
-    const { titleLine } = parsed;
-    if (titleLine !== undefined) return { ...refuse({}), titleLine };
-    id = saveRecipe(db, parsed.recipe, new Date());
+    return parsed;
+  };
+
+  let stop = false;
+  if (once.get(key) === undefined) {
+    const first = read();
+    if ("refused" in first) return first.refused;
+
+    const { recipe, titleLine } = first;
+    const lines = recipe.original.ingredients.map((line) => line.text);
+    const unseen = toCheck(lines).filter(
+      (line) => line !== titleLine && !looked.includes(line),
+    );
+    // What was posted counts too, under an answer that doesn't save it.
+    if (unseen.length && mayBeSent(data, recipe)) {
+      // The one wait.
+      const look = await lookFor(data, "save", {
+        title: recipe.title,
+        lines: unseen,
+        steps: recipe.original.steps.map((step) => step.text),
+      });
+      note = noteAfter(look);
+      if (look.ok) {
+        looked = [...looked, ...unseen];
+        const found = newQuestions(look);
+        asked = [
+          // A question about a line that's been edited away goes with it.
+          ...asked.filter((one) => lines.includes(one.line)),
+          ...found.filter((one) => asked.every((was) => was.line !== one.line)),
+        ];
+        stop = found.length > 0;
+      }
+    }
+  }
+
+  // Nothing below waits, so no other request runs in between.
+  let id = once.get(key);
+  if (id === undefined) {
+    const parsed = read();
+    if ("refused" in parsed) return parsed.refused;
+
+    const { recipe, titleLine } = parsed;
+    if (stop || titleLine !== undefined) {
+      return { ...refuse({}), titleLine, unsaved: stop };
+    }
+    const written = recipe.original.ingredients;
+    const checked = toCheck(written.map((line) => line.text));
+    const ingredients = written.map((line) => {
+      const answer = asked.find((one) => one.line === line.text && one.picked);
+      const text = answer && writeFor(answer)(line.text);
+      return text ? { ...line, text } : line;
+    });
+    const seen =
+      checked.length > 0 && checked.every((line) => looked.includes(line));
+    id = saveRecipe(
+      getDb(),
+      {
+        ...recipe,
+        original: { ...recipe.original, ingredients },
+        ...(seen && { lookedAt: new Date() }),
+      },
+      new Date(),
+    );
     once.remember(key, id);
   }
 
   revalidatePath("/recipes");
   redirect(`/recipes/${id}`);
+}
+
+/** What a look is sent of a saved recipe */
+const wordingOf = ({
+  title,
+  original,
+}: {
+  title: string;
+  original: RecipeBody;
+}) => ({
+  title,
+  lines: original.ingredients.map((line) => line.text),
+  steps: original.steps.map((step) => step.text),
+});
+
+/** What the "Check the wording" page answers */
+export type CheckState = {
+  asked?: Asked[];
+  /** The look ran and had nothing to ask */
+  nothing?: boolean;
+  message?: string;
+  /** As in FormState */
+  gone?: string;
+};
+
+/**
+ * `step=look` has Claude look over a saved recipe's own lines. Anything else
+ * writes what was picked, as corrections (ADR 0009).
+ */
+export async function checkWording(
+  recipeId: number,
+  _prev: CheckState,
+  data: FormData,
+): Promise<CheckState> {
+  const gone = { message: GONE, gone: madeOf(data) };
+  const recipe = formRecipe(recipeId, data);
+  if (!recipe) return gone;
+  const href = `/recipes/${recipe.id}`;
+
+  if (data.get("step") === "look") {
+    if (!mayBeSent(recipe)) {
+      return {
+        message: "This one is from Delish, so it isn’t sent to Claude.",
+      };
+    }
+    const was = wordingOf(recipe);
+    const lines = toCheck(was.lines);
+    if (!lines.length) return { nothing: true };
+    const look = await lookFor(data, recipe.id, { ...was, lines });
+    if (!look.ok) {
+      const message = {
+        off: "Claude isn’t set up, so nothing was checked.",
+        paused: pausedNote(),
+        failed: "Claude couldn’t check it just now. Try again later.",
+      }[look.why];
+      return { message };
+    }
+    // It may have been changed or deleted while Claude looked.
+    const now = formRecipe(recipeId, data);
+    if (!now) return gone;
+    if (!isDeepStrictEqual(wordingOf(now), was)) {
+      const message =
+        "This recipe changed while Claude was looking, so nothing was saved. Check it again.";
+      return { message };
+    }
+    setLookedAt(getDb(), now.id, new Date());
+    revalidatePath(href);
+    const asked = now.original.ingredients.flatMap(({ id, text }) => {
+      const question = look.questions.get(text);
+      return question ? [{ id, line: text, question, picked: "" }] : [];
+    });
+    return asked.length ? { asked } : { nothing: true };
+  }
+
+  const answers = readAsked(data).flatMap((one) =>
+    one.id && one.picked
+      ? [
+          {
+            line: one.id,
+            shown: one.line,
+            write: writeFor(one),
+            onOriginal: true,
+          },
+        ]
+      : [],
+  );
+  if (answers.length) {
+    if (!clarifyLine(getDb(), recipe.id, ...answers)) {
+      const message =
+        "This recipe changed since the page was opened, so nothing was saved. Check it again.";
+      return { message };
+    }
+    revalidatePath(href);
+    revalidateRecipe();
+    // A planned night's page says what its dinner needs.
+    revalidatePath("/plan", "layout");
+  }
+  redirect(href);
 }
 
 /**
