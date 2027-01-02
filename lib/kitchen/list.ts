@@ -1,7 +1,8 @@
 // What the List asks for: what each dinner still needs and what comes out of the
-// freezer for it (ADR 0002, 0003). Pure: pass it the rows, the dinners with what
-// was checked off for each, and the Extras. Which food a line is had as is
-// lineStock's answer. None of this is about allergies.
+// freezer for it (ADR 0002, 0003), which is also what the Week says to thaw.
+// Pure: pass it the rows, the dinners with what was checked off for each, and the
+// Extras. Which food a line is had as is lineStock's answer. None of this is
+// about allergies.
 
 import type { FrozenItem } from "../db/kitchen";
 import { matchFood } from "../ingredients";
@@ -23,6 +24,7 @@ import {
   isShort,
   lineStock,
   readLine,
+  type Kitchen,
 } from "./stock";
 
 export type Amount = { quantity: number; unit: string | null };
@@ -32,14 +34,14 @@ export type Part = Amount | { typed: string };
 export type Amounts = { parts: Part[]; some: boolean };
 
 /**
- * A planned dinner, with its lines at the size we make it. `checked` names what
- * has been checked off for its night.
+ * A planned dinner, with its lines at the size we make it. `checked` is what has
+ * been checked off for its night, with the amount bought.
  */
 export type Dinner = {
   date: string;
   lines: readonly Used[];
   title: string;
-  checked?: readonly string[];
+  checked?: readonly { name: string; amount?: string | null }[];
 };
 export type Extra = { name: string; amount: string | null };
 
@@ -55,10 +57,14 @@ export type Unsure = {
   /** What that line and the dinner's later ones for the food ask for */
   need: Amounts;
 };
+/** A frozen food a dinner uses. No parts when it can't be said how much. */
+export type Thaw = { food: FoodId; amounts: Amounts };
 export type Needs = {
   /** To buy or check, in the order met */
   foods: Wanted[];
   freezer: Unsure[];
+  /** By the food that's frozen, which can be a stand-in, in the order met */
+  thaw: Thaw[];
   /** Names of the optional foods we don't have */
   optional: string[];
   have: FoodId[];
@@ -96,6 +102,18 @@ function sumOf(a: Amount, b: Amount): Amount | undefined {
   return { unit: x[1] >= y[1] ? a.unit : b.unit, quantity };
 }
 
+/** What's left of `a` with `b` taken off, in a's unit, when the two compare. */
+function lessOf(a: Amount, b: Amount): Amount | undefined {
+  let quantity = b.quantity;
+  if (a.unit !== b.unit) {
+    const x = a.unit ? FAMILIES[a.unit] : undefined;
+    const y = b.unit ? FAMILIES[b.unit] : undefined;
+    if (!x || !y || x[0] !== y[0]) return;
+    quantity = (quantity * y[1]) / x[1];
+  }
+  return { unit: a.unit, quantity: a.quantity - quantity };
+}
+
 function addPart(parts: Part[], next: Part) {
   if (!("typed" in next)) {
     for (const [i, part] of parts.entries()) {
@@ -115,6 +133,24 @@ const noAmounts = (): Amounts => ({ parts: [], some: false });
 function addTo(amounts: Amounts, parts: readonly Part[], some = !parts.length) {
   for (const part of parts) addPart(amounts.parts, part);
   amounts.some ||= some;
+}
+
+/** Adds to the food's amounts, which start empty. */
+function addAt(
+  all: Map<FoodId, Amounts>,
+  food: FoodId,
+  parts: readonly Part[],
+) {
+  const amounts = all.get(food) ?? noAmounts();
+  all.set(food, amounts);
+  addTo(amounts, parts);
+}
+
+/** The amount, when it's just the one and nothing more. */
+function onlyAmount({ parts, some }: Amounts = noAmounts()) {
+  const [first] = parts;
+  if (some || parts.length !== 1 || "typed" in first) return;
+  return first;
 }
 
 const PLURALS: Record<string, string> = {
@@ -224,17 +260,20 @@ export function sumAmounts(all: readonly Amounts[]) {
 export function addWritten(written: readonly (string | null)[]) {
   // One alone stays just as it was written.
   if (written.length === 1) return written[0] ?? "";
-  const sum = noAmounts();
-  for (const one of written) {
-    const words = one?.split(" + ") ?? [];
-    const parts = words.filter((word) => word !== "some");
-    addTo(
-      sum,
-      parts.flatMap(typedAmounts),
-      !one || words.length > parts.length,
-    );
-  }
-  return writeAmounts(sum);
+  return writeAmounts(sumAmounts(written.map(readWritten)));
+}
+
+/** An amount as a List line keeps it, read back. */
+function readWritten(written: string | null): Amounts {
+  const words = written?.split(" + ") ?? [];
+  const parts = words.filter((word) => word !== "some");
+  const amounts = noAmounts();
+  addTo(
+    amounts,
+    parts.flatMap(typedAmounts),
+    !written || words.length > parts.length,
+  );
+  return amounts;
 }
 
 /** The food a line or a name is for, to match one with the other. */
@@ -250,6 +289,11 @@ function lineAmounts({ quantity, extra }: ParsedLine) {
   }
   return amounts.parts as Amount[];
 }
+
+/** What a dinner's line asks of each of its foods, when that can be said. */
+const asksOf = ({ text, exact = true }: Used, and: boolean) =>
+  // A line with two foods doesn't say how much of each.
+  exact && !and ? lineAmounts(readLine(text)) : [];
 
 /** An Extra's amount, typed by hand. */
 function typedAmounts(typed: string | null): Part[] {
@@ -270,6 +314,11 @@ type Freezing = {
   had: number;
   /** Some of it goes to a dinner that can't say how much */
   unsure: boolean;
+  /**
+   * Of what's left, what a dinner thaws though its shelf says Have. Only the
+   * thaw amounts go by it, as the List takes nothing for a food we have.
+   */
+  spoken: number;
 };
 
 /** What's frozen of these, by the food it is. */
@@ -305,6 +354,7 @@ function stores(
     left: quantity,
     had: quantity,
     unsure: false,
+    spoken: 0,
   }));
   const kitchen = foodsHeld(shelves, rows);
   const held = (food: FoodId) =>
@@ -334,7 +384,103 @@ function stores(
   };
 }
 
-function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
+/**
+ * What's still to thaw of each food checked off and on its shelf since: what the
+ * dinner asks, less what was bought for it. That's all of it when the food was
+ * only bought for others, as the freezer had enough for this one, and has no
+ * amount when that can't be said. A food is left out when what was bought for it
+ * covers the dinner or doesn't compare.
+ */
+function restsOf(
+  { lines, checked = [] }: Dinner,
+  checkedOff: ReadonlySet<string>,
+  kitchen: Kitchen,
+) {
+  const rests = new Map<FoodId, Amount | undefined>();
+  if (!checkedOff.size) return rests;
+  const asked = new Map<FoodId, Amounts>();
+  for (const used of lines) {
+    const line = lineStock(kitchen, used.text);
+    if (!line || line.state === "check" || line.optional) continue;
+    for (const { food } of line.foods) {
+      addAt(asked, food, asksOf(used, line.and));
+    }
+  }
+  const own = new Map(
+    checked.map(({ name, amount = null }) => [lineKey(name), amount]),
+  );
+  for (const key of checkedOff) {
+    const food = key as FoodId;
+    const levels = kitchen.get(food)?.levels;
+    if (!levels?.has("have") && !levels?.has("low")) continue;
+    const need = onlyAmount(asked.get(food));
+    const amount = own.get(key);
+    if (amount === undefined) {
+      if (asked.has(food)) rests.set(food, need && { ...need });
+      continue;
+    }
+    const bought = onlyAmount(readWritten(amount));
+    const rest = need && bought && lessOf(need, bought);
+    if (rest && rest.quantity >= LEAST) rests.set(food, rest);
+  }
+  return rests;
+}
+
+/**
+ * Notes what a line brings out of the freezer, by the food that's frozen, with
+ * no amount when it can't be counted. `rest` is all that's left to thaw of a
+ * food bought for the dinner, and is counted down. It takes nothing from what's
+ * frozen itself, but sets it aside when asked.
+ */
+function thawFrom(
+  thaws: Map<FoodId, Amounts>,
+  iced: readonly Freezing[],
+  {
+    need,
+    rest,
+    setAside = false,
+  }: { need?: Amount; rest?: Amount; setAside?: boolean },
+) {
+  const open = iced.filter((one) => one.left - one.spoken >= LEAST);
+  if (!open.length) return;
+  const free = open.map(({ unit, left, spoken }) => ({
+    unit,
+    left: left - spoken,
+  }));
+  if (
+    !need ||
+    open.some((one) => one.unsure) ||
+    free.some(
+      ({ left, unit }) =>
+        inUnit({ quantity: left, unit }, need.unit) === undefined,
+    )
+  ) {
+    addAt(thaws, open[0].food!, []);
+    return;
+  }
+
+  const most = rest && inUnit(rest, need.unit);
+  const quantity = Math.min(need.quantity, most ?? need.quantity);
+  if (quantity < LEAST) return;
+  takeOldest(free, { quantity, unit: need.unit });
+  for (const [i, one] of open.entries()) {
+    const taken = one.left - one.spoken - free[i].left;
+    if (taken < 1e-9) continue;
+    const own = { quantity: taken, unit: one.unit };
+    const asked = { quantity: inUnit(own, need.unit)!, unit: need.unit };
+    // A freezing taken whole reads as the Freezer has it.
+    addAt(thaws, one.food!, [free[i].left < LEAST ? own : asked]);
+    if (rest && most !== undefined) rest.quantity -= inUnit(asked, rest.unit)!;
+    if (setAside) one.spoken += taken;
+  }
+}
+
+/** `checkedOff` is every food bought for any of the dinners. */
+function needs(
+  dinner: Dinner,
+  from: ReturnType<typeof stores>,
+  checkedOff: ReadonlySet<string>,
+): Needs {
   const buy = new Map<FoodId, Amounts>();
   // Foods and lines to check, as they were met.
   const order: ({ food: FoodId } | { check: string })[] = [];
@@ -345,12 +491,15 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
   const optional = new Set<FoodId>();
   const optionalWords = new Set<string>();
   const had = new Set<FoodId>();
-  const checked = new Set(dinner.checked);
+  const checked = new Set(dinner.checked?.map((one) => one.name));
   const bought = new Set([...checked].map(lineKey));
   // Bought for this dinner and only low since: not to buy again. Out, or gone
   // from the kitchen, it's needed as before.
   const paidFor = (food: FoodId) =>
     bought.has(food) && Boolean(from.kitchen.get(food)?.levels.has("low"));
+
+  const rests = restsOf(dinner, checkedOff, from.kitchen);
+  const thaws = new Map<FoodId, Amounts>();
 
   const wanted = (food: FoodId, parts: readonly Part[]) => {
     if (!buy.has(food)) {
@@ -360,8 +509,8 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
     addTo(buy.get(food)!, parts);
   };
 
-  for (const { text, exact = true } of dinner.lines) {
-    const line = lineStock(from.kitchen, text);
+  for (const used of dinner.lines) {
+    const line = lineStock(from.kitchen, used.text);
     if (!line) continue;
     listed = true;
     if (line.state === "check") {
@@ -372,8 +521,7 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
       }
       continue;
     }
-    // A line with two foods doesn't say how much of each.
-    const asks = exact && !line.and ? lineAmounts(readLine(text)) : [];
+    const asks = asksOf(used, line.and);
 
     for (const { food, state, from: where, short } of line.foods) {
       const paid = paidFor(food);
@@ -382,12 +530,21 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
         continue;
       }
       const frozen = where?.at === "freezer" || Boolean(short);
+      const owed = rests.get(food);
       if (!frozen || !asks.length) {
         if (state === "have" || paid) had.add(food);
         else wanted(food, asks);
         // Bought or had, the food's sentence still counts it.
         const said = unsure.get(food);
         if (said) addTo(said.need, asks);
+        // With no amount to count, what's frozen is only named.
+        if (frozen) thawFrom(thaws, from.iced(food), {});
+        // The shelf says Have once the rest is bought, and what was frozen
+        // still has to come out.
+        else if (rests.has(food)) {
+          const how = { need: asks[0], rest: owed, setAside: true };
+          thawFrom(thaws, from.iced(food), owed ? how : {});
+        }
         continue;
       }
       // Paid for, it's still taken from the freezer below, as it may well use
@@ -416,6 +573,7 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
       }
       const said = unsure.get(food);
       if (said) addTo(said.need, asks);
+      thawFrom(thaws, iced, { need, rest: owed });
       // In doubt or not, what's counted here can't be counted again.
       if (compared) {
         const rest = takeOldest(iced, need);
@@ -432,6 +590,10 @@ function needs(dinner: Dinner, from: ReturnType<typeof stores>): Needs {
       "check" in one ? one : { food: one.food, amounts: buy.get(one.food)! },
     ),
     freezer: [...unsure.values()],
+    thaw: [...thaws].map(([food, { parts, some }]) => ({
+      food,
+      amounts: { parts: some ? [] : parts, some },
+    })),
     optional: [
       ...new Set([
         ...[...optional]
@@ -502,8 +664,13 @@ export function shoppingList<D extends Dinner>(
   extras: readonly Extra[],
 ) {
   const from = stores(shelves, freezer);
+  const checkedOff = new Set(
+    dinners.flatMap(({ checked = [] }) =>
+      checked.map((one) => lineKey(one.name)),
+    ),
+  );
   const planned = dinners
     .toSorted((a, b) => a.date.localeCompare(b.date))
-    .map((dinner) => ({ ...dinner, ...needs(dinner, from) }));
+    .map((dinner) => ({ ...dinner, ...needs(dinner, from, checkedOff) }));
   return { dinners: planned, totals: totalsOf(planned, extras) };
 }

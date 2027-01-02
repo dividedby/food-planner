@@ -21,6 +21,8 @@ type Frozen = [
   on?: string,
 ];
 type Lines = (string | Used)[];
+/** A food checked off, with the amount bought when the line kept one. */
+type Bought = string | [name: string, amount: string];
 
 const shelves = (rows: Shelf[]) =>
   rows.map(([name, level]) => ({ name, level }));
@@ -36,14 +38,16 @@ const dinner = (
   title: string,
   lines: Lines,
   day: number,
-  checked?: string[],
+  checked?: Bought[],
 ) => ({
   date: `2027-01-0${day}`,
   title,
   lines: lines.map((line) =>
     typeof line === "string" ? { text: line } : line,
   ),
-  checked,
+  checked: checked?.map((one) =>
+    typeof one === "string" ? { name: one } : { name: one[0], amount: one[1] },
+  ),
 });
 
 type World = {
@@ -51,7 +55,7 @@ type World = {
   freezer?: Frozen[];
   extras?: Extra[];
   /** What's been checked off, for each dinner */
-  checked?: string[][];
+  checked?: Bought[][];
 };
 
 /** Each dinner's plate, in words short enough to read. */
@@ -574,6 +578,241 @@ describe("food checked off", () => {
       { buy: [], have: ["chicken thighs"], freezer: [] },
       { buy: [], freezer: ["1 lb chicken thighs, needs 1 lb"] },
     ]);
+  });
+});
+
+/** What the last of these dinners brings out of the freezer to thaw. */
+function thawed(dinners: Lines[], world: World) {
+  const { dinners: plates } = shoppingList(
+    shelves(world.shelves ?? []),
+    freezer(world.freezer ?? []),
+    dinners.map((lines, i) =>
+      dinner(`Dinner ${i + 1}`, lines, i + 1, world.checked?.[i]),
+    ),
+    [],
+  );
+  return plates
+    .at(-1)!
+    .thaw.map(({ food, amounts }) =>
+      [writeAmounts(amounts), foodName(food)].filter(Boolean).join(" "),
+    );
+}
+
+describe("what to thaw", () => {
+  const thighs = (quantity: number, unit?: string): Frozen => [
+    "Chicken thighs",
+    quantity,
+    unit,
+  ];
+
+  it.each<[string, Lines[], Frozen[], string[]]>([
+    [
+      "no more than is frozen",
+      [["6 chicken thighs"]],
+      [thighs(4)],
+      ["4 chicken thighs"],
+    ],
+    [
+      "no more than it takes",
+      [["2 chicken thighs"]],
+      [thighs(4)],
+      ["2 chicken thighs"],
+    ],
+    [
+      "what an earlier dinner left",
+      [["3 chicken thighs"], ["3 chicken thighs"]],
+      [thighs(4)],
+      ["1 chicken thighs"],
+    ],
+    [
+      "nothing once an earlier dinner took it all",
+      [["4 chicken thighs"], ["3 chicken thighs"]],
+      [thighs(4)],
+      [],
+    ],
+    [
+      "two lines of one food as one",
+      [["2 chicken thighs", "1 chicken thighs"]],
+      [thighs(4)],
+      ["3 chicken thighs"],
+    ],
+    [
+      "a stand-in by its own name",
+      [["2 cups chicken broth"]],
+      [["Chicken stock", 4, "cup"]],
+      ["2 cups chicken stock"],
+    ],
+    [
+      "several foods in the order met",
+      [["4 chicken thighs", "2 limes"]],
+      [thighs(4), ["Limes", 6]],
+      ["4 chicken thighs", "2 limes"],
+    ],
+    // Not "453.59 g", which is what the recipe's unit would make of it.
+    [
+      "a freezing taken whole as the Freezer has it",
+      [["500 g ground beef"]],
+      [["Ground beef", 1, "lb"]],
+      ["1 lb ground beef"],
+    ],
+    [
+      "no amount when it can't be compared",
+      [["4 chicken thighs"]],
+      [thighs(1, "lb")],
+      ["chicken thighs"],
+    ],
+    [
+      "no amount for a line without one",
+      [["chicken thighs"]],
+      [thighs(4)],
+      ["chicken thighs"],
+    ],
+    [
+      "no amount when it couldn't be worked out at this size",
+      [[{ text: "6 chicken thighs", exact: false }]],
+      [thighs(4)],
+      ["chicken thighs"],
+    ],
+    [
+      "no amount when one of two lines has none",
+      [["2 chicken thighs", "chicken thighs"]],
+      [thighs(4)],
+      ["chicken thighs"],
+    ],
+    [
+      "no amount when an earlier dinner took some unknown part",
+      [["4 chicken thighs"], ["1 lb chicken thighs"]],
+      [thighs(2, "lb")],
+      ["chicken thighs"],
+    ],
+    [
+      "nothing for an optional line",
+      [["2 limes, optional"]],
+      [["Limes", 4]],
+      [],
+    ],
+    ["nothing when none is frozen", [["2 limes"]], [thighs(4)], []],
+  ])("says %s", (_, dinners, frozen, said) => {
+    expect(thawed(dinners, { freezer: frozen })).toEqual(said);
+  });
+
+  it("is nothing for food the shelf already has", () => {
+    const world: World = {
+      shelves: [["Chicken thighs", "have"]],
+      freezer: [thighs(4)],
+    };
+
+    expect(thawed([["4 chicken thighs"]], world)).toEqual([]);
+  });
+
+  // 6 are needed and the rest were bought, so the shelf says we have them.
+  it.each<[Level, number, Bought, string[]]>([
+    ["have", 4, ["chicken thighs", "2"], ["4 chicken thighs"]],
+    ["low", 4, ["chicken thighs", "2"], ["4 chicken thighs"]],
+    ["out", 4, ["chicken thighs", "2"], ["4 chicken thighs"]],
+    ["have", 10, ["chicken thighs", "2"], ["4 chicken thighs"]],
+    ["low", 10, ["chicken thighs", "2"], ["4 chicken thighs"]],
+    ["have", 3, ["chicken thighs", "2"], ["3 chicken thighs"]],
+    ["have", 4, ["chicken thighs", "6"], []],
+    ["have", 4, "chicken thighs", []],
+    ["have", 4, ["chicken thighs", "1 lb"], []],
+    ["have", 4, ["chicken thighs", "2 + some"], []],
+    // Only low, so it's had from the freezer as it was before the check-off.
+    ["low", 4, ["chicken thighs", "6"], ["4 chicken thighs"]],
+    ["low", 4, "chicken thighs", ["4 chicken thighs"]],
+  ])(
+    "goes by the amount bought with the shelf at %s, %d frozen and %j",
+    (level, frozen, bought, said) => {
+      const world: World = {
+        shelves: [["Chicken thighs", level]],
+        freezer: [thighs(frozen)],
+        checked: [[bought]],
+      };
+
+      expect(thawed([["6 chicken thighs"]], world)).toEqual(said);
+    },
+  );
+
+  it.each<[string, string[], Frozen, string, string[]]>([
+    [
+      "across two lines",
+      ["3 chicken thighs", "3 chicken thighs"],
+      thighs(4),
+      "2",
+      ["4 chicken thighs"],
+    ],
+    [
+      "across units",
+      ["2 lb chicken thighs"],
+      thighs(3, "lb"),
+      "8 oz",
+      ["1 1/2 lb chicken thighs"],
+    ],
+    [
+      "with no amount when what's frozen can't be compared",
+      ["6 chicken thighs"],
+      thighs(1, "lb"),
+      "2",
+      ["chicken thighs"],
+    ],
+  ])("takes what was bought off %s", (_, lines, frozen, amount, said) => {
+    const world: World = {
+      shelves: [["Chicken thighs", "have"]],
+      freezer: [frozen],
+      checked: [[["chicken thighs", amount]]],
+    };
+
+    expect(thawed([lines], world)).toEqual(said);
+  });
+
+  it.each<[number, string[]]>([
+    [4, []],
+    [6, ["2 chicken thighs"]],
+  ])(
+    "leaves a dinner checked off earlier its share of %d frozen",
+    (frozen, said) => {
+      const bought: Bought[] = [["chicken thighs", "2"]];
+      const world: World = {
+        shelves: [["Chicken thighs", "have"]],
+        freezer: [thighs(frozen)],
+        checked: [bought, bought],
+      };
+
+      expect(
+        thawed([["6 chicken thighs"], ["6 chicken thighs"]], world),
+      ).toEqual(said);
+    },
+  );
+});
+
+describe("what to thaw when a food was bought for another dinner", () => {
+  const thaw = (bought: Bought[][], frozen = 4, lines = ["3 chicken thighs"]) =>
+    shoppingList(
+      shelves([["Chicken thighs", "have"]]),
+      freezer([["Chicken thighs", frozen]]),
+      bought.map((checked, i) => dinner(`Dinner ${i}`, lines, i + 1, checked)),
+      [],
+    ).dinners.map((one) => one.thaw.map((of) => writeAmounts(of.amounts))[0]);
+
+  it("still takes out what the freezer had for this one", () => {
+    // 2 were bought for the second, so the first has 3 of the 4 frozen.
+    expect(thaw([[], [["chicken thighs", "2"]]])).toEqual(["3", "1"]);
+    expect(thaw([[], [], [["chicken thighs", "3"]]], 6)).toEqual([
+      "3",
+      "3",
+      undefined,
+    ]);
+  });
+
+  it.each([
+    ["a line without an amount", ["chicken thighs"]],
+    ["lines that don't add up", ["2 chicken thighs", "1 lb chicken thighs"]],
+  ])("names it without an amount for %s", (_, lines) => {
+    expect(thaw([[], [["chicken thighs", "2"]]], 4, lines)[0]).toBe("");
+  });
+
+  it("is nothing when it was bought for none of them", () => {
+    expect(thaw([[], []])).toEqual([undefined, undefined]);
   });
 });
 

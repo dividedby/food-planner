@@ -7,8 +7,10 @@ import { Done } from "@/app/settings/food-rules/Done";
 import { BottomNav } from "@/components/BottomNav";
 import { FarmHeader } from "@/components/FarmHeader";
 import { HowDidItGo } from "@/components/HowDidItGo";
+import { StickyNote } from "@/components/StickyNote";
 import { getDb } from "@/lib/db/client";
 import { getHousehold } from "@/lib/db/household";
+import { getThaw } from "@/lib/db/list";
 import { getNight, listNights, planWas } from "@/lib/db/nights";
 import { listRecipes } from "@/lib/db/recipes";
 import { monthHref, monthOfWeek } from "@/lib/month";
@@ -37,6 +39,7 @@ import {
   plannedMeal,
   savedWords,
   shownMeal,
+  thawWords,
   unmovedWords,
 } from "./said";
 
@@ -74,8 +77,11 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
   const recipeFor = (night: ReturnType<typeof getNight>) =>
     night?.plannedRecipeId ? recipes.get(night.plannedRecipeId) : undefined;
   const recipeOn = (date: string) => recipeFor(nights.get(date));
+  const holdsToday = days.includes(now);
+  // Said above this week's cards, and for tomorrow even when that's next week.
+  const thaw = holdsToday ? getThaw(db, now) : undefined;
   // Asked under this week's cards, while tonight isn't recorded.
-  const asking = days.includes(now) && !nights.get(now)?.actualKind;
+  const asking = holdsToday && !nights.get(now)?.actualKind;
   const tonight = asking ? recipeOn(now) : undefined;
   const { dinnerTime } = getHousehold(db);
 
@@ -135,6 +141,11 @@ export default async function Week({ searchParams }: PageProps<"/plan">) {
         {title !== "This week" && (
           <Link href="/plan" className={`${list.link} ${styles.back}`}>
             Back to this week
+          </Link>
+        )}
+        {thaw && (
+          <Link href={`/plan/${thaw.date}`} className={styles.thaw}>
+            <StickyNote>{thawWords(thaw.thaw, thaw.title)}</StickyNote>
           </Link>
         )}
         <Nights

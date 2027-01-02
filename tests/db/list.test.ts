@@ -8,10 +8,13 @@ import {
   getDropped,
   getLines,
   getList,
+  getThaw,
   listExtras,
   removeExtra,
   undoDrop,
 } from "@/lib/db/list";
+import { checkOffList } from "@/lib/db/check-off";
+import { freezeNew } from "@/lib/db/kitchen";
 import { listLines } from "@/lib/db/schema";
 import {
   dropDinner,
@@ -206,6 +209,90 @@ describe("what the List is made of", () => {
 
     removeExtra(db(), id, NOW.getTime());
     expect(listExtras(db())).toHaveLength(0);
+  });
+});
+
+describe("what to thaw for tomorrow", () => {
+  const freeze = (quantity: number) => {
+    const frozen = { quantity, unit: null, frozenOn: TODAY };
+    freezeNew(db(), { name: "Chicken thighs", ...frozen }, TODAY);
+  };
+  const thighs = (count: number) =>
+    save("Comet Stew", [`${count} chicken thighs`]);
+  const thawed = () =>
+    getThaw(db(), TODAY)?.thaw.map(({ food, amounts }) => [
+      food,
+      amounts.parts,
+    ]);
+  const of = (quantity: number) => [
+    ["chicken-thigh", [{ quantity, unit: null }]],
+  ];
+
+  it("names tomorrow's dinner, after tonight's has had its share", () => {
+    freeze(4);
+    plan(TODAY, thighs(3));
+    plan(NEXT, save("Moon Bake", ["3 chicken thighs"]));
+
+    expect(getThaw(db(), TODAY)).toMatchObject({
+      date: NEXT,
+      title: "Moon Bake",
+    });
+    expect(thawed()).toEqual(of(1));
+
+    cookedIt(db(), TODAY, getNight(db(), TODAY)!.plannedRecipeId!);
+    // What's left is what the freezer says, once tonight's is recorded.
+    expect(thawed()).toEqual(of(3));
+  });
+
+  it("still says what was frozen once the rest is checked off", () => {
+    freeze(4);
+    plan(NEXT, thighs(6));
+    expect(thawed()).toEqual(of(4));
+
+    checkOffList(db(), { keys: ["chicken-thigh"] }, NOW);
+
+    expect(getLines(db())).toMatchObject([{ nightDate: NEXT, amount: "2" }]);
+    expect(thawed()).toEqual(of(4));
+  });
+
+  it("still says it when the rest was bought for a later dinner", () => {
+    freeze(4);
+    plan(NEXT, thighs(3));
+    plan("2027-01-04", thighs(3));
+
+    checkOffList(db(), { keys: ["chicken-thigh"] }, NOW);
+
+    expect(getLines(db())).toMatchObject([
+      { nightDate: "2027-01-04", amount: "2" },
+    ]);
+    expect(thawed()).toEqual(of(3));
+  });
+
+  it.each<[string, () => void]>([
+    ["leftovers", () => planNight(db(), NEXT, { kind: "leftovers" })],
+    ["eating out", () => planNight(db(), NEXT, { kind: "eating-out" })],
+    ["an open night", () => {}],
+    [
+      "a recorded night",
+      () => {
+        plan(NEXT, thighs(2));
+        recordActual(db(), NEXT, { kind: "ate-out" });
+      },
+    ],
+    [
+      "a deleted recipe",
+      () => {
+        const id = thighs(2);
+        plan(NEXT, id);
+        deleteRecipe(db(), id, TODAY);
+      },
+    ],
+    ["a dinner later than tomorrow", () => plan("2027-01-02", thighs(2))],
+  ])("is nothing for %s", (_, fill) => {
+    freeze(4);
+    fill();
+
+    expect(getThaw(db(), TODAY)).toBeUndefined();
   });
 });
 

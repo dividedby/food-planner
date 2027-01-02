@@ -17,7 +17,7 @@ import card from "@/components/NightCard.module.css";
 import { CHOICES } from "@/lib/allergy/choices";
 import { notChecked } from "@/lib/allergy/words";
 import { addFoodRule, setGear, setHousehold } from "@/lib/db/household";
-import { stockItem } from "@/lib/db/kitchen";
+import { freezeNew, stockItem } from "@/lib/db/kitchen";
 import {
   moveNight,
   planNight,
@@ -504,6 +504,75 @@ describe("a night's page", () => {
     const html = (await week()) + (await night(TODAY));
 
     expect(html).not.toMatch(/Cooked it|Draft|What did we change/);
+  });
+});
+
+describe("the thaw note", () => {
+  const freeze = (name: string, quantity: number, unit: string | null = null) =>
+    freezeNew(db(), { name, quantity, unit, frozenOn: TODAY }, TODAY);
+  /** The note's words, with where it links. */
+  const note = (html: string) => {
+    const [, href, words] =
+      /<a[^>]*href="([^"]*)"[^>]*><div[^>]*>(Thaw [^<]*)</.exec(html) ?? [];
+    return words && { href, words };
+  };
+
+  it("is above the cards, and links to tomorrow's night", async () => {
+    freeze("Chicken thighs", 4);
+    freeze("Shrimp", 2, "lb");
+    plan(
+      LATER,
+      save("Comet Stew", {
+        ingredients: ["6 chicken thighs", "1 lb shrimp"],
+      }),
+    );
+
+    const html = await week();
+
+    expect(note(html)).toEqual({
+      href: `/plan/${LATER}`,
+      words:
+        "Thaw for tomorrow: 4 chicken thighs and 1 lb shrimp, for Comet Stew.",
+    });
+    expect(html.indexOf("Thaw for tomorrow")).toBeLessThan(
+      html.indexOf("<li>"),
+    );
+  });
+
+  it.each([
+    ["1 avocado", "1 avocado"],
+    ["2 avocados", "2 avocados"],
+    ["avocado", "avocados"],
+  ])("says %s as %s", async (line, words) => {
+    freeze("Avocado", 3);
+    plan(LATER, save("Comet Stew", { ingredients: [line] }));
+
+    expect(note(await week())).toMatchObject({
+      words: `Thaw for tomorrow: ${words}, for Comet Stew.`,
+    });
+  });
+
+  it("isn't there when tomorrow takes nothing from the freezer", async () => {
+    freeze("Chicken thighs", 4);
+    plan(LATER, save("Moon Toast"));
+
+    expect(await week()).not.toContain("Thaw");
+  });
+
+  it("is only on the week that holds today, even for next week", async () => {
+    // A Sunday, so tomorrow is in next week.
+    vi.setSystemTime(new Date("2027-01-10T18:00:00Z"));
+    freeze("Chicken thighs", 4);
+    plan(
+      "2027-01-11",
+      save("Comet Stew", {
+        ingredients: ["2 chicken thighs"],
+      }),
+    );
+
+    expect(note(await week())).toMatchObject({ href: "/plan/2027-01-11" });
+    expect(await week({ week: "2027-01-11" })).not.toContain("Thaw");
+    expect(await week({ week: "2026-12-28" })).not.toContain("Thaw");
   });
 });
 

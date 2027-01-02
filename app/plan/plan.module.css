@@ -30,6 +30,17 @@
   justify-self: center;
 }
 
+/* The whole note is the link to tomorrow's night, in the note's own ink */
+.thaw {
+  display: grid;
+  min-height: 44px;
+  color: var(--color-tape-ink);
+}
+
+.thaw > * {
+  align-content: center;
+}
+
 /* Seven days to a row, 3px apart, out to the page's edges */
 .month {
   width: calc(100% + 6px);

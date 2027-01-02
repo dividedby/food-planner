@@ -1,6 +1,6 @@
 // The List: what's been checked off and added by hand, and what its page is made
-// of. Also Drop and its Undo, and what every Undo on the List remembers.
-// Checking off itself is in check-off.ts.
+// of, and what the Week says to thaw. Also Drop and its Undo, and what every
+// Undo on the List remembers. Checking off itself is in check-off.ts.
 
 import { randomUUID } from "node:crypto";
 import {
@@ -130,6 +130,65 @@ function basketOf(lines: ReturnType<typeof getLines>, day: string) {
   );
 }
 
+/** The nights with a dinner planned, and those of their recipes still saved. */
+function plannedDinners(db: Db, from: string, to: string) {
+  const planned = listNights(db, from, to).filter(
+    (night) => night.plannedKind === "dinner",
+  );
+  const recipes = new Map(
+    listRecipes(
+      db,
+      undefined,
+      planned.flatMap((night) => night.plannedRecipeId ?? []),
+    ).map((recipe) => [recipe.id, recipe]),
+  );
+  return { planned, recipes };
+}
+
+/** A night's dinner still to be cooked, as `shoppingList` takes it. */
+function toCook(
+  db: Db,
+  date: string,
+  recipe: { id: number; title: string },
+  lines: ReturnType<typeof getLines>,
+) {
+  return {
+    date,
+    title: recipe.title,
+    lines: dinnerLines(db, recipe.id),
+    checked: lines
+      .filter((line) => line.nightDate === date)
+      .map(({ name, amount }) => ({ name, amount })),
+  };
+}
+
+const shelfRows = (db: Db) => PLACES.flatMap((place) => listItems(db, place));
+
+/**
+ * What tomorrow's planned dinner takes from the freezer, once today's has had
+ * its share, as the List works it out. Nothing when that's nothing.
+ */
+export function getThaw(db: Db, today: string) {
+  const tomorrow = addDays(today, 1);
+  // The later ones too, as food may have been bought for them.
+  const last = moveDays(today).at(-1) ?? tomorrow;
+  const { planned, recipes } = plannedDinners(db, today, last);
+  const lines = getLines(db);
+  const dinners = planned.flatMap((night) => {
+    const recipe = recipes.get(night.plannedRecipeId ?? 0);
+    if (night.actualKind || !recipe) return [];
+    return toCook(db, night.date, recipe, lines);
+  });
+  const next = shoppingList(
+    shelfRows(db),
+    listFrozen(db),
+    dinners,
+    [],
+  ).dinners.find((dinner) => dinner.date === tomorrow);
+  if (!next?.thaw.length) return;
+  return { date: tomorrow, title: next.title, thaw: next.thaw };
+}
+
 /**
  * Everything on the List: each planned dinner to the end of next week with what
  * it needs, the totals, the Extras, the dinners that have passed, and what's in
@@ -137,19 +196,12 @@ function basketOf(lines: ReturnType<typeof getLines>, day: string) {
  */
 export function getList(db: Db, today: string) {
   const ahead = moveDays(today).filter((date) => date >= today);
-  const week = listNights(
+  const { planned: week, recipes } = plannedDinners(
     db,
     addDays(today, -PASSED_DAYS),
     ahead.at(-1) ?? today,
-  ).filter((night) => night.plannedKind === "dinner");
-  const recipes = new Map(
-    listRecipes(
-      db,
-      undefined,
-      week.flatMap((night) => night.plannedRecipeId ?? []),
-    ).map((recipe) => [recipe.id, recipe]),
   );
-  const shelves = PLACES.flatMap((place) => listItems(db, place));
+  const shelves = shelfRows(db);
   const freezer = listFrozen(db);
   const extras = listExtras(db);
   const lines = getLines(db);
@@ -157,18 +209,13 @@ export function getList(db: Db, today: string) {
   const planned = week.flatMap((night) => {
     const recipe = recipes.get(night.plannedRecipeId ?? 0);
     if (night.date < today || night.actualKind || !recipe) return [];
-    const { title, sticker, warning } = recipe;
+    const { sticker, warning } = recipe;
     return {
-      date: night.date,
-      title,
+      ...toCook(db, night.date, recipe, lines),
       sticker,
       warning,
       locked: night.locked,
       was: planWas(db, night.date),
-      lines: dinnerLines(db, recipe.id),
-      checked: lines
-        .filter((line) => line.nightDate === night.date)
-        .map((line) => line.name),
     };
   });
 
