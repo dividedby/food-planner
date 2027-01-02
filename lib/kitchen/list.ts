@@ -387,15 +387,16 @@ function stores(
 /**
  * What's still to thaw of each food checked off and on its shelf since: what the
  * dinner asks, less what was bought for it. That's all of it when the food was
- * only bought for others, as the freezer had enough for this one. A food is
- * left out when the two don't compare, or what was bought covers it.
+ * only bought for others, as the freezer had enough for this one, and has no
+ * amount when that can't be said. A food is left out when what was bought for it
+ * covers the dinner or doesn't compare.
  */
 function restsOf(
   { lines, checked = [] }: Dinner,
   checkedOff: ReadonlySet<string>,
   kitchen: Kitchen,
 ) {
-  const rests = new Map<FoodId, Amount>();
+  const rests = new Map<FoodId, Amount | undefined>();
   if (!checkedOff.size) return rests;
   const asked = new Map<FoodId, Amounts>();
   for (const used of lines) {
@@ -414,9 +415,12 @@ function restsOf(
     if (!levels?.has("have") && !levels?.has("low")) continue;
     const need = onlyAmount(asked.get(food));
     const amount = own.get(key);
-    const bought =
-      amount === undefined ? undefined : onlyAmount(readWritten(amount));
-    const rest = own.has(key) ? need && bought && lessOf(need, bought) : need;
+    if (amount === undefined) {
+      if (asked.has(food)) rests.set(food, need && { ...need });
+      continue;
+    }
+    const bought = onlyAmount(readWritten(amount));
+    const rest = need && bought && lessOf(need, bought);
     if (rest && rest.quantity >= LEAST) rests.set(food, rest);
   }
   return rests;
@@ -537,9 +541,9 @@ function needs(
         if (frozen) thawFrom(thaws, from.iced(food), {});
         // The shelf says Have once the rest is bought, and what was frozen
         // still has to come out.
-        else if (owed) {
+        else if (rests.has(food)) {
           const how = { need: asks[0], rest: owed, setAside: true };
-          thawFrom(thaws, from.iced(food), how);
+          thawFrom(thaws, from.iced(food), owed ? how : {});
         }
         continue;
       }

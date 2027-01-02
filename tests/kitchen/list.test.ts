@@ -804,6 +804,13 @@ describe("what to thaw when a food was bought for another dinner", () => {
     ]);
   });
 
+  it.each([
+    ["a line without an amount", ["chicken thighs"]],
+    ["lines that don't add up", ["2 chicken thighs", "1 lb chicken thighs"]],
+  ])("names it without an amount for %s", (_, lines) => {
+    expect(thaw([[], [["chicken thighs", "2"]]], 4, lines)[0]).toBe("");
+  });
+
   it("is nothing when it was bought for none of them", () => {
     expect(thaw([[], []])).toEqual([undefined, undefined]);
   });
